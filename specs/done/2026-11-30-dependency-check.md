@@ -30,7 +30,8 @@ assume", and asks the human before a big one.
 - The discovery file has a **Libraries** finding, always in round 01: each candidate, what its spike
   showed, and whether it fits. It chooses nothing: a new dependency is a question of the round.
 - The plan step checks again each piece the build would write itself, and runs the check for a piece
-  the spec added. No library is added for a piece the project owns and keeps simple.
+  the spec added. No library is added for a piece the project owns and keeps simple. A plan that
+  adds a dependency no round asked about waits for the human's review.
 - A change that adds code the ecosystem already has runs the check too, says what it tried in its
   commit's body, and asks before a new dependency or a big spike.
 
@@ -58,14 +59,16 @@ The change is wording in the skill, with its template and its example kept in ag
 - **The check is a section, not a bold paragraph**: a bold paragraph has no anchor, and `ura check`
   does not follow the anchors of links inside `skills/uraeda/references/`. The first version's four
   links to the check reached nothing, and every check passed.
-- **The reason for the check names later agents, not the human**: the human said in the session that
-  nobody is expected to read the code agents write. The first version said "code the human must
-  read".
+- **The reason for the check is the code the project must maintain**, not code the human must read.
+  The human said in the session that maintainability and quality are the goal, not readability by a
+  human, though "they often go hand in hand". The skill's opening and its code-quality reference say
+  so, and a technical user is one who "can read code".
 - **The finding says what fits, and the round chooses**: the discovery file's own rule is "do not
   recommend or choose here", so the table's last column is "Fit", not a verdict.
 
-## Follow-ups
+## Changes after approval
 
-- The plan step shows a new dependency, in the block of a plan that waits and in the pull request's
-  "Look at", where discovery and a change ask before adding one. When a new dependency is asked is
-  left to the human.
+- The human asked in the session, after the first finishing commit, that a new dependency is always
+  asked, with discovery as the place that finds it. A plan that adds one no round asked now waits.
+- The human asked that the skill's wording names maintainability and quality as the goal for code,
+  not readability by a human.
