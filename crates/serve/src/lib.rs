@@ -251,7 +251,13 @@ async fn home(State(shared): State<Arc<Shared>>) -> Html<String> {
     Html(html::page("What waits on you", &body))
 }
 
-async fn not_found() -> (axum::http::StatusCode, Html<String>) {
+/// An address no route answers: a read leads to the home page, which says what waits, and a write
+/// is refused, so a form sent to a wrong address is never taken for sent.
+async fn not_found(method: axum::http::Method) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    if matches!(method, axum::http::Method::GET | axum::http::Method::HEAD) {
+        return axum::response::Redirect::to("/").into_response();
+    }
     (
         axum::http::StatusCode::NOT_FOUND,
         Html(html::page(
@@ -259,6 +265,7 @@ async fn not_found() -> (axum::http::StatusCode, Html<String>) {
             "<main><h1>Not found</h1><p>This page does not exist.</p></main>",
         )),
     )
+        .into_response()
 }
 
 /// Reads the settings and the token, then serves until stopped, on this machine's loopback only:

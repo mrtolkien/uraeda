@@ -156,3 +156,17 @@ fn a_host_that_is_not_this_machine_is_refused() {
         .unwrap();
     assert_eq!(answer.status(), 403);
 }
+
+/// An address no page answers leads to the home page, which says what waits. A write to one is
+/// still refused, so no form sent to a wrong address is taken for sent.
+#[test]
+fn an_unknown_address_leads_to_the_home_page() {
+    let server = Server::start();
+    let page = server.get("/no/such/page");
+    assert_eq!(page.status(), 303);
+    assert_eq!(header(&page, "location"), "/");
+    assert_eq!(server.post("/no/such/page", &[], "").status(), 403);
+    let own = format!("http://{}", server.host());
+    let write = server.post("/no/such/page", &[("origin", &own)], "");
+    assert_eq!(write.status(), 404);
+}
