@@ -67,6 +67,7 @@ fn read_record(
     feature.uncommitted = matches!(from, ReadFrom::Disk)
         && committed_text.as_deref() != feature.text(&format!("{folder}.md"));
     feature.source = source_of(from);
+    feature.pr_review = reader.read(from, crate::actions::review::PR_REVIEW_PATH);
     feature
 }
 

@@ -12,9 +12,11 @@ use super::ActionError;
 use super::place::Place;
 
 mod decision;
+pub mod report;
 mod verdict;
 
 pub use decision::DecisionTarget;
+pub use report::PR_REVIEW_PATH;
 pub use verdict::{Tier, approve, request_changes};
 
 /// The file of a feature waiting for a review: the one named, or the one at its gate.

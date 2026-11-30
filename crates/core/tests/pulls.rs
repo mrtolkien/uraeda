@@ -627,3 +627,32 @@ fn only_a_started_folders_proposal_is_the_default_branchs_own() {
         assert_eq!(behind::default_branch_own(path), own, "{name}");
     }
 }
+
+/// The human reviewed a finished feature's report and asked for changes: with its pull request open,
+/// the step is the comments pass, and a pending review changes nothing.
+#[test]
+fn a_review_of_the_record_that_asks_for_changes_names_the_comments_step() {
+    let repo = TestRepo::new();
+    let (_, tip) = branch(&repo);
+    let git = Git::discover(repo.path()).unwrap();
+    let step = |review: Option<&str>| {
+        let mut feature =
+            Feature::from_record(Kind::Feature, "2026-10-10-x", record("feature", "X"));
+        feature.pr_review = review.map(String::from);
+        let mut view = view(31, PullRequestState::Open);
+        view.head = tip.clone();
+        PullRequests::open([("2026-10-10-x".to_string(), view)]).apply(&mut feature, &git);
+        feature.step.name
+    };
+    let review = |verdict: &str| {
+        format!(
+            "---\nverdict: {verdict}\ncommit: abc1234\n---\n\n# Review: Record, X\n\n## C1: General\n\nFix it.\n"
+        )
+    };
+    assert_eq!(step(None), StepName::PullRequest);
+    assert_eq!(step(Some(&review("pending"))), StepName::PullRequest);
+    assert_eq!(
+        step(Some(&review("changes-requested"))),
+        StepName::PullRequestChanges
+    );
+}
