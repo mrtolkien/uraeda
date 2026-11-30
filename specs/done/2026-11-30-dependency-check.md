@@ -1,6 +1,7 @@
 ---
 kind: change
 finished: 2026-11-30
+pull-request: https://github.com/mrtolkien/uraeda/pull/129
 ---
 
 # Record: Dependency check
@@ -8,8 +9,8 @@ finished: 2026-11-30
 > [!NOTE]
 >
 > The record of a merged change, not instructions to follow. Started on 2026-11-30, finished on
-> 2026-11-30. Its pull request was not open when this record was written. Its full files are in git:
-> `git log -- specs/changes/2026-11-30-dependency-check/`.
+> 2026-11-30, in [its pull request](https://github.com/mrtolkien/uraeda/pull/129). Its full files
+> are in git: `git log -- specs/changes/2026-11-30-dependency-check/`.
 
 ## What and why
 
