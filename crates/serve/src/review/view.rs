@@ -25,6 +25,10 @@ pub struct Page<'a> {
     /// The version of the text drawn, which every write sends back.
     pub version: &'a str,
     pub draw: &'a dyn Fn(&str) -> String,
+    /// The pull request's number and address, on the page of its report.
+    pub pull_request: Option<(u32, &'a str)>,
+    /// What the page of a report that takes no comment says, in place of its hint.
+    pub note: Option<&'a str>,
 }
 
 /// What the views' page shows.
@@ -79,13 +83,8 @@ pub fn comments_json(comments: &[Comment]) -> Value {
     )
 }
 
-/// The `<main>` of a review's page, and its bar.
-pub fn main(page: &Page<'_>) -> String {
-    let what = if page.file == "spec.md" {
-        "spec"
-    } else {
-        "plan"
-    };
+/// The top of a review's page: its badge, title, the pull request's number, and the hint.
+fn head(page: &Page<'_>, what: &str) -> String {
     let mut out = String::with_capacity(page.text.len() * 3);
     let _ = write!(
         out,
@@ -100,14 +99,78 @@ pub fn main(page: &Page<'_>) -> String {
         },
         waiting = page.waiting,
         name = escape(page.name),
-        title = if what == "spec" { "Spec" } else { "Plan" },
+        title = match what {
+            "spec" => "Spec",
+            "report" => "Pull request",
+            _ => "Plan",
+        },
     );
-    if page.waiting {
-        out.push_str(
-            "<p class=\"hint small\">Tap a passage to comment on it, or select words in it. \
-             Your comments are saved as you write them.</p>",
+    if let Some((number, address)) = page.pull_request {
+        let _ = write!(
+            out,
+            "<p class=\"pr-chip small\"><a href=\"{}\">Pull request #{number}</a></p>",
+            escape(address)
         );
     }
+    if let Some(note) = page.note {
+        let _ = write!(out, "<p class=\"hint small\">{}</p>", escape(note));
+    } else if page.waiting {
+        let report = if what == "report" {
+            " The code is reviewed on the pull request."
+        } else {
+            ""
+        };
+        let _ = write!(
+            out,
+            "<p class=\"hint small\">Tap a passage{of} to comment on it, or select words in it. \
+             Your comments are saved as you write them.{report}</p>",
+            of = if what == "report" {
+                " of the report"
+            } else {
+                ""
+            },
+        );
+    }
+    out
+}
+
+/// The verdict of a review: a spec or a plan is approved or sent back, and a report's comments are
+/// only sent, since the human merges the pull request themselves.
+fn verdict(page: &Page<'_>, what: &str) -> String {
+    let mut out = String::new();
+    if page.waiting && what == "report" {
+        out.push_str(
+            "<section class=\"verdict\" id=\"verdict\"><h2>Send your comments</h2>\
+             <label class=\"words\"><span class=\"small muted\">A word for the agent, optional\
+             </span><textarea rows=\"2\" class=\"summary\"></textarea></label>\
+             <div class=\"verdict-buttons\"><button type=\"button\" class=\"primary request\">\
+             Send the comments to the agent</button></div>\
+             <p class=\"small muted\">The agent carries them out on the branch, then the pull \
+             request waits for you again. You merge on the forge.</p>\
+             <p class=\"saved small muted\" aria-live=\"polite\"></p></section>",
+        );
+    } else if page.waiting {
+        let _ = write!(
+            out,
+            "<section class=\"verdict\" id=\"verdict\"><h2>Your verdict</h2>\
+             <label class=\"words\"><span class=\"small muted\">A word for the agent, optional\
+             </span><textarea rows=\"2\" class=\"summary\"></textarea></label>\
+             <div class=\"verdict-buttons\"><button type=\"button\" class=\"primary approve\">\
+             Approve the {what}</button><button type=\"button\" class=\"request\">Request changes\
+             </button></div><p class=\"saved small muted\" aria-live=\"polite\"></p></section>"
+        );
+    }
+    out
+}
+
+/// The `<main>` of a review's page, and its bar.
+pub fn main(page: &Page<'_>) -> String {
+    let what = match page.file {
+        "spec.md" => "spec",
+        "record" => "report",
+        _ => "plan",
+    };
+    let mut out = head(page, what);
     let mut changed: Vec<(u32, u32)> = Vec::new();
     if let Some(since) = page.since {
         since_list(&mut out, since, &mut changed);
@@ -130,17 +193,7 @@ pub fn main(page: &Page<'_>) -> String {
             String::new()
         },
     );
-    if page.waiting {
-        let _ = write!(
-            out,
-            "<section class=\"verdict\" id=\"verdict\"><h2>Your verdict</h2>\
-             <label class=\"words\"><span class=\"small muted\">A word for the agent, optional\
-             </span><textarea rows=\"2\" class=\"summary\"></textarea></label>\
-             <div class=\"verdict-buttons\"><button type=\"button\" class=\"primary approve\">\
-             Approve the {what}</button><button type=\"button\" class=\"request\">Request changes\
-             </button></div><p class=\"saved small muted\" aria-live=\"polite\"></p></section>"
-        );
-    }
+    out.push_str(&verdict(page, what));
     let data = json!({
         "comments": comments_json(page.comments),
         "changed": changed,
@@ -153,10 +206,16 @@ pub fn main(page: &Page<'_>) -> String {
     );
     outline(&mut out, &drawn, Some(page.waiting));
     if page.waiting {
-        out.push_str(
+        let _ = write!(
+            out,
             "<div class=\"bar\" role=\"region\" aria-label=\"Review\"><span class=\"progress\">\
              <b class=\"count\">0</b> comments</span><a class=\"button primary finish\" \
-             href=\"#verdict\">Finish the review</a></div>",
+             href=\"#verdict\">{}</a></div>",
+            if what == "report" {
+                "Send the comments"
+            } else {
+                "Finish the review"
+            }
         );
     }
     out

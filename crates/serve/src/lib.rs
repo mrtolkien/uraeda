@@ -196,6 +196,15 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .route("/{repo}/{folder}/notes", post(round::routes::notes))
         .route("/{repo}/{folder}/settled", post(round::routes::settled))
         .route("/{repo}/{folder}/submit", post(round::routes::submit))
+        .route("/{repo}/{folder}/review/record", get(review::report::page))
+        .route(
+            "/{repo}/{folder}/review/record/comment",
+            post(review::report::comment),
+        )
+        .route(
+            "/{repo}/{folder}/review/record/verdict",
+            post(review::report::verdict),
+        )
         .route("/{repo}/{folder}/review/{file}", get(review::routes::page))
         .route(
             "/{repo}/{folder}/review/{file}/comment",

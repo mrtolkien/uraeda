@@ -138,6 +138,8 @@ pub async fn page(
             comments: &pending(&located, name),
             version: &version_of(&text),
             draw: &draw,
+            pull_request: None,
+            note: None,
         });
         let what = if name == "spec.md" { "spec" } else { "plan" };
         Ok(html::page_at(

@@ -675,9 +675,11 @@
           return;
         }
         const question =
-          kind === "approve"
-            ? `Approve the ${what}? The agent goes on from it.`
-            : `Ask for changes? The agent revises the ${what} from your comments.`;
+          what === "report"
+            ? "Send your comments? The agent carries them out on the branch."
+            : kind === "approve"
+              ? `Approve the ${what}? The agent goes on from it.`
+              : `Ask for changes? The agent revises the ${what} from your comments.`;
         if (!confirm(question)) return;
         for (const b of $$("button", verdict)) b.disabled = true;
         try {
@@ -694,7 +696,9 @@
           $("h1", done).textContent =
             kind === "approve"
               ? `${what[0].toUpperCase()}${what.slice(1)} approved`
-              : "Changes requested";
+              : what === "report"
+                ? "Comments sent"
+                : "Changes requested";
           $("p", done).textContent = answer.next;
           main.append(done);
           const bar = $(".bar");
@@ -707,7 +711,7 @@
           say(line, error.message, error);
         }
       };
-      $(".approve", verdict).addEventListener("click", () => finish("approve"));
+      $(".approve", verdict)?.addEventListener("click", () => finish("approve"));
       $(".request", verdict).addEventListener("click", () => finish("request-changes"));
     }
 

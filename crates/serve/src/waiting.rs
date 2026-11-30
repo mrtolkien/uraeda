@@ -20,6 +20,8 @@ pub enum Ask {
     Views,
     Spec,
     Plan,
+    /// The report of this open pull request, to review.
+    PullRequest(u32),
 }
 
 impl Ask {
@@ -30,6 +32,7 @@ impl Ask {
             Ask::Views => "Views to look at".into(),
             Ask::Spec => "Spec to review".into(),
             Ask::Plan => "Plan to review".into(),
+            Ask::PullRequest(_) => "Pull request to review".into(),
         }
     }
 }
@@ -133,8 +136,33 @@ pub fn read(settings: &Settings) -> Waiting {
     Waiting { repositories }
 }
 
+/// How long the pull requests read from `gh` stay as they were.
+const PULL_REQUESTS_KEPT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Reads the repository's pull requests again with `gh` when the last read is older than 30
+/// seconds: every read of a feature applies the latest ones.
+fn refresh_pull_requests(main: &Path) {
+    static LAST: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<PathBuf, std::time::Instant>>,
+    > = std::sync::OnceLock::new();
+    let mut last = LAST
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if last
+        .get(main)
+        .is_some_and(|at| at.elapsed() < PULL_REQUESTS_KEPT)
+    {
+        return;
+    }
+    last.insert(main.to_path_buf(), std::time::Instant::now());
+    drop(last);
+    uraeda_core::pulls::refresh(main);
+}
+
 fn read_repository(name: &str, path: &Path) -> Result<Vec<Item>, String> {
     let git = Git::open(path).map_err(|e| e.to_string())?;
+    refresh_pull_requests(&git.main_root());
     let workspace = Workspace::read(&git).map_err(|e| e.to_string())?;
     let main = git.main_root();
     let mut items: Vec<Item> = workspace
@@ -157,6 +185,9 @@ fn items_of(repo: &str, main: &Path, feature: &Feature) -> Vec<Item> {
         .filter(|f| f.kind == FileKind::Clarifications)
         .filter_map(|f| f.round)
         .max();
+    if let Some(item) = pull_request_item(repo, feature, &worktree) {
+        return vec![item];
+    }
     // The core decides whose turn it is: a file marked as waiting before its agent's commit is
     // still the agent's.
     if feature.step.name != StepName::HumanGate {
@@ -202,6 +233,33 @@ fn items_of(repo: &str, main: &Path, feature: &Feature) -> Vec<Item> {
     items
 }
 
+/// The report of a finished feature whose pull request is open, to review: the mode shows only
+/// while the pull request is open, and not once the human sent their comments, which are the
+/// agent's turn.
+fn pull_request_item(repo: &str, feature: &Feature, worktree: &Path) -> Option<Item> {
+    let pull_request = feature.pull_request.as_ref()?;
+    let shown = matches!(
+        feature.step.name,
+        StepName::PullRequest | StepName::Push | StepName::CatchUp
+    );
+    if !feature.is_finished() || !shown || feature.pr_review_asks_changes() {
+        return None;
+    }
+    Some(Item {
+        folder: feature.folder.clone(),
+        slug: feature.slug.clone(),
+        kind: feature.kind,
+        worktree: worktree.to_path_buf(),
+        file: format!("{}.md", feature.folder),
+        ask: Ask::PullRequest(pull_request.number),
+        waiting_line: Some(format!(
+            "Pull request #{} is ready, about 10 minutes.",
+            pull_request.number
+        )),
+        address: format!("{repo}/{}/review/record", feature.folder),
+    })
+}
+
 /// A feature a page is about, read now.
 #[derive(Clone, Debug)]
 pub struct Located {
@@ -232,6 +290,7 @@ pub fn locate(settings: &Settings, repo: &str, folder: &str) -> Result<Located, 
         return Err(LocateError::NotFound);
     }
     let git = Git::open(&path).map_err(|e| LocateError::Read(e.to_string()))?;
+    refresh_pull_requests(&git.main_root());
     let workspace =
         Workspace::read_folder(&git, folder).map_err(|e| LocateError::Read(e.to_string()))?;
     let main = git.main_root();
@@ -355,6 +414,7 @@ fn card(item: &Item, repo: &str, vault: Option<&str>) -> String {
         .map(|l| format!("<span class=\"waiting-line\">{}</span>", escape(l)))
         .unwrap_or_default();
     let open = vault
+        .filter(|_| !matches!(item.ask, Ask::PullRequest(_)))
         .map(|vault| {
             let path = format!("projects/{repo}/specs/{}/{}", item.folder, item.file);
             format!(
