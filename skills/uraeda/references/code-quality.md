@@ -1,7 +1,8 @@
 # Code quality
 
-Four ideas that keep a project maintainable without the human reading its code, what each asks of
-the steps, and how a project sets its checks up.
+Four ideas that keep a project's code maintainable and its quality high, what each asks of the
+steps, and how a project sets its checks up. Agents write the code and keep it, so the goal is not
+code that reads well to a human, though the two often go together.
 
 Agents extend the code they find. Feature after feature, functions and files grow, rules get copied
 into a second place, and patterns are repeated whether they are good or not. Instructions lower the
