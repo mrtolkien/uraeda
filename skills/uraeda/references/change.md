@@ -57,19 +57,19 @@ message says it only reports. A feature is never started this way.
 With `ura`, `ura next <slug>` names the step. By hand, in the change's worktree, run the first row
 that matches.
 
-| State of the change's checkout                                     | Step                                                                    |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| The human answered a round, and it is not committed                | [Commit it first](../SKILL.md#the-humans-work-is-committed-first)       |
-| `proposal.md` is not committed                                     | [Commit the proposal](projects.md#starting-a-feature) alone             |
-| The record is there, and no pull request is ready                  | [Finish](finish.md)                                                     |
-| The record, and the pull request has changes requested             | [The pull request](#the-pull-request), comments                         |
-| The record, and the open pull request is behind the default branch | [Catch up](implementation.md#catch-up-an-open-pull-request)             |
-| The record, and the open pull request lacks the latest commits     | [Push](implementation.md#push)                                          |
-| The record, and the pull request is ready                          | **Human gate**: the review happens on the pull request                  |
-| A file has `status: awaiting-human`                                | **Human gate**: stop                                                    |
-| The branch has no pull request                                     | This file, from [Investigating](#investigating)                         |
-| The folder came back, and a round answered since is not made yet   | [Making the change](#making-the-change), then [the review](#the-review) |
-| The branch's pull request is a draft                               | [Finish](finish.md)                                                     |
+| State of the change's checkout                                                   | Step                                                                    |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| The human answered a round, and it is not committed                              | [Commit it first](../SKILL.md#the-humans-work-is-committed-first)       |
+| `proposal.md` is not committed                                                   | [Commit the proposal](projects.md#starting-a-feature) alone             |
+| The record is there, and no pull request is ready                                | [Finish](finish.md)                                                     |
+| The record, and the pull request, or `specs/pr-review.md`, has changes requested | [The pull request](#the-pull-request), comments                         |
+| The record, and the open pull request is behind the default branch               | [Catch up](implementation.md#catch-up-an-open-pull-request)             |
+| The record, and the open pull request lacks the latest commits                   | [Push](implementation.md#push)                                          |
+| The record, and the pull request is ready                                        | **Human gate**: the review happens on the pull request                  |
+| A file has `status: awaiting-human`                                              | **Human gate**: stop                                                    |
+| The branch has no pull request                                                   | This file, from [Investigating](#investigating)                         |
+| The folder came back, and a round answered since is not made yet                 | [Making the change](#making-the-change), then [the review](#the-review) |
+| The branch's pull request is a draft                                             | [Finish](finish.md)                                                     |
 
 The folder comes back when the branch reverts its finishing commit, for a round asked on the pull
 request. A round answered after that revert has its change to make before finishing, though the pull

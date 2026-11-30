@@ -158,7 +158,7 @@ runs in this session or a new one, and `ura status` lists every worktree with it
 | The human answered or reviewed, and it is not committed                              | [Commit it first](#the-humans-work-is-committed-first), then go on       |
 | `proposal.md` is not committed                                                       | [Commit the proposal](references/projects.md#starting-a-feature) alone   |
 | The record is there, and no pull request is ready                                    | [Finish](references/finish.md)                                           |
-| The record, and the pull request has changes requested                               | [Comments](references/implementation.md#comments-on-the-pull-request)    |
+| The record, and the pull request, or `specs/pr-review.md`, has changes requested     | [Comments](references/implementation.md#comments-on-the-pull-request)    |
 | The record, and the open pull request is behind the default branch                   | [Catch up](references/implementation.md#catch-up-an-open-pull-request)   |
 | The record, and the open pull request lacks the branch's latest commits              | [Push](references/implementation.md#push)                                |
 | The record, and the pull request is ready                                            | **Human gate**: the review happens on the pull request                   |
