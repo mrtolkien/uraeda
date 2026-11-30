@@ -106,8 +106,8 @@ is wrong, not the details: offer the [upgrade](#upgrading), naming what you trie
 dependencies involved. Do not compare products: this is the `low`
 [discovery effort](discovery.md#discovery-effort). A change that adds code the ecosystem already
 has, a parser or a date calculation, runs the
-[library check](discovery.md#libraries-do-not-reinvent-the-wheel) too. A library it adds is listed
-in the pull request's "Decided without you", and a spike that is big is a question, as
+[library check](discovery.md#libraries-do-not-reinvent-the-wheel) too. A library that is new to the
+project is a new dependency, and a spike that is big is a question too: both are asked, as
 [Asking](#asking) says.
 
 ## Asking
@@ -118,6 +118,8 @@ request's "Decided without you". Ask only for:
 
 - **an intent the human would notice in the result**, that the proposal leaves open and where you
   would not bet on your reading: which of two behaviours a fix keeps;
+- **a new dependency**, or the big spike that would test one, as
+  [discovery](discovery.md#what-to-ask-and-what-to-settle) says;
 - **a change to a decision**: see [Decisions](#decisions);
 - **the upgrade**: see [Upgrading](#upgrading).
 
