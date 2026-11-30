@@ -1,17 +1,16 @@
 ---
-status: awaiting-human
+status: approved
 ---
 
 # Views: PR review mode
 
-> [!IMPORTANT]
+> [!NOTE]
 >
-> Views to look at, about 5 minutes.
+> Approved on 2026-11-30.
 >
-> - Look first at the report's page: it is the spec review page with one verdict, "Send the
->   comments".
-> - There is no variant to pick: the page reuses the spec review's look, so the choice is only what
->   the page leaves out.
+> - The report page, with one button, "Send the comments".
+> - The new first card on the home page, "Pull request to review".
+> - The closed page, readable and saying that nothing can be saved.
 
 These are the three views of the pull request review, for a human who reviews the report of a ready
 pull request. See the [proposal](proposal.md) and the [discovery](discovery-01.md).
