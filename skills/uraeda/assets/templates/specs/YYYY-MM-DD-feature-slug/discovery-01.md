@@ -23,6 +23,17 @@ name in the human's notes, `projects/<repository>/research/<folder>-research.md`
 
 - [What was found, in a few lines, with its source: the page read, never the wiki](https://...)
 
+### Libraries
+
+[Always present, round 01. One line per piece of the feature that a library may already do: the
+candidate, its version and last release, the result of the spike that ran it on the feature's real
+inputs, and the verdict with its reason. A library that was read and not chosen is a line, and so is
+"no maintained library does X". A spike left for the plan, because it is big, says so.]
+
+| Piece   | Candidate             | Spike (outside the repository) | Verdict                |
+| ------- | --------------------- | ------------------------------ | ---------------------- |
+| [Piece] | [Name, version, date] | [What it did on the real data] | [Use, or not, and why] |
+
 ## The code
 
 ### Important reads

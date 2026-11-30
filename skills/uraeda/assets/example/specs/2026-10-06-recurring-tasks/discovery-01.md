@@ -74,6 +74,13 @@ The proposal names Google Calendar's custom screen as what to avoid.
   the bundle
   ([MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal)).
 
+### Libraries
+
+| Piece                                   | Candidate                        | Spike (outside the repository)                                                                        | Verdict                                                                    |
+| --------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Next date of a weekly or monthly repeat | date-fns 4, already a dependency | `addMonths` on 31 January 2026 gave 28 February, and `addDays` across the autumn change kept midnight | Use it: it fixes both traps of [dates in JavaScript](#dates-in-javascript) |
+| Repeat rules like "every 2 weeks"       | `rrule` (iCalendar rules)        | Generated the Mondays of a month as asked, but its rule syntax covers far more than weekly            | Not used: it adds a concept to learn that the proposal does not need       |
+
 ## The code
 
 ### Important reads

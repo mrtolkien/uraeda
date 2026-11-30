@@ -37,7 +37,8 @@ the effort is `high`.
 
 - **`low`**: the feature is small and its direction clear. Read the code, the decisions, the guides,
   and the documentation of the dependencies involved. Do not compare products or search for
-  alternatives: a topic's approach is often "reuse what exists".
+  alternatives: a topic's approach is often "reuse what exists". Still run the
+  [library check](#libraries-do-not-reinvent-the-wheel), which is never skipped.
 - **`medium`**: also read how a few established products or libraries solve the problem, from their
   official documentation.
 - **`high`**: everything this file describes: products, standards, libraries, known pitfalls, and
@@ -127,6 +128,35 @@ A problem you meet outside the feature is dropped, unless it passes the two test
 - From all this, find the genuinely different approaches to each topic. Include "do nothing" and
   "reuse what exists" when they are real.
 
+**Libraries: do not reinvent the wheel**
+
+Code that the project writes is code the human must read, test, and keep. So before any approach is
+chosen, check whether a library already does the hard part of each piece of the feature: parsing a
+format, dates, diffing, rendering Markdown, retries, a protocol. Whatever the project already
+depends on comes first, then the language's registry (crates.io, npm, PyPI, and the like).
+
+1. **List the candidates per piece of the feature**, with the version, the date of the last release,
+   how many people use it, whether it is maintained, its licence, and what it adds to the build.
+   Take only popular, well maintained libraries: a library with no release in two years, or one
+   person's weekend project, is a risk the human must then trust.
+2. **Spike the best fit**, never assume it. Write a small throwaway experiment outside the
+   repository and the notes, in a temporary folder, that runs the library on the feature's real
+   inputs and edge cases. A library whose page says it does the job, and fails on the project's
+   data, is the finding that saves a plan.
+3. **Ask before a big spike.** A library that takes a long install or build, needs a native
+   toolchain or an account, or changes the repository's lockfile is a big one: do not install it
+   alone. Ask in the round, as the question about that library, with the spike left for the plan's
+   first task, as "unverified" in the next block says. In a session with the human, ask at once.
+4. **Write the verdict in the discovery file**, a finding named **Libraries**: each candidate, the
+   spike's result, and whether the feature should use it, with its reason. A library that was read
+   and not chosen is a line there, so no later step searches for it again.
+
+Never choose a library for a piece the project already owns and keeps simple: the check is for work
+that the ecosystem has done well, not for a dependency per helper. A library the feature will add is
+a new dependency the human must trust, so it is a question, as
+[what to ask](#what-to-ask-and-what-to-settle) says. When nothing fits, the finding says that too,
+in one line: "no maintained library parses X".
+
 **Is it worth it, and can it work?**
 
 - **Worth it**: weigh what the feature gives against what the human must then read, learn, and keep:
@@ -169,7 +199,8 @@ is left out.
   the feature's research recap in the human's notes.
 - **Findings**: one section per finding a question or a settled point rests on, its heading what a
   question links to: what was found, in a few lines, with its source, never the wiki. A comparison
-  of products a question needs is a table here.
+  of products a question needs is a table here. The **Libraries** finding is always there, from the
+  [library check](#libraries-do-not-reinvent-the-wheel).
 - **The code**: the important reads, the proposal's path and the existing actions it meets, the
   rules and their owners, and the likely changes with the tests that guard them.
 - **The proposal**: one section per constraint that cannot be met as written, ambiguity, or gap.
@@ -334,8 +365,9 @@ Before committing, read both files again, and fix what you find:
 3. **Each settled point**: it adds no limit or refusal nobody asked for, and one the human may
    object to is under **Check these**, said as what happens to them.
 4. **Coverage**: every topic your research listed, and every section of the discovery's **The
-   proposal**, ends up in one question or one settled point. Every finding a question links is in
-   the discovery file, with its source.
+   proposal**, ends up in one question or one settled point. Every piece the feature builds has a
+   line in **Libraries**, a spiked library or the reason none fits. Every finding a question links
+   is in the discovery file, with its source.
 5. **Evidence**: every claim rests on a source you read. Outside behaviour the feature relies on is
    checked, or says why no experiment in reach could check it.
 6. **The writing**: the [writing self-review](writing.md#self-review).
