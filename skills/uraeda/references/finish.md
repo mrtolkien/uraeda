@@ -1,21 +1,21 @@
 # Finish
 
-Replaces a feature's or a change's folder with one record, the last commit of its branch, then
-writes the pull request's body and marks it ready for the human.
+Replaces a feature's or a change's folder with one record, its branch's last commit, then writes the
+pull request's body and marks it ready for the human.
 
 - **Runs when**: the final review of a feature, or the review of a change, is done and its pull
-  request is a draft; or the branch has the record, and its pull request is not ready yet
+  request is a draft; or the branch has the record, and its pull request is not ready
 - **Writes**: `specs/done/YYYY-MM-DD-<slug>.md`, the deletion of the folder, the links into it, and
   the pull request's body
 - **Ends at**: a human gate, the pull request
 
-A merged folder is mostly process: discovery notes, questions with their options, a plan with every
-box checked. The record keeps what a later reader needs, what the feature does and why each choice
-was made, in one dense file. Git keeps every file of the folder: `git log -- specs/<folder>/`.
+A merged folder is mostly process: discovery notes, questions with their options, a fully checked
+plan. The record keeps what a later reader needs, what the feature does and why each choice was
+made, in one dense file. Git keeps the folder's files: `git log -- specs/<folder>/`.
 
-**A feature is not finished until this step ran.** A pull request merged while still a draft leaves
-its folder in the tree and no record: when you find one, tell the human, and finish it on a new
-branch when they ask.
+**A feature is not finished until this step ran.** A pull request merged as a draft leaves its
+folder in the tree and no record: when you find one, tell the human, and finish it on a new branch
+when they ask.
 
 ## Where you are
 
@@ -29,7 +29,7 @@ branch when they ask.
 
 ## Open the draft pull request
 
-After the final review, push the branch and open its pull request as a draft, with
+After the final review, push the branch and open its pull request as a draft,
 `gh pr create --draft`, so the record can link it. Its body is written when it is marked ready.
 Without `gh`, `ura next` cannot see the pull request: check it yourself. A forge without draft pull
 requests is covered [by hand](by-hand.md#a-forge-without-draft-pull-requests).
@@ -42,7 +42,7 @@ Write `specs/done/YYYY-MM-DD-<slug>.md`, named after the folder, from
 whole folder first.
 
 **The record's reader is the next agent to touch this code**, and the human months later. Neither
-saw the folder. Write what they could not get from the code:
+saw the folder: write what the code cannot give them.
 
 - **Frontmatter**: `kind`, `finished`, `pull-request`, and `supersedes` when it replaces the
   behaviour of older records.
@@ -55,7 +55,7 @@ saw the folder. Write what they could not get from the code:
   cause.
 - **Replaced behaviour**: what it replaced, with the tests that guarded it and the tests removed.
 - **Gotchas**: what the code and tests do not show, like a library's behaviour that forced a choice.
-  These are the most useful lines of a record: a routine debugging step is not one.
+  They are a record's most useful lines: a routine debugging step is not one.
 - **Questions**: every round, `### Round 01`, then each question under its exact heading at level 4,
   so its anchor stays, with its answer in a sentence: the letters and what they chose, or the
   human's words, quoted where they are the decision. A follow-up shows only when it applied. The
@@ -65,19 +65,19 @@ saw the folder. Write what they could not get from the code:
   the session has no file: its `### Round NN` gives the answers as the spec quoted them, one line
   each. A change that asked nothing has no Questions.
 - **Decisions**: each decision the feature made or changed, linked.
-- **Changes after approval**: the rulings that change behaviour, the spec's revisions after its
+- **Changes after approval**: the rulings that change behaviour, the spec's revisions after
   approval, and the changes asked on the pull request, each in words, never by a ruling's number.
 - **Follow-ups**: the [agents' notes](notes.md#agents-notes) the feature added, and work the human
   chose to leave.
 
-A section with nothing to say is left out, when the template marks it optional. The record links no
-image: the folder's `images/` is deleted with it. Say in words what an image showed, when the record
-needs it.
+A section the template marks optional is left out when it has nothing to say. The record links no
+image, since the folder's `images/` is deleted with it: say in words what an image showed, when the
+record needs it.
 
 ## Point to the records it replaces
 
-A feature or a change that replaces the behaviour of older records lists them in its record's
-`supersedes`, by name. They come from the spec's replaced behaviour, and from the records the code's
+A feature or a change that replaces the behaviour of older records lists them by name in its
+record's `supersedes`. They come from the spec's replaced behaviour, and from the records the code's
 history leads to. The older records are not edited: a reader finds what replaced one by searching
 `specs/done/` for its name.
 
@@ -99,7 +99,7 @@ One commit: the record, the deletion of the whole folder, and the rewritten link
 
 The human often has three features in flight when a pull request lands. Its body tells them, in this
 order, what was done, what to look at, and what you decided for them. Each paragraph and list item
-sits on one line: a forge shows every line break of a body.
+is one line: a forge shows every line break of a body.
 
 If the default branch moved since the catch-up, catch up again first, and amend its link repairs
 into the finishing commit.
@@ -116,9 +116,9 @@ into the finishing commit.
      another pick than the human's; an agent's note the feature added.
    - **Decided without you**: every behaviour users will notice that the approved request left open,
      and every departure from what was approved, one line each, said as what happens to them and
-     why. This is where the human checks your reading. Nothing they would be surprised by is
-     anywhere else. A choice that needed their authority was asked before this point: this list
-     never stands for permission.
+     why. Here the human checks your reading: nothing that would surprise them is anywhere else. A
+     choice that needed their authority was asked before this point: this list never stands for
+     permission.
    - **Measured**: each success criterion with its number, when the spec has some.
    - **Used**: what you ran while [using it](implementation.md#use-it), on which runtime, at which
      widths and with which input, in a line or two.
@@ -138,8 +138,8 @@ Advise a rebase merge, or else a merge commit: a squash merge leaves the folder'
 
 Apply them as [the comments pass](implementation.md#comments-on-the-pull-request) says, with the
 record in place of the spec: update its **Behaviour** or **Design** in place, add a line under
-**Changes after approval**, and write the body's record part again, keeping the links of the
-screenshots already in it.
+**Changes after approval**, and rewrite the body's record part, keeping the screenshots' links
+already in it.
 
 A change that needs a new round of questions brings the folder back:
 
@@ -148,7 +148,7 @@ A change that needs a new round of questions brings the folder back:
    over it: delete the record, and continue the revert.
 3. Carry the changes you noted into the spec and the plan; for a change, see
    [its pull request](change.md#the-pull-request).
-4. Turn the pull request back into a draft, with `gh pr ready --undo`.
+4. Turn the pull request back into a draft: `gh pr ready --undo`.
 5. Start the round, following
    [going back to the human](../SKILL.md#going-back-to-the-human-with-new-questions).
 

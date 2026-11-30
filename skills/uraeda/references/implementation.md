@@ -13,8 +13,8 @@ branch as a pull request.
   questions, when blocked
 
 Build the plan's tasks within the approved behaviour, prove them, and use them. Nobody waits in the
-session: do not stop between tasks, waves, or reviews. Git is the only memory: the checked boxes of
-`plan.md` and the commits say how far the work went, so any agent can resume it.
+session: do not stop between tasks, waves, or reviews. Git is the only memory: `plan.md`'s checked
+boxes and the commits show how far the work went, so any agent can resume it.
 
 ## Before the first task
 
@@ -26,8 +26,7 @@ session: do not stop between tasks, waves, or reviews. Git is the only memory: t
 4. If the human reviewed the plan, turn its block into a note, in the first task's commit. Comments
    of `plan-review.md` are carried out, and the pull request says how.
 5. Run the project's complete validation once, before any change, without the suites the plan leaves
-   out of validation. A failure that is already there is reported in the pull request, not fixed in
-   passing.
+   out of validation. A failure already there is reported in the pull request, not fixed in passing.
 
 **Resuming**: start at the first unchecked step; with `ura`, `ura next` names its task. A task whose
 boxes are checked on the feature branch is done. A task branch whose commits check all its task's
@@ -66,15 +65,15 @@ run again.
 
 1. **Build its tasks at the same time**, each by a fresh implementer with
    [its brief](#the-implementers-brief), in a task worktree, on a task branch made from the feature
-   branch as it is now, `<feature-branch>-task-N`. Take a task worktree that an earlier wave left
-   free, and make a new one only when none is free. A wave of one task is built in a task worktree
-   too: the feature's worktree stays free for the checks. Task branches stay local.
+   branch as it is now, `<feature-branch>-task-N`. Reuse a task worktree an earlier wave left free,
+   and make a new one only when none is free. A wave of one task is built in a task worktree too:
+   the feature's worktree stays free for the checks. Task branches stay local.
 2. **Merge them, in the plan's order**: rebase each task branch on the feature branch, fast-forward
    the feature branch to it, then delete its branch and keep its worktree, which is free for the
    next task. The history stays linear, one commit per task. A conflict outside the shared files the
    plan's **Waves** names means the tasks were not independent. A conflict in `plan.md`'s checkboxes
-   is not one: keep both sides' checked boxes. For a real one: give the later task to a fresh
-   implementer, to rebuild on the merged code, in the worktree of that task.
+   is not one: keep both sides' checked boxes. For a real one, a fresh implementer rebuilds the
+   later task on the merged code, in that task's worktree.
 3. **Check the merged wave**, in the background: that the project builds, and the tests of the code
    the wave touched. This is not the complete validation.
 4. **Start the wave's review** in the background when it [asks for one](#review-the-waves), and
@@ -82,11 +81,11 @@ run again.
    feature's worktree, where no implementer changes a file.
 
 A failed check or a finding does not stop the next wave: it is fixed beside it and merged like a
-task between two waves. A fix is made in a task worktree that is free, on a branch made from the
-feature branch, and one fixer takes every fix that is open: a fix never gets a worktree of its own
-while one is free. Only what the next wave cannot be built on is fixed first: merged code that does
-not build, or a wrong name it consumes. What is still open when the last wave is merged is fixed in
-one pass, before the final review.
+task between two waves. A fix is made in a free task worktree, on a branch made from the feature
+branch, and one fixer takes every open fix: a fix never gets a worktree of its own while one is
+free. Only what the next wave cannot be built on is fixed first: merged code that does not build, or
+a wrong name it consumes. What is still open when the last wave is merged is fixed in one pass,
+before the final review.
 
 When an implementer stops or is interrupted, give its task to a fresh one, in the same worktree and
 on the same branch, told to resume from its commits and checked boxes. A second attempt never gets a
@@ -115,8 +114,8 @@ feature's worktree is the only one this feature has.
 
 ### The implementer's brief
 
-An implementer told to read the whole plan, spec, and rulings reloads them for every task. Give it
-what its task needs:
+An implementer told to read the whole plan, spec, and rulings reloads them per task. Give it what
+its task needs:
 
 - the task's text, all of it, and the plan's **Global constraints**;
 - the **Review focus** items the task owns;
@@ -197,7 +196,7 @@ branch covers them.
 Settle implementation details yourself: the spec with the human's approval comments is the
 authority, the plan argues from it, and your judgement settles the rest. What you settle needs no
 file: a name, a type, a module's boundary, a library call, or an alternative ruled out is read in
-the code, and its reason goes in the body of the commit that makes it.
+the code, and its reason goes in the body of its commit.
 
 A ruling, in the feature's `rulings.md`, from
 [the template](../assets/templates/specs/YYYY-MM-DD-feature-slug/rulings.md), is only for what the
@@ -211,7 +210,7 @@ The pull request's "Decided without you" and the record's **Changes after approv
 these. A ruling is not a decision, since it binds nothing outside this feature, and never a
 question: "left to the human" is a question in a round, or a line at the top of the pull request.
 
-**Behaviour the spec did not state is shown to the human.** While building, you settle things users
+**Behaviour the spec did not state is shown to the human.** While building, you settle what users
 will see that no spec line covers: a default, a text, what a key does at the edge. Settle them from
 the proposal's intent, the product it names, and the guides, and list each in the pull request's
 "Decided without you", one line each. A new limit, a refusal, a removal, or a change of security
@@ -276,8 +275,8 @@ it will merge.
 
 Before reading the diff, use the feature as its user will. This is your own pass, not a review by
 the human: you drive the product yourself, as each of the project's personas when it has them, and
-as a first-time user otherwise. It replaces the review the human would otherwise do after the merge,
-one small request at a time.
+as a first-time user otherwise. It replaces the human's review after the merge, one small request at
+a time.
 
 - **Start the product** as the project's instructions say, on its own data, never the human's.
 - **Do each user story**, from where its user starts to where they end. Do every act the feature
@@ -342,8 +341,8 @@ of a rule. A preference for other names is minor.
 names, before spending work on it, and decline a wrong one with its reason. A review has two rounds
 at most: after the fixes, one further review covers the fix commits only. Its confirmed critical and
 important findings are fixed and checked with focused tests, and the review is over. A third round
-happens only when the human asks for it. Never ask a reviewer for a number of findings: ask for
-evidence, and allow none.
+happens only when the human asks. Never ask a reviewer for a number of findings: ask for evidence,
+and allow none.
 
 Then run the complete validation, check that [no worktree is left](#no-worktree-is-left) but the
 feature's, push the branch, open its pull request as a draft, and run the [finish](finish.md) step.

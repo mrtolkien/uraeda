@@ -61,8 +61,8 @@ The change is wording in the skill, with its template and its example kept in ag
   links to the check reached nothing, and every check passed.
 - **The reason for the check is the code the project must maintain**, not code the human must read.
   The human said in the session that maintainability and quality are the goal, not readability by a
-  human, though "they often go hand in hand". The skill's opening and its code-quality reference say
-  so, and a technical user is one who "can read code".
+  human, though "they often go hand in hand". `SKILL.md` says so under what the work is judged on,
+  as does the code-quality reference, and a technical user is one who "can read code".
 - **The finding says what fits, and the round chooses**: the discovery file's own rule is "do not
   recommend or choose here", so the table's last column is "Fit", not a verdict.
 
@@ -74,3 +74,6 @@ The change is wording in the skill, with its template and its example kept in ag
   not readability by a human.
 - The human asked in the session to remove the `icon` field of decisions, which nothing draws any
   more. `ura check` reports it as an unknown field, so a project's decisions lose the line.
+- The human asked in the session for a shorter skill, as it is "not made to be human-readable". A
+  trim that removes no rule made `SKILL.md` and its 14 references 1.8% shorter: they are mostly
+  rules, tables, and examples. A review of the trim restored 18 qualifiers it had lost.

@@ -7,7 +7,7 @@ dropping a feature or a change.
 
 When asked to set up Uraeda in a project, copy `assets/templates/specs/README.md` and
 `CONSTITUTION.md` into the project's `specs/` folder, and create its `decisions/` folder with an
-empty `.gitkeep`. Never overwrite a file that exists, and do not copy the feature or decision
+empty `.gitkeep`. Never overwrite an existing file, and do not copy the feature or decision
 templates: they stay in this skill. With `ura`, `ura init` does it, and `ura install` installs or
 updates this skill, for the user or in the repository. Agents pass its flags and `--no-input`.
 
@@ -25,7 +25,7 @@ Then propose, each committed once the human approves it:
 - **A code-quality decision**, `specs/decisions/code-quality.md`, for the project's own linters:
   limits, the stack's shared lint config, and today's offenders marked in place, as
   [setting up checks](code-quality.md#setting-up-checks) describes. Once approved, configure the
-  linters in a commit of their own.
+  linters in their own commit.
 - **A testing decision**, `specs/decisions/testing.md`, from
   [the template](../assets/templates/specs/decisions/testing.md): the project's stage, and what its
   tests cover at that stage, as [how many](code-quality.md#how-many) describes. Recommend `early`
@@ -43,9 +43,9 @@ Then propose, each committed once the human approves it:
   with what the human says about the first mockups, and add each taste they state afterwards. It is
   the one place that stops the same comment from being made twice.
 
-A project that lacks one of the three decisions is asked once, by the next round of questions,
-whether to adopt it. A "no" becomes that decision, saying so, with a date in its **Revisit when**:
-no round asks again before that date.
+A project lacking one of the three decisions is asked once, by the next round of questions, whether
+to adopt it. A "no" becomes that decision, saying so, with a date in its **Revisit when**: no round
+asks again before that date.
 
 A project is set up once its constitution is written and its code-quality and testing decisions
 exist, whatever their status.
@@ -54,22 +54,22 @@ exist, whatever their status.
 
 Only when the human asks: "start the keyboard shortcuts proposal". The proposal is the one they
 name, in their notes, or the text they give in the session. The default branch gets no commit: the
-feature lives on its own branch until it merges.
+feature lives on its branch until it merges.
 
 1. **Name it**: today's date and a slug of two words at most, `YYYY-MM-DD-<slug>`, like
    `2026-10-06-recurring-tasks`. Propose a slug from the proposal's title, and take the human's when
    they give one. The date never changes, even if the feature is renamed. When a branch or a folder
    of that name exists, choose another slug.
 2. **Make its worktree**: a branch of that name, from the default branch as it is on the remote, or
-   locally without one, checked out in a worktree of its own. A session host that makes worktrees
-   makes it, and runs the session there. Otherwise, from the main checkout:
+   locally without one, checked out in its own worktree. A session host that makes worktrees makes
+   it, and runs the session there. Otherwise, from the main checkout:
    `git worktree add -b <name> .worktrees/<name> origin/<default>`, with `.worktrees/` kept out of
    `git status` through `.git/info/exclude`, never a tracked file. When `core.hooksPath` is a
    relative path, commit in the worktree with it made absolute from the main checkout, so the same
    hooks run. Set the worktree up as the project asks before running anything in it. Never switch
    the human's checkout to the branch.
-3. **Copy the proposal** into `specs/<name>/proposal.md`, its words unchanged: the proposal is the
-   human's words, never rewritten. Its images go into `specs/<name>/images/`, re-encoded as
+3. **Copy the proposal** into `specs/<name>/proposal.md`, its words unchanged: they are the human's,
+   never rewritten. Its images go into `specs/<name>/images/`, re-encoded as
    [the conventions](conventions.md#markdown) say, and its image links point at them. Its wikilinks
    to other notes become their text. A proposal is free form: never refuse one for a missing
    section. Its frontmatter keeps only `discovery`, `high` when a feature's has none, and a change's
@@ -82,8 +82,7 @@ feature lives on its own branch until it merges.
 6. **Run the next step**: [Discovery](discovery.md), round 01, in the same session, unless the
    human's settings cut it.
 
-A started branch whose `proposal.md` is not committed, because the session that made it stopped,
-resumes at step 4.
+A started branch whose `proposal.md` is uncommitted, because its session stopped, resumes at step 4.
 
 **Starting a change** is the same, under its own names: the folder
 `specs/changes/YYYY-MM-DD-<slug>/`, the branch `change/YYYY-MM-DD-<slug>`, the worktree
@@ -95,7 +94,7 @@ moves in place: see [Upgrading](change.md#upgrading).
 
 Only when the human asks. Stop first when the worktree has uncommitted changes: they would be lost.
 
-**Postpone**, or block: the feature leaves the workflow, and a proposal stays, in the human's notes,
+**Postpone**, or block: the feature leaves the workflow, and a proposal stays in the human's notes,
 written so the next start does not begin from nothing.
 
 1. **Write its state as a proposal**: a new note of `projects/<repository>/proposals/`, named after
@@ -112,8 +111,8 @@ written so the next start does not begin from nothing.
    proposal. Its previous commit keeps every file. The branch is never merged: its code and its
    edits to the decisions never reach the default branch.
 4. **Remove the worktree**, never forced, and keep the branch. A session host's worktree is removed
-   through the host when it has a command for that, and with git otherwise. The worktree you are in
-   stays: give the human `git worktree remove <path>`.
+   through the host's command for that when it has one, and with git otherwise. The worktree you are
+   in stays: give the human `git worktree remove <path>`.
 
 **Drop**: after the human confirms, remove its worktree as above, and keep its branch, so nothing is
 lost: give the human `git branch -D <branch>` to delete it. Tell them the proposal's note is theirs
@@ -124,8 +123,8 @@ to delete. A merged feature is not dropped: it is done.
 A merged feature's worktree and branch are removed by the agent that merges its pull request, in the
 same step, or by the first agent that finds it merged: `git worktree remove <path>`, then
 `git branch -D <branch>` once every commit of the branch is on the default branch, as
-[clean up after a merge](by-hand.md#clean-up-after-a-merge) checks. The project's own command for
-removing worktrees is used when it has one. A worktree with uncommitted or untracked files stays,
-and the agent names it to the human. The proposal's note in the human's notes says `started` until
-an agent finds the record in `specs/done/` and sets it `done`, as
+[clean up after a merge](by-hand.md#clean-up-after-a-merge) checks, with the project's own command
+for removing worktrees when it has one. A worktree with uncommitted or untracked files stays, and
+the agent names it to the human. The proposal's note in the human's notes says `started` until an
+agent finds the record in `specs/done/` and sets it `done`, as
 [Notes](notes.md#proposals-and-priorities) says.

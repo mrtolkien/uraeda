@@ -2,7 +2,7 @@
 
 The `ura` command-line tool does the mechanical parts of the steps: it checks the files, says what
 is next and on which pick, draws pages to answer and review on, and reaches the human's notes. It is
-optional: each step says what to do by hand, and names the command that does it.
+optional: each step says what to do by hand, and names the command for it.
 
 **`ura` never commits, branches, or makes a worktree.** It writes files, and the next agent step
 commits them, as
@@ -11,8 +11,8 @@ git, without running it or its hooks, to tell what changed since a review and wh
 written on a version that has changed since.
 
 Every command works without a terminal, with flags, and the read commands print JSON with `--json`.
-A command that acts on a feature or a change takes it as a path under `specs/`, or a name matching
-one: its folder name or slug. Without it, the command takes the feature of the worktree it runs in.
+A command acting on a feature or a change takes it as a path under `specs/`, or a name matching one:
+its folder name or slug. Without it, the command takes the feature of the worktree it runs in.
 
 | Command                                                                           | What it does                                                                                            |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -32,9 +32,9 @@ one: its folder name or slug. Without it, the command takes the feature of the w
 A feature with UI work is at the step `ui-iteration`, whose reference is [UI iteration](ui.md), from
 the answered round, or the discovery that asks none, until `views.md` is written. Then `views.md`
 waiting is a human gate like a round, and once it is `approved`, the step is the spec. The two
-fields that say so are the discovery file's: `ui: true` for a feature with UI work, and
-`round: none` for a feature that is only a look. `ura next` never asks to commit `views.md` first:
-it goes in the step's own commit.
+fields saying so are the discovery file's: `ui: true` for a feature with UI work, and `round: none`
+for a feature that is only a look. `ura next` never asks to commit `views.md` first: it goes in the
+step's own commit.
 
 `ura next` prints the target, its step, the reference to follow, the step's pick (agent, model, and
 effort), and `session`: `join` when the step runs on in the session that ran the previous one, `new`
@@ -45,9 +45,9 @@ review are on disk, uncommitted, it says to
 [commit them first](../SKILL.md#the-humans-work-is-committed-first), then names the step that
 follows them.
 
-A feature or a change is in progress where a worktree holds it: every worktree on a branch of its
-own, whatever its name, holds its dated folders under `specs/` and `specs/changes/`, and the record
-its own finish wrote. A branch without a worktree is postponed.
+A feature or a change is in progress where a worktree holds it: every worktree on its own branch,
+whatever its name, holds its dated folders under `specs/` and `specs/changes/`, and the record its
+own finish wrote. A branch without a worktree is postponed.
 
 The picks are the human's, in `ura`'s configuration file, outside every repository, which
 `ura serve`'s settings page edits: a pick per step (`discovery`, `spec`, `plan`, `build`, `review`,
@@ -78,17 +78,16 @@ template has them. Warnings measure the limits of [Writing for the human](writin
 `block.count`, `block.items`, `writing.sentence`, and `spec.length` on files waiting for the human,
 and [a decision](writing.md#a-decision)'s shape: `decision.rules`, `decision.why`, and
 `decision.alternatives` when it grows long, and `decision.example` on a rule with no case after
-"_So:_". It exits with an error when it found a problem, and with success when it found only
-warnings. A link to a missing file says where git saw it go, when it can:
-`no file <path>: it moved to /<new path>`, or
+"_So:_". It exits with an error on a problem, and with success on warnings only. A link to a missing
+file says where git saw it go, when it can: `no file <path>: it moved to /<new path>`, or
 `no file <path>: it became the record /specs/done/<folder>.md`.
 
 ## `ura answer` and `ura review`
 
 They write what the pages write, for an agent the human asked, or a human in a terminal. `--submit`
-sets the round `answered`, and `--resume` adds `resumes: implementation` to it, refused unless the
+sets the round `answered`, and `--resume` adds `resumes: implementation`, refused unless the
 implementation is under way. `--approve` and `--request-changes` set the reviewed file's status and
-write the review file's verdict. Neither turns the block into a note: the next step does, in its own
+the review file's verdict. Neither turns the block into a note: the next step does, in its own
 commit.
 
 They refuse, before writing anything, what would break these rules by hand too:
@@ -108,7 +107,7 @@ their own network, like Tailscale:
 - **What waits on the human**, across the repositories its configuration names and their worktrees,
   which it finds through git: each file with `status: awaiting-human`.
 - **A round**: one card per question, the recommended answer marked, a follow-up shown only when its
-  condition is met, a note, each answer written into the round's file as soon as it is chosen.
+  condition is met, a note, each answer written into the round's file once chosen.
 - **A review**: the rendered spec or plan, what changed since the human's last review, a comment on
   a passage, then approve or request changes.
 - **The views**: the rendered `views.md`, its story links drawn live. It takes no comment: the human
@@ -125,7 +124,7 @@ Reads and writes the human's notes for an agent: one vault for every repository,
 configuration file names, with paths relative to it, as [Notes](notes.md#the-layout) lays it out.
 `ls` lists a folder's folders and notes, each with its `description`: a folder's is the one of the
 note named after it. `read` prints a note. `write` writes a note from standard input, or sets one
-frontmatter field with `--set <field>=<value>`, leaving the rest of the note byte for byte. `rm`
-moves a note to the vault's `.trash/`, as Obsidian does. `check` reports wikilinks that resolve to
-no note, and wiki notes without a `description`. None of them touches git. An existing note's path
-may leave out its `.md`, as Obsidian's "Copy path" gives it; a new note's path names its `.md`.
+frontmatter field with `--set <field>=<value>`, leaving the rest byte for byte. `rm` moves a note to
+the vault's `.trash/`, as Obsidian does. `check` reports wikilinks that resolve to no note, and wiki
+notes without a `description`. None of them touches git. An existing note's path may leave out its
+`.md`, as Obsidian's "Copy path" gives it; a new note's path names its `.md`.

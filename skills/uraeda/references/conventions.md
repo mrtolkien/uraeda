@@ -5,8 +5,8 @@ them, where each feature's branch lives, and how every step commits.
 
 ## Markdown
 
-Workflow files read well as plain text, on GitHub, and in Obsidian. Use GitHub Flavored Markdown,
-plus these extensions, which stay readable where they do not render:
+Workflow files read well as plain text, on GitHub, and in Obsidian: use GitHub Flavored Markdown,
+plus these extensions, readable where they do not render:
 
 - **Callouts**: `> [!IMPORTANT]`, `> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`, `> [!QUESTION]`.
 - **Typed bullets**: `- [pro]`, `- [con]`, `- [?]` question, `- [!]` important.
@@ -17,13 +17,13 @@ plus these extensions, which stay readable where they do not render:
 - **Story links**: a link to a stories file, then `#` and the story's export name:
   `[Repeat menu, open](/src/tasks/RepeatMenu.stories.tsx#Open)`. With an active preview decision, a
   story link alone in its paragraph, with a blank line before and after, is a mockup, drawn live by
-  a tool that shows the preview. Link each story you wrote or changed this way in your reports too.
+  a tool showing the preview. Link each story you wrote or changed this way in your reports too.
 - **Diagrams**: a fenced code block whose language is `mermaid`: a `flowchart`, a `sequenceDiagram`,
   or a `stateDiagram-v2`. Never an image of a diagram, or an ASCII drawing.
 - **Images**: `![alt](images/name.webp)`, in the `images/` folder next to the file, committed with
   it, re-encoded once as WebP without metadata, at most 2576 pixels on its long edge. An animated
-  GIF stays a GIF. In the human's notes, images stay as the notes app saved them, beside their note:
-  they are re-encoded when a feature's start copies them into git.
+  GIF stays a GIF. In the human's notes, images stay as the notes app saved them, beside their note,
+  until a feature's start copies them into git, re-encoded.
 
 Templates are strict where tools and agents need to find things, and free elsewhere:
 
@@ -47,8 +47,8 @@ Templates are strict where tools and agents need to find things, and free elsewh
 - **Everything else**, inside sections, is free text.
 
 With `ura`, run `ura check` before every commit of workflow files: it verifies these rules, the
-links, and the limits of [Writing for the human](writing.md), and reports each problem with its file
-and line.
+links, and the limits of [Writing for the human](writing.md), reporting each problem's file and
+line.
 
 ## Workflow status
 
@@ -72,7 +72,7 @@ Workflow files track their state in frontmatter fields.
 | `decisions/preview.md` | `preview-folder`  | where the preview runs: `.`, `web`  |                                                   |
 | `decisions/preview.md` | `preview-command` | its command, with `{port}`          |                                                   |
 
-Both fields of `discovery-NN.md` are optional, and a discovery without them is a round of questions
+Both fields of `discovery-NN.md` are optional: a discovery without them is a round of questions
 about a feature with no UI work. `round: none` says that the discovery has no `clarifications-NN.md`
 on purpose: see [UI iteration](ui.md).
 
@@ -80,8 +80,8 @@ A decision has no status: the one on the default branch is in force. A branch th
 changes a decision edits it in place, and the default branch keeps its text until the branch merges.
 The human approves the difference with the spec, or in a change's round.
 
-The human sets their statuses by editing the file, or through a page like `ura serve`'s, which edits
-it for them: nothing is committed until the next agent step
+The human sets their statuses by editing the file, or through a page like `ura serve`'s: nothing is
+committed until the next agent step
 [commits it first](../SKILL.md#the-humans-work-is-committed-first).
 
 **Set a human status only when the human expressly asks you to in the session**, "the spec is
@@ -89,30 +89,30 @@ approved". Commit it as their work, `spec(recurring-tasks): approve`, and say so
 "Approved by the human in the session." A gate the human waived is recorded the same way, in their
 words. With `ura`, `ura answer` and `ura review` write the same files a page does.
 
-The views are the one status you set at the human's word that is not committed alone: `views.md`
-goes in the [UI iteration](ui.md#when-the-human-says-it-is-right)'s last commit, with the views, and
-its body quotes their "ok".
+The views are the one status set at the human's word that is not committed alone: `views.md` goes in
+the [UI iteration](ui.md#when-the-human-says-it-is-right)'s last commit, with the views, and its
+body quotes their "ok".
 
 ## A file in an old format
 
-When a workflow file of the target fails `ura check` because the skill changed its format, rewrite
-it from its template first, keeping its content and the human's words exactly. Commit it on its own,
+When a workflow file of the target fails `ura check` because the skill changed its format, first
+rewrite it from its template, keeping its content and the human's words exactly. Commit it alone,
 `chore(<slug>): rewrite <file> in the new format`, then run the step.
 
 ## Review files
 
 A review of `spec.md` or `plan.md` writes its comments in `spec-review.md` or `plan-review.md`, next
 to it, from [the template](../assets/templates/specs/YYYY-MM-DD-feature-slug/spec-review.md). The
-file exists only when the latest review has comments: the next review replaces it, and git keeps the
-earlier ones. The reviewed file keeps its `status`, the source of truth.
+review file exists only when the latest review has comments: the next review replaces it, and git
+keeps the earlier ones. The reviewed file keeps its `status`, the source of truth.
 
 - **Frontmatter**: `verdict`, `pending` while the human writes it, then `approved` or
   `changes-requested`; and `commit`, the short hash of the version reviewed. `ura review` writes it.
   By hand it may stay empty: the version reviewed is then the commit the human's work follows, since
-  every agent step commits before it stops at a gate.
+  every agent step commits before stopping at a gate.
 - **Comments**: `## C1: ...`, numbered from C1. A comment points to
-  `Lines 50–52, under "<heading>"`, `Line 50, under "<heading>"`, or `General`, and quotes its lines
-  as a quote block, then says what it has to say.
+  `Lines 50–52, under "<heading>"`, `Line 50, under "<heading>"`, or `General`, quotes its lines as
+  a quote block, then says its piece.
 - **A comment on a decision** the spec lists points into the decision's file:
   `## C4: Decision task-storage, lines 20–21, under "Rules"`. The lines are the decision file's at
   `commit`, on the branch. A comment on a part the branch removed points to the default branch's
@@ -121,10 +121,10 @@ earlier ones. The reviewed file keeps its `status`, the source of truth.
   one was: `Story RepeatMenu.stories.tsx#Open, phone, button “Weekly”: Too small to tap.`
 - **Changes requested** need at least one comment.
 - **Approved with comments**: the comments do not change the approved file. The next step carries
-  them out, and says how: the plan for a spec's, the pull request for a plan's. A comment that
-  answers a block item, or adds a case, does not need a request for changes.
+  them out and says how: the plan for a spec's, the pull request for a plan's. A comment that
+  answers a block item, or adds a case, needs no request for changes.
 
-With `ura`, `ura review` writes the comments, `--comment 50-52 "<text>"`, then records the verdict,
+With `ura`, `ura review` writes the comments, `--comment 50-52 "<text>"`, then the verdict,
 `--approve` or `--request-changes`, and commits nothing.
 
 ### The report's review
@@ -144,7 +144,7 @@ Each feature lives on its own branch, named after its folder (`2026-10-06-recurr
 worktree of its own. Its first commit is its proposal, made when it
 [starts](projects.md#starting-a-feature), and it holds everything after: discovery, questions, spec,
 decisions, plan, and code, until its folder is [finished](finish.md) into a record. Its pull request
-merges all of it at once. A change lives on `change/YYYY-MM-DD-<slug>`, with its folder in
+merges all of it at once. A change lives on `change/YYYY-MM-DD-<slug>`, its folder in
 `specs/changes/`. Run every step in the target's worktree: the human answers and approves there too.
 
 **The default branch gets nothing but merges.** No step commits on it: ideas, priorities, and
@@ -155,11 +155,11 @@ in a new worktree, as [starting a feature](projects.md#starting-a-feature) makes
 
 ## Commits
 
-One commit per step, holding only its files, and one per task during the implementation, plus one
-for a task's structural step. A [UI iteration](ui.md) has two: its first draft, and the views the
-human agreed to. The description is the feature's name for a first version, and what changed after.
+One commit per step, holding only its files, one per task during the implementation, plus one for a
+task's structural step. A [UI iteration](ui.md) has two: its first draft, and the views the human
+agreed to. The description is the feature's name for a first version, and what changed after.
 Messages follow [Conventional Commits](https://www.conventionalcommits.org/), with one extra type
-per workflow step. The scope is the feature's or the change's slug, its folder's name without the
+per workflow step. The scope is the feature's or the change's slug: its folder's name without the
 date.
 
 | Type         | Step                                     | Example                                            |
@@ -186,10 +186,10 @@ The commit type is only a label: the `status` fields and the checkboxes are the 
 
 ## In a session with the human
 
-When the human talks with you, the same habits hold, in a smaller form:
+When the human talks with you, the same habits hold, smaller:
 
 - **Answer short.** What changed, what they must decide, and the next action. One recommendation,
-  backed by the work behind it, never "X or Y" for them to sort out.
+  backed by your work, never "X or Y" for them to sort out.
 - **A code change is offered as a change.** When the human asks a session on the default branch for
   a fix or a small change to the code, offer to start it as a [change](change.md#starting-a-change),
   with its own branch and pull request. Start nothing without their yes. Typos, formatting, and

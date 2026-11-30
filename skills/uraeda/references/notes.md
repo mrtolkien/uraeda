@@ -3,16 +3,16 @@
 What the human keeps outside git, and what agents write there: ideas, the inbox, priorities,
 proposals not started yet, the wiki, and each feature's research recap.
 
-These change daily, from a phone, and would fill the repository's history with commits nobody
-reviews. So they live in the human's notes, as plain text, and nothing in git depends on them: the
-constitution allows it. A feature enters git when it starts, as its proposal, and leaves its record
-there when it merges.
+They change daily, from a phone, and would fill git's history with commits nobody reviews. So they
+live in the human's notes, as plain text, and nothing in git depends on them: the constitution
+allows it. A feature enters git as its proposal when it starts, and leaves its record when it
+merges.
 
-Any notes app that keeps plain markdown files works, and so does a folder with no app at all. This
-file uses an Obsidian vault as the example. With `ura`, the human's notes are one vault for every
-repository, which `ura serve` syncs to the phone, and `ura vault` reads and writes for agents.
-Without `ura`, read and write the files where the project's instructions say the notes are. When you
-know of no notes, write nothing there: say in your last message what you would have written.
+Any notes app that keeps plain markdown files works, or a folder with no app. This file's example is
+an Obsidian vault. With `ura`, the human's notes are one vault for every repository, which
+`ura serve` syncs to the phone and `ura vault` reads and writes for agents. Without `ura`, use the
+files where the project's instructions say the notes are. When you know of no notes, write nothing
+there: say in your last message what you would have written.
 
 ## The layout
 
@@ -51,8 +51,8 @@ the wiki and the research, and the human may edit them: read a note again before
 
 **Links in the notes are wikilinks**, `[[todoist]]`,
 `[[javascript-date-24-hours-is-not-a-day|a day is not 24 hours]]`: the human edits these files, and
-Obsidian keeps wikilinks right when a note moves. So a note's name is unique in the whole vault, and
-a gotcha's name starts with what it is about. Files in git keep markdown links, and link a note only
+Obsidian updates wikilinks when a note moves. So a note's name is unique in the whole vault, and a
+gotcha's name starts with what it is about. Files in git keep markdown links, and link a note only
 as further reading.
 
 ## Proposals and priorities
@@ -69,35 +69,34 @@ A proposal is one note of `projects/<repository>/proposals/`, free form, from
 | `rank`      | a number, lowest first within a status | the human                                            |
 | `branch`    | the feature's branch, once started     | the agent that starts it                             |
 
-A notes app shows them as a board: an Obsidian base with a column per `status`, its cards in the
-order of `rank`, which the human sets by dragging a card and never reads. No file lists the
-priorities: the proposals' fields are the list.
+A notes app shows them as a board: an Obsidian base with a column per `status`, cards ordered by
+`rank`, which the human sets by dragging and never reads. No file lists the priorities: the
+proposals' fields are the list.
 
-An agent edits a proposal note in three cases only, and only its frontmatter: it sets
-`status: started` and `branch` when it [starts](projects.md#starting-a-feature) the feature, and
-`status: postponed` when it [postpones](projects.md#postponing-or-dropping-a-feature) it, and
-`status: done` when it finds the feature's record on the default branch and the note still
-`started`. The human's words are never changed.
+An agent edits only a proposal note's frontmatter, in three cases only: `status: started` and
+`branch` when it [starts](projects.md#starting-a-feature) the feature, `status: postponed` when it
+[postpones](projects.md#postponing-or-dropping-a-feature) it, and `status: done` when it finds the
+feature's record on the default branch and the note still `started`. The human's words never change.
 
 ## The inbox
 
-The inbox is the human's: one note per thing noticed, written in seconds while using the product, a
-misaligned icon or an idea. A note may say its project in `project`, and holds its images beside it.
-The human decides what each becomes, and moves it: a proposal, a line of one, or nothing. An agent
-working on an area reads the inbox's notes about it: they are the human's raw reactions to what was
-built.
+The inbox is the human's: one note per thing noticed while using the product, written in seconds, a
+misaligned icon or an idea. A note may name its project in `project`, and holds its images beside
+it. The human decides what each becomes, and moves it: a proposal, a line of one, or nothing. An
+agent working on an area reads the inbox's notes about it: they are the human's raw reactions to
+what was built.
 
 ### Agents' notes
 
-An agent's note is exceptional. The human reads every note and decides what it becomes, so each one
-costs their attention. Most features and changes add none.
+An agent's note is exceptional: the human reads each one and decides what it becomes, which costs
+their attention. Most features and changes add none.
 
 What an agent finds while working goes one of three ways:
 
 - **The work needs it**: a problem in what the branch builds, or one the approved work cannot ship
   without. Fix it on the branch.
 - **It passes the two tests below**: add a note.
-- **Neither**: drop it. It goes nowhere: not in the inbox, not in `rulings.md`, not in the pull
+- **Neither**: drop it, and write it nowhere: not in the inbox, not in `rulings.md`, not in the pull
   request. A review's minor findings are fixed or dropped the same way, and its important ones are
   never dropped, as [grade the findings](implementation.md#grade-the-findings) says.
 
@@ -117,7 +116,7 @@ what you found and where, with links to the code as paths. Its frontmatter says 
 
 ## The wiki
 
-The wiki is what agents learned, kept for the next agent, in any repository: how a library behaves,
+The wiki is what agents learned, kept for the next agent in any repository: how a library behaves,
 how a kind of feature works across products, what a standard says, what surprised someone. It saves
 the next search, not the next check.
 
@@ -127,9 +126,9 @@ and trusted by an agent who never saw the round.
 
 ### What earns a note
 
-A note costs every later agent a line to read in each listing, and a wiki of notes nobody needs
-hides the ones that matter. A round that compares thirteen products writes one topic, not thirteen
-notes. Write a note only for one of these:
+Each note costs every later agent a line in each listing, and needless notes hide the ones that
+matter. A round that compares thirteen products writes one topic, not thirteen notes. Write a note
+only for one of these:
 
 - **Something the project builds with, or will after this round**: a dependency, a tool, a standard
   it implements, the product the feature is modelled on.
@@ -150,8 +149,8 @@ Everything else is a line of a note that earned its place, or nothing:
 
 ### One home per fact
 
-A fact is written in one note, with its source. Every other note that needs it links there, and does
-not say it again: a fact copied in four notes is corrected in one and wrong in three.
+A fact is written in one note, with its source. Every other note that needs it links there and does
+not repeat it: a fact copied in four notes is corrected in one and wrong in three.
 
 - A surprise lives in its gotcha, a note of its own in its subject's folder. The subject's note
   lists it under **Gotchas**, by link.
@@ -173,8 +172,8 @@ Keep these four folders. There is no folder of gotchas: a surprise is found wher
 
 ### Small notes, in the subject's folder
 
-A note holds one subject, or one surprise, and a subject grows by notes, not by length. The wiki's
-first readers are agents, and small notes serve them twice:
+A note holds one subject, or one surprise, and a subject grows by notes, not by length. Small notes
+serve the wiki's first readers, agents, twice:
 
 - **A listing is the index.** `ura vault ls` shows each note with its `description`, so an agent
   reads a line per note and opens only the one it needs. Write a gotcha's `description` as the
@@ -221,17 +220,17 @@ Written from [the template](../assets/templates/notes/wiki-note.md):
   recorded". A note does not link the recap or the round that wrote it: the recap links the note,
   and the notes app shows that link from both ends.
 
-Before writing a note, list its folder: extend a note that exists rather than adding a second one on
-the same subject. Change a fact in place, with its new source and date, rather than adding a
-contradicting line below it. A note no other note links is fine: its folder and name find it.
+Before writing a note, list its folder: extend an existing note rather than add a second on the same
+subject. Change a fact in place, with its new source and date, rather than add a contradicting line
+below it. A note that no other note links is fine: its folder and name find it.
 
 ### Who writes it
 
 In a discovery round, the wiki and the recap are written by a sub-agent, from
 [its brief](../assets/templates/notes/wiki-writer-brief.md), while the agent that did the research
 writes the questions: see [the notes](discovery.md#the-notes-the-wiki-and-the-recap). Agents that
-research a topic for a round return their findings to the agent that asked, and write nothing in the
-notes: a note written by each of them is the same fact written six times.
+research a topic for a round return their findings to the agent that asked and write nothing in the
+notes: a note from each of them is the same fact written six times.
 
 In any other step, an agent that learns something that earns a note writes it itself, by the same
 rules.
@@ -243,9 +242,9 @@ notes whose descriptions match. Its facts are leads. A fact that a question, the
 relies on is read again at its source, in this session, and the file in git cites that source, never
 the wiki.
 
-No index of the wiki is written by hand: it would drift. A listing is made when it is needed, from
-the notes' `description`: `ura vault ls wiki/libraries`, or the notes app's own view.
-`ura vault check` reports broken wikilinks and notes without a `description`.
+No index of the wiki is written by hand: it would drift. A listing is made when needed, from the
+notes' `description`: `ura vault ls wiki/libraries`, or the notes app's own view. `ura vault check`
+reports broken wikilinks and notes without a `description`.
 
 ## The research recap
 
@@ -256,7 +255,7 @@ the research looked at and what it learned, in plain sentences, each linking the
 holds the detail.
 
 - **One file for the whole feature.** A later round adds its own short section and corrects **What
-  we learned** in place. It never starts a second file.
+  we learned** in place, never starting a second file.
 - **Short.** A page: a few sentences, then at most seven things learned, then a few lines per round.
   No table, no list of sources, no approaches compared: the sources are in the wiki's notes, the
   findings in the round's `discovery-NN.md` in git, and the options in the questions.

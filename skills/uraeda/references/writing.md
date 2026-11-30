@@ -1,32 +1,32 @@
 # Writing for the human
 
 How every file the human reads is written: a round of questions, a spec, a decision, a plan to
-review, and a pull request. The steps link here instead of repeating it.
+review, and a pull request.
 
 The human reads a file once, top to bottom, when they have time, often days after the step that
-wrote it, and often with three other features in their head. They have not read the discovery, the
-code, or your session. Their time goes into deciding, not into searching or decoding.
+wrote it, often with three other features in their head. They have not read the discovery, the code,
+or your session. Their time goes into deciding, not searching or decoding.
 
-With `ura`, `ura check` measures what this file can count: it reports a missing or misplaced part as
-an error, and a limit passed as a warning. A file waiting for the human should have neither.
+With `ura`, `ura check` measures what this file can count: a missing or misplaced part is an error,
+a limit passed a warning. A file waiting for the human should have neither.
 
 ## Every document
 
 1. **Write in the order the reader reads.** Never refer to something before it is introduced, and
    give each part the context it needs where it is needed.
-2. **Short sentences.** A sentence holds one idea. Past 25 words it usually holds two: split it, or
-   make it a list. `ura check` warns on a longer one, outside quotes, tables, and code.
+2. **Short sentences.** A sentence holds one idea; past 25 words it usually holds two: split it, or
+   make a list. `ura check` warns on a longer one, outside quotes, tables, and code.
 3. **Plain words, and the human's own.** Use the words of the proposal and of the product. A word
    you coined, for a mechanism, an option, or a state, is replaced by plain words, or defined with
    an example where it first appears. A name from the code is linked to it.
 4. **Never an ID the reader has not seen.** A ruling "R7", a comment "C3" of an old review, or
    "option B of Q2" means nothing days later. Say the subject: "with a single task whose due date
    moves (B in Q2)".
-5. **One way to show each kind of content.** Tables carry comparisons. Quotes carry what a source
-   says, with its link. Mermaid diagrams carry flows, sequences, and states that a list would make
-   hard to follow. Prose carries the rest.
-6. **No padding.** A sentence that changes nothing the reader decides or checks is cut: restating
-   the heading, announcing what follows, thanking, hedging. Length comes from content.
+5. **One way to show each kind of content.** Tables carry comparisons, quotes what a source says,
+   with its link, and Mermaid diagrams flows, sequences, and states that a list would make hard to
+   follow. Prose carries the rest.
+6. **No padding.** Cut a sentence that changes nothing the reader decides or checks: restating the
+   heading, announcing what follows, thanking, hedging. Length comes from content.
 7. **Each thing said once.** A rule or a behaviour lives in one place of the file, and the rest
    links to it. When you change it, search the file for its old wording: a stale sentence left
    behind is read as the truth.
@@ -40,12 +40,12 @@ orients them: the details stay in the file.
   20 minutes.", "Spec to review, about 15 minutes." Counts are in digits, and `ura check` compares
   them with the file.
 - **Then what most needs their attention, one line each, most important first**, each named by its
-  subject, never by a number the reader has not met. First come the choices you made for them that
-  change what they get. Then what lasts beyond the feature, a risk, a cost, and what is not verified
-  yet. A guard you relaxed is said as what an attacker could then do.
+  subject, never by a number the reader has not met: first the choices you made for them that change
+  what they get, then what lasts beyond the feature, a risk, a cost, and what is not verified yet. A
+  guard you relaxed is said as what an attacker could then do.
 - **A handful of items.** In a long block the reader skims and misses the line that mattered, and
-  `ura check` warns on one. That is there to keep the block sharp, never to hide a choice: group
-  related items, and when many still deserve a line, keep them all and let the warning stand.
+  `ura check` warns on one. The warning keeps the block sharp, never hides a choice: group related
+  items, and when many still deserve a line, keep them all and let the warning stand.
 - **No chores.** A rewritten file, a merge, or a rebase is no choice to weigh.
 - **On a revision**: what changed since their last review.
 
@@ -54,14 +54,14 @@ at 250 a minute, for a spec everything but the "More scenarios" lists and `## Hi
 per question, follow-up, mockup, or changed decision, and round up to the next 5 minutes. A round of
 2,400 words with 7 questions and 1 follow-up is 9.6 plus 8, about 20 minutes. On a revision, count
 only what changed, and `## Your review`. A round without follow-ups leaves them out of its first
-line. The views of a [UI iteration](ui.md) take a minute each, and one more for each open variant:
-"Views to look at, about 5 minutes."
+line. The views of a [UI iteration](ui.md) take a minute each, plus one per open variant: "Views to
+look at, about 5 minutes."
 
 **Once the human has answered or reviewed, the block becomes a note**: `> [!NOTE]`, its first line
 the outcome and its date, "Answered on 2026-10-08", "Approved on 2026-10-09", "Changes requested on
 2026-10-09" with their feedback in one line. Its items stay as they were. An answered round keeps
 the human's answers and notes word for word: this note, a format rewrite, and a repaired link are
-the only edits it takes. A revised spec moves it to the top of its `## History`, and a revised plan
+its only edits. A revised spec moves the note to the top of its `## History`, and a revised plan
 keeps it under the new block.
 
 ## A round of questions
@@ -82,11 +82,11 @@ a change's. In order, a round holds:
 
 ### The round's block
 
-Its first item is the verdict on the proposal. It starts "Verdict:", then "worth building as
-proposed", "worth building, with changes", or "not as proposed", then why, in a sentence. A change's
-verdict comes from its investigation. The human learns whether their proposal holds before any
-question. Then the items: the choices that last beyond the feature, the questions that work
-together, the gaps in the proposal, a risk, and the points to check.
+Its first item is the verdict on the proposal, so the human learns whether it holds before any
+question. It starts "Verdict:", then "worth building as proposed", "worth building, with changes",
+or "not as proposed", then why, in a sentence. A change's verdict comes from its investigation. Then
+the items: the choices that last beyond the feature, the questions that work together, the gaps in
+the proposal, a risk, and the points to check.
 
 ### The Context
 
@@ -96,8 +96,8 @@ Four parts, under fixed sub-headings, in this order: a missing one fails `ura ch
   asks for, for whom, and what success looks like. **This is the first thing they check.** When the
   proposal names a product as its model, "pretty much web lazygit", say so here: that product's
   behaviour, in the area the proposal is about, is the default for what the round does not ask, and
-  each place you depart from it is named. A wrong reading caught here costs one line. Caught after
-  nine questions built on it, it costs the round.
+  each place you depart from it is named. A wrong reading caught here costs one line; after nine
+  questions built on it, the round.
 - `### Today`: what exists today, with links to the code. A table when products or approaches
   compare.
 - `### Scope`: what the feature covers, and what you left out.
@@ -105,9 +105,9 @@ Four parts, under fixed sub-headings, in this order: a missing one fails `ura ch
   file. A change has no discovery file: its Sources link the code and documentation directly.
 
 From round 02, `### Since the last round` comes first: what happened since, and why new questions
-came up. The human returns after days away, and needs the thread before the goal. `### Today` and
-`### Scope` are then optional: a narrow round, one question asked during the build, leaves out what
-round 01 already said rather than repeating it.
+came up, since the human returns after days away and needs the thread before the goal. `### Today`
+and `### Scope` are then optional: a narrow round, one question asked during the build, leaves out
+what round 01 already said.
 
 ### Questions
 
@@ -115,28 +115,28 @@ round 01 already said rather than repeating it.
   sentence. Then its context, a paragraph starting "Why it matters:", its options, and
   `**Answer:**`, left empty.
 - **The context holds what deciding needs**, without the discovery open: what exists today, how
-  others do it, the sources linked or quoted, and what each answer leads to. Give it as much as
-  deciding needs, and nothing that weighs on no option. A comparison gets a table.
+  others do it, the sources linked or quoted, and what each answer leads to, and nothing that weighs
+  on no option. A comparison gets a table.
 - **A choice that is hard to picture opens with an example.** A line starting "Example:" sets one
   concrete case with real names and values: "'Water the plants' repeats every Monday. You complete
   it on Monday 5 October." Each option then says what happens in that case. A question whose options
   are already concrete, a library or a name, needs none.
 - **A choice about a look is never a question**: it is drawn, and picked on the view, in the
   [UI iteration](ui.md).
-- **"Why it matters" says what the choice decides, and what it costs later**, in a sentence or two.
-  It tells the human how much thought the question deserves.
+- **"Why it matters" says what the choice decides, and what it costs later**, in a sentence or two,
+  so the human knows how much thought the question deserves.
 - **Questions that depend on each other say so**, in both: "Where the choice appears is Q6".
 - **A question that only matters for one answer is a follow-up**, `### Q2.B: ...`, right after its
-  parent, starting "Only if you picked B in Q2". Never a separate question an earlier answer
-  decides. Each option that needs one gets its own, `Q1.B` and `Q1.C`, never one shared by both. An
-  earlier round's question is cited by file and number.
+  parent, starting "Only if you picked B in Q2", never a separate question an earlier answer
+  decides. Each option that needs one gets its own, `Q1.B` and `Q1.C`, never one shared. An earlier
+  round's question is cited by file and number.
 
 ### Options
 
 - **Each option is a full sentence, in bold**, that reads without the context above: "Create the
   next occurrence as a new task when the current one is completed", not "On completion".
 - **The recommended option comes first, as A**, labelled "A (recommended)", with a "Why
-  recommended:" line. The human reads your view of the evidence first, and argues with it.
+  recommended:" line, so the human reads your view of the evidence first, and argues with it.
 - **Each option has a `[pro]` and a `[con]` line**, one fact each, short enough to compare.
 - **A consequence the human will meet is said as what happens to them**, not as a property of the
   option. "Opening an old project starts every run it missed" is weighed. "Missed runs are caught
@@ -148,28 +148,28 @@ round 01 already said rather than repeating it.
 
 ### Answers
 
-The human answers with one or more option letters, their own words, or both. Their words win over
-the option's wording. An answer without a letter answers the question, and closes its follow-ups. A
+The human answers with one or more option letters, their own words, or both, their words winning
+over the option's. An answer without a letter answers the question, and closes its follow-ups. A
 follow-up needs an answer only when its parent's answer starts with its letter. Letters of options
 that exclude each other, "A and C", are ambiguous: ask again in a new round.
 
 The workflow moves on only when every question that applies is answered. If a round is `answered`
-with questions left blank, set its status back to `awaiting-human`, name the blank questions in the
-block's first line, "2 questions still need an answer: Q3 and Q5", and commit.
+with questions left blank, set its status back to `awaiting-human`, name them in the block's first
+line, "2 questions still need an answer: Q3 and Q5", and commit.
 
 ### Settled without the human
 
 A settled point starts with its bold subject, then what was chosen and why, then a link to its
 source: `- **Undoing a completion** puts back what completing changed. See ...`. Subjects are unique
-in the round: the human comments on a point by its subject. A point that depends on an answer goes
-into that answer's option instead.
+in the round, since the human comments on a point by its subject. A point that depends on an answer
+goes into that answer's option instead.
 
 - `## Check these`, between the Context and Q1: what the human may want to object to. A choice
   beyond the proposal, a default they will meet every day, an assumption that could be wrong, each
-  said as what happens to them. This is where their objections land, at the cost of one line each.
+  said as what happens to them, so each objection costs them one line.
 - `## Settled without the human`, after the questions: what users will notice, that the proposal,
   the constitution, and the decisions already settle. Choices in the code only stay in the
-  discovery: the human does not read them here.
+  discovery, unread by the human.
 
 ### The notes
 
@@ -202,8 +202,8 @@ else open.
 
 A decision is written from [its template](../assets/templates/specs/decisions/decision-topic.md), as
 [writing a decision](spec.md#writing-a-decision) describes. An agent reads it alone, before a task,
-without the feature that made it. The human approves each of its lines, and must be able to read all
-the decisions again in a few minutes, to see that they still say what they want.
+without the feature that made it. The human approves each line, and must be able to reread all the
+decisions in a few minutes, to see that they still say what they want.
 
 - **The human's words first**: the principle as a quote, right under the title, then a sentence or
   two of context when the quote needs it.
