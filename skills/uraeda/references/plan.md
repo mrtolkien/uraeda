@@ -1,6 +1,6 @@
 # Plan
 
-Turns the approved spec into the tasks that build it: what each one delivers, the interfaces between
+Turns the approved spec into the tasks that build it: what each delivers, the interfaces between
 them, the tests that prove them, and the order to build them in.
 
 - **Runs when**: `spec.md` is `approved`, and there is no `plan.md`, or its `spec-revision` is lower
@@ -10,17 +10,17 @@ them, the tests that prove them, and the order to build them in.
   (`awaiting-human`), or, rarely, a new round of questions
 
 **The plan's reader is the implementer of one task**: an agent that has seen neither the codebase
-nor the spec, and that often sees only its own task. It writes idiomatic code once it knows the
-required behaviour and interfaces. Write what it cannot infer: the approved constraints, who owns
-each responsibility, the contracts between tasks, and the tests that prove the change. Leave what it
-can decide from the code: private helpers, function bodies, internal structure.
+nor the spec, and often sees only its own task. It writes idiomatic code once it knows the required
+behaviour and interfaces. Write what it cannot infer: the approved constraints, who owns each
+responsibility, the contracts between tasks, and the tests that prove the change. Leave what it can
+decide from the code: private helpers, function bodies, internal structure.
 
-The plan is an inner document, short and technical: no human reads it unless they asked to. Its
-second job is resuming: an agent that picks up stopped work finds in it what is done, and what each
+The plan is an inner document, short and technical, that no human reads unless they asked to. It
+also serves resuming: an agent that picks up stopped work finds in it what is done, and what each
 remaining task needs.
 
 A plan is the set of decisions the implementer cannot make alone. A plan longer than the code it
-describes has written the code instead, and the build will then diverge from it line by line.
+describes has written the code instead, and the build will diverge from it line by line.
 
 ## Read first
 
@@ -28,14 +28,14 @@ describes has written the code instead, and the build will then diverge from it 
 2. `spec-review.md`, when the spec was approved with comments. A comment wins over the clause of the
    spec it changes, and the approved spec is not edited for it: the plan carries each comment out,
    and says how in its `## Review comments` section.
-3. The constitution, the decisions, and the guides that apply to the code you will touch, as they
-   are now. If one now conflicts with the spec, start a new round of questions.
+3. The constitution, decisions, and guides that apply to the code you will touch, as they are now.
+   If one now conflicts with the spec, start a new round of questions.
 4. The discovery files: their map of the code is your starting point. Read the code they list, and
    look further only for what they lack.
 5. The code itself: its structure and patterns, the test setup and helpers, every place that reads
    or writes data the feature changes, and the commands that validate the project.
-6. Other features in flight that touch the same views or data: read their specs and mockups, and use
-   what they already draw or name for the same thing: a size, a name, a key, an icon.
+6. Other features in flight that touch the same views or data: read their specs and mockups, and
+   reuse what they already draw or name for the same thing: a size, a name, a key, an icon.
 
 If `spec.md` still opens with a `> [!IMPORTANT]` block, turn it into a note, as
 [the block](writing.md#the-block) says, in the plan's commit. Use the spec's `plan-review` as the
@@ -45,7 +45,7 @@ human left it when approving.
 
 The [UI iteration](ui.md#prototypes)'s prototypes were throwaway: delete them in the plan's commit,
 and git keeps them. Keep the spec's mockups: each file a link of `spec.md` names, and the files it
-loads. Delete every other file of `mockups/`, and the folder when it ends up empty. Then turn each
+loads. Delete every other file of `mockups/`, and the folder if it ends up empty. Then turn each
 link to a deleted file, in any file of the feature, into its text and the file's path in code:
 ``Terminal panes (`mockups/terminal-panes.html`, deleted)``.
 
@@ -65,22 +65,22 @@ Before defining tasks, map which files will be created or changed, and what each
 - Give state transitions and business rules an explicit owner. For asynchronous or multi-process
   work, say which state is authoritative and who may change it. For resources, say who acquires and
   releases them on success, failure, and cancellation.
-- Split by responsibility, not by technical layer. Files that change together live together.
+- Split by responsibility, not technical layer. Files that change together live together.
 - Follow the codebase's patterns, and do not restructure what the feature does not touch. A task
   that touches a unit over the project's limit starts with a structural step that splits it
   ([extract, don't grow](code-quality.md#extract-dont-grow)).
 - A view whose mockups are stories of the project's own preview starts from them: the picked
   variant's component is the starting point, not a rewrite.
-- Views that share a look share their components: one task builds a shared component, before the
-  tasks that use it.
+- Views that share a look share components: one task builds a shared component before the tasks that
+  use it.
 
 ## Libraries
 
 The discovery's **Libraries** finding is a starting point, and the spec may have grown since. Before
-defining tasks, go down the file structure above, and stop at each piece the build would write
-itself: a parser, a date calculation, a queue, a diff. Check it against that finding and the
-project's own dependencies. Do not write what a popular, well maintained library does well, and do
-not add a library for a piece the project owns and keeps simple.
+defining tasks, go down the file structure and stop at each piece the build would write itself: a
+parser, a date calculation, a queue, a diff. Check it against that finding and the project's own
+dependencies. Do not write what a popular, well maintained library does well, and do not add a
+library for a piece the project owns and keeps simple.
 
 - **A piece the discovery covered** uses what the spec chose. When an answer changed what the piece
   must do, check it again.
@@ -89,7 +89,7 @@ not add a library for a piece the project owns and keeps simple.
   temporary folder outside the repository. Ask in a new round before a big spike, as the discovery
   does.
 - **A library that is new to the project** is a new dependency, and the human is asked about each
-  one. The discovery asks it in its round. One found only here makes the plan wait for their review,
+  one, normally in the discovery's round. One found only here makes the plan wait for their review,
   as [below](#set-the-status) says, with the library and its reason in the block.
 
 ## Tasks
@@ -100,7 +100,7 @@ A task is the smallest unit that carries its own tests and is worth reviewing.
 - Split only where a reviewer could reject one task while approving its neighbour.
 - Order the tasks so each is built and tested on what the earlier ones made. Data changes come
   before the code that relies on them.
-- Each task ends with a deliverable that can be tested on its own, and leaves the project working.
+- Each task ends with a deliverable testable on its own, and leaves the project working.
 - When the feature touches what the constitution says to benchmark, the first task records a
   baseline before any change, and each task that touches it runs the benchmark in its last run step.
 - Mark the risky tasks with a **Risky** line saying why: those that change security, the format of
@@ -119,8 +119,8 @@ any work relies on it.
 
 ## Waves
 
-The implementation builds the tasks of a wave at the same time, each in a task worktree that later
-waves use again. A wave is a set of tasks that can be built without seeing each other's code:
+The implementation builds a wave's tasks at the same time, each in a task worktree that later waves
+reuse. A wave is a set of tasks that can be built without seeing each other's code:
 
 - no task consumes another task of its wave;
 - they touch different parts of the code: no file in common, but separate additions to a shared
@@ -133,13 +133,13 @@ wave order. A task the next ones all build on is a wave on its own.
 ## Plan document
 
 Use [the template](../assets/templates/specs/YYYY-MM-DD-feature-slug/plan.md): its frontmatter and
-its sections, in its order. A section the template marks optional is left out when it has nothing to
+its sections, in its order. Leave out a section the template marks optional when it has nothing to
 say.
 
 - **Goal**, **Architecture**, **Spec**: one sentence, the approach with who owns what, and the link.
-- **Review focus**, when there is one: the conditions the spec implies but does not name, which the
-  build must still get right, each with the task that covers it. An item never narrows a rule of the
-  spec. A new limit, like a maximum length, is a question for the human.
+- **Review focus**, if any: the conditions the spec implies but does not name, which the build must
+  still get right, each with the task that covers it. An item never narrows a rule of the spec. A
+  new limit, like a maximum length, is a question for the human.
 - **Global constraints**: what every task must keep, each with its source. Copy an approved rule
   word for word, and only the rules a task could break: link the rest. When the feature replaces
   code, add **Out of validation**: the suites of the replaced code, which nothing runs from the task
@@ -165,13 +165,13 @@ project already uses.
 
 ## Task structure
 
-Every task follows the template's structure. Its steps are checkboxes: the implementation checks
-them in the task's commit, which is how any agent knows how far the work went.
+Every task follows the template's structure. Its steps are checkboxes, which the implementation
+checks in the task's commit, so any agent knows how far the work went.
 
 - **Files**: what the task creates, changes, and tests, by path.
 - **Interfaces**: **Consumes**, what it uses from earlier tasks, and **Produces**, what later tasks
-  rely on, with exact names and signatures. This block is how an implementer learns what its
-  neighbours use, and the part of the plan the build keeps true.
+  rely on, with exact names and signatures. This is how an implementer learns what its neighbours
+  use, and the part of the plan the build keeps true.
 - **Split first**, only in a task that touches a unit over the project's limit: it only
   restructures, the tests pass before and after, and it is committed on its own.
 - **Tests**: the tests [testing](code-quality.md#testing) asks for, each by name, with the values
@@ -184,7 +184,7 @@ them in the task's commit, which is how any agent knows how far the work went.
 - **Validate and commit**: the task's validation command, and the commit's message, following
   [Commits](conventions.md#commits).
 
-Lines that decide nothing are the opposite failure of a plan that writes the code: "handle edge
+The opposite failure of a plan that writes the code is lines that decide nothing: "handle edge
 cases", "add appropriate validation", a type no task defines.
 
 ## Self-review
@@ -207,9 +207,9 @@ Read the spec again, check the plan against it, and fix what you find:
 ## Rulings while planning
 
 Planning settles many small choices the spec leaves open: a library call, a data structure, a file's
-name. Settle them: that is the plan's job, and the plan's text records them. Write a
-[ruling](implementation.md#rulings) only for what the human must see: a behaviour users will notice
-that the spec does not state, or a test removed outside its list.
+name. That is the plan's job, and its text records them. Write a [ruling](implementation.md#rulings)
+only for what the human must see: a behaviour users will notice that the spec does not state, or a
+test removed outside its list.
 
 ## Stopping to go back to the human
 
@@ -240,10 +240,9 @@ files, libraries already in the project, the order of tasks, an algorithm the da
 | The spec's `plan-review` is `true`                                                             | `awaiting-human` | Human gate                          |
 | Otherwise                                                                                      | `auto-approved`  | [Implementation](implementation.md) |
 
-An auto-approved plan is not a stop: commit it, and start the implementation. It has no block. A
-plan that waits opens with [the block](writing.md#the-block): what most needs attention is where the
-plan goes beyond the spec, so the review focus first, then any new dependency, and the order of the
-risky tasks.
+An auto-approved plan has no block and is not a stop: commit it, and start the implementation. A
+plan that waits opens with [the block](writing.md#the-block), led by where the plan goes beyond the
+spec: the review focus first, then any new dependency, and the order of the risky tasks.
 
 ## Revising
 

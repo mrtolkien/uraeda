@@ -1,6 +1,6 @@
 # Change
 
-The light flow, for a bug fix or a small change. In one session, it investigates the proposal, makes
+The light flow for a bug fix or a small change. In one session it investigates the proposal, makes
 the change with tests that fail first, uses it, has it reviewed, and opens a pull request.
 
 - **Runs when**: a change branch, `change/YYYY-MM-DD-<slug>`, is at its `change` step, or its pull
@@ -14,8 +14,7 @@ A change has no discovery file, no spec, and no plan. The proposal is its approv
 wrote it, often in two lines, and expects a merged fix without being asked anything. The
 investigation lives in the commits: each code commit's body states the root cause or the approach.
 
-A change is also how the human adjusts a feature after using it. That is expected, and cheap: keep
-it so.
+A change is also how the human adjusts a feature after using it: expected and cheap. Keep it so.
 
 ## What a change is
 
@@ -25,7 +24,7 @@ it so.
 
 One proposal may list several related items, like three tweaks to the same sidebar: one change, one
 commit each, one pull request. A proposal that needs more is an [upgrade](#upgrading) to a feature.
-Typos, formatting, and comments need no flow at all.
+Typos, formatting, and comments need no flow.
 
 A change's folder is `specs/changes/YYYY-MM-DD-<slug>/`. It holds `proposal.md`,
 `clarifications-NN.md`, `rulings.md`, `images/`, and `mockups/`, nothing else.
@@ -46,11 +45,11 @@ committed to the default branch. Offer it once, with its proposal in the human's
 After signing in, the app shows the home page, then the sign-in page again.
 ```
 
-Change no file before the human says yes. On their yes, start it with that text as its proposal, and
-run the change in its worktree.
+Change no file before the human says yes. Then start it with that text as its proposal, and run the
+change in its worktree.
 
-A run the human scheduled is their yes, given in advance, for the change that run offers, unless its
-message says it only reports. A feature is never started this way.
+A run the human scheduled is their yes in advance for the change it offers, unless its message says
+it only reports. A feature is never started this way.
 
 ## Finding the step
 
@@ -93,8 +92,8 @@ reproduces it. A fix guessed from the symptom hides the bug and adds new ones.
    bug's one test. If it does not fail every time, find what makes it fail: timing, order, data.
 2. **Trace the root cause.** Follow the wrong value back to where it first goes wrong, not where it
    shows. Check the recent changes to that code, and compare with similar code that works. For a
-   look, a size, or a delay, measure in the running product before changing anything: guesses cost
-   more than one measure.
+   look, a size, or a delay, measure in the running product before changing anything: one measure
+   costs less than guesses.
 3. **Confirm it.** One hypothesis at a time, tested with the smallest change. A hypothesis that
    fails is replaced, not stacked with another change.
 
@@ -107,8 +106,8 @@ dependencies involved. Do not compare products: this is the `low`
 [discovery effort](discovery.md#discovery-effort). A change that adds code the ecosystem already
 has, a parser or a date calculation, runs the
 [library check](discovery.md#libraries-do-not-reinvent-the-wheel) too, and its commit's body says
-what was tried and what fits. A library that is new to the project is a new dependency, and a spike
-that is big is a question too: both are asked, as [Asking](#asking) says.
+what was tried and what fits. A library new to the project is a new dependency, and a big spike is a
+question too: both are asked, as [Asking](#asking) says.
 
 ## Asking
 

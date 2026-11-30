@@ -1,8 +1,8 @@
 # By hand
 
-The mechanical steps of the workflow that no step file spells out, for an agent without the `ura`
+The workflow's mechanical steps that no step file spells out, for an agent without the `ura`
 command-line tool or a session host that does them. Read a section only when a step sends you here:
-nothing in this file changes what a step decides.
+nothing here changes what a step decides.
 
 ## Make a change a feature
 
@@ -10,8 +10,8 @@ The move behind [upgrading](change.md#upgrading), once the human said yes.
 
 1. Check first, and stop if one fails, saying why. The change is not done: a merged change is
    finished, not moved. It has no pull request: close it first, since its branch is renamed. Its
-   worktree has no uncommitted changes. No branch or folder named `YYYY-MM-DD-<slug>` exists: if one
-   does, rename or remove it first.
+   worktree has no uncommitted changes. No branch or folder named `YYYY-MM-DD-<slug>` exists: rename
+   or remove one first.
 2. In the worktree, move `specs/changes/YYYY-MM-DD-<slug>/` to `specs/YYYY-MM-DD-<slug>/`, its files
    unchanged. Every file of `specs/` linking into the old folder, the moved one included, points at
    the new one, as [where a moved link points](#where-a-moved-link-points) rewrites a moved link.
@@ -45,7 +45,7 @@ its newest removal, then the new path's removals after it, to the end:
 Then rewrite the link:
 
 - **Moved**: point it at the new path, in its own form. A rooted link, `/specs/...`, stays rooted,
-  and a relative one is written from its file's folder; Its anchor, title, and `<…>` stay, and a
+  and a relative one is written from its file's folder. Its anchor, title, and `<…>` stay, and a
   link to a folder keeps its trailing `/`.
 - **Became a record**: point it at the record. A question's anchor in a `clarifications-NN.md`,
   `#q<number>...`, stays; any other anchor is dropped. A file of the folder that is not markdown,
@@ -59,13 +59,13 @@ ones in `specs/`, with where each file went when git shows it.
 
 ## Whether a feature has views to settle
 
-Read the discovery file of the highest round, `discovery-NN.md`, and its frontmatter, which may be
+Read the highest round's discovery file, `discovery-NN.md`, and its frontmatter, which may be
 absent:
 
 - **`ui: true`**: the feature has UI work. Its first spec waits for its views.
-- **`round: none`**: the feature is only a look, and asked no round. There is no
-  `clarifications-NN.md` for this round, and that is not a lost round. The spec that follows counts
-  this round in its `clarifications`.
+- **`round: none`**: the feature is only a look, and asked no round. Its missing
+  `clarifications-NN.md` is not a lost round. The spec that follows counts this round in its
+  `clarifications`.
 
 The step is the [UI iteration](ui.md) when the first spec is due, a round `answered` with no
 `spec.md`, or `round: none`, the discovery says `ui: true`, and there is no `views.md`. A `views.md`
@@ -95,8 +95,8 @@ use `<default>` for `origin/<default>`.
   `createdAt`.
 - **Reviews and comments** come from `gh pr view <number> --json reviews,comments`, and count when
   posted after the last push. Fetch first, then take the remote branch's last commit date as the
-  last push's: `git log -1 --format=%cI origin/<branch>`. A commit pushed later than it was made
-  only counts more comments, never fewer.
+  last push's: `git log -1 --format=%cI origin/<branch>`. A commit pushed after it was made only
+  counts more comments, never fewer.
 
 ```bash
 gh api graphql -f owner=<owner> -f repo=<repo> -F number=<number> -f query='
@@ -122,9 +122,9 @@ page, with `pageInfo { hasNextPage endCursor }` and `after:`.
 
 Once the pull request is merged, from the main checkout, never forced:
 
-1. `git worktree remove <path>`: git refuses a worktree with uncommitted or untracked files, and
-   they stay until the human deals with them. `git worktree prune` drops the record of a worktree
-   folder already deleted.
+1. `git worktree remove <path>`: git refuses a worktree with uncommitted or untracked files, which
+   stay until the human deals with them. `git worktree prune` drops the record of a worktree folder
+   already deleted.
 2. `git branch -D <branch>`, only when every commit of the branch is on the default branch:
    `git log --cherry-pick --right-only --format=%H <default>...<branch>` lists the commits it lacks.
    When the merge is only on the forge yet, run it with `origin/<default>` too: a commit counts as
