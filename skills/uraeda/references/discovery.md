@@ -372,8 +372,8 @@ Before committing, read both files again, and fix what you find:
    object to is under **Check these**, said as what happens to them.
 4. **Coverage**: every topic your research listed, and every section of the discovery's **The
    proposal**, ends up in one question or one settled point. Every piece that a library may already
-   do has a line in **Libraries**: what a spike showed, or that none fits. Every finding a question
-   links is in the discovery file, with its source.
+   do has a line in **Libraries**: what a spike showed, that its spike waits, or that none fits.
+   Every finding a question links is in the discovery file, with its source.
 5. **Evidence**: every claim rests on a source you read. Outside behaviour the feature relies on is
    checked, or says why no experiment in reach could check it.
 6. **The writing**: the [writing self-review](writing.md#self-review).

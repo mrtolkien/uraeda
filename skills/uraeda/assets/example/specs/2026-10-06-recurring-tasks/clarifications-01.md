@@ -74,8 +74,8 @@ These options combine: C can come on top of A or B.
 - **B. The presets, plus a custom screen for intervals and days of the week ("every 2 weeks",
   "Monday and Thursday").**
   - [pro] covers almost every request, like Microsoft To Do.
-  - [con] a second, more technical screen, built in the project or with the
-    [`rrule`](https://github.com/jkbrzt/rrule) library.
+  - [con] a second, more technical screen, built in the project: the
+    [`rrule`](https://github.com/jkbrzt/rrule) library had no release in almost three years.
 - **C. A rule typed in the task's due date field ("every Monday"), read by the app, like Todoist.**
   - [pro] the fastest path for users who know the syntax.
   - [con] the syntax has to be learned, and the app needs a parser with clear error messages.
