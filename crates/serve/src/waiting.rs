@@ -279,6 +279,18 @@ pub enum LocateError {
     Read(String),
 }
 
+/// Reads the pull requests of the repository named `repo` again, when the last read is older than
+/// 30 seconds. It may wait on `gh`: call it from a blocking thread, holding no lock.
+pub fn refresh_for(settings: &Settings, repo: &str) {
+    if let Some((_, path)) = repository_names(settings)
+        .into_iter()
+        .find(|(name, _)| name == repo)
+        && let Ok(git) = Git::open(&path)
+    {
+        refresh_pull_requests(&git.main_root());
+    }
+}
+
 /// The feature `folder` of the repository named `repo`, as checked out in a worktree. Blocks on
 /// disk.
 pub fn locate(settings: &Settings, repo: &str, folder: &str) -> Result<Located, LocateError> {
@@ -290,7 +302,6 @@ pub fn locate(settings: &Settings, repo: &str, folder: &str) -> Result<Located, 
         return Err(LocateError::NotFound);
     }
     let git = Git::open(&path).map_err(|e| LocateError::Read(e.to_string()))?;
-    refresh_pull_requests(&git.main_root());
     let workspace =
         Workspace::read_folder(&git, folder).map_err(|e| LocateError::Read(e.to_string()))?;
     let main = git.main_root();
