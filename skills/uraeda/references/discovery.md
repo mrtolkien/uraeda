@@ -130,11 +130,12 @@ A problem you meet outside the feature is dropped, unless it passes the two test
 
 **Is it worth it, and can it work?**
 
-- **Worth it**: weigh what the feature gives against what the human must then read, learn, and keep:
-  concepts, settings, dependencies, maintenance. Your own effort is not a cost: never recommend the
-  smaller build because it is less work for you. A deadline or a budget the human stated is theirs,
-  and counts. When the evidence says the feature costs them more than it gives, say so, and make
-  dropping or shrinking it the first question's recommended option.
+- **Worth it**: weigh what the feature gives against what it costs afterwards: the concepts and
+  settings the human must learn, and the dependencies and code the project must maintain. Your own
+  effort is not a cost: never recommend the smaller build because it is less work for you. A
+  deadline or a budget the human stated is theirs, and counts. When the evidence says the feature
+  costs them more than it gives, say so, and make dropping or shrinking it the first question's
+  recommended option.
 - **Outside behaviour it relies on**: when a feature depends on how a library, a browser, or another
   tool behaves, and its documentation does not settle it, check it now. Read the dependency's
   source, run its tests, or write a throwaway experiment outside the repository. An experiment that
@@ -154,12 +155,11 @@ rounds rather than repeating them.
 
 ## Libraries: do not reinvent the wheel
 
-Code that the project writes is code that every later agent must read, test, and keep correct, and
-no human checks it. A library that many projects rely on has had its faults found by them. So before
-any approach is chosen, check whether a library already does the hard part of each piece of the
-feature: parsing a format, dates, diffing, rendering Markdown, retries, a protocol. Whatever the
-project already depends on comes first, then the language's registry (crates.io, npm, PyPI, and the
-like).
+Code that the project writes is code that it must then test and maintain. A library that many
+projects rely on has had its faults found by them. So before any approach is chosen, check whether a
+library already does the hard part of each piece of the feature: parsing a format, dates, diffing,
+rendering Markdown, retries, a protocol. Whatever the project already depends on comes first, then
+the language's registry (crates.io, npm, PyPI, and the like).
 
 1. **List the candidates for each piece.** Take only popular, well maintained libraries: one with no
    release in two years, or one person's weekend project, is likely to stay broken where it breaks.
@@ -185,6 +185,9 @@ says. One the project already has is a settled point.
 
 Never look for a library for a piece the project already owns and keeps simple: the check is for
 work that the ecosystem has done well, not for a dependency per helper.
+
+Cover every piece now, and every dependency the feature would add, the ones only its tests need
+included. One found at the plan stops the build for a second answer from the human.
 
 ## The discovery file
 
@@ -373,7 +376,8 @@ Before committing, read both files again, and fix what you find:
 4. **Coverage**: every topic your research listed, and every section of the discovery's **The
    proposal**, ends up in one question or one settled point. Every piece that a library may already
    do has a line in **Libraries**: what a spike showed, that its spike waits, or that none fits.
-   Every finding a question links is in the discovery file, with its source.
+   Every dependency the feature would add is a question. Every finding a question links is in the
+   discovery file, with its source.
 5. **Evidence**: every claim rests on a source you read. Outside behaviour the feature relies on is
    checked, or says why no experiment in reach could check it.
 6. **The writing**: the [writing self-review](writing.md#self-review).

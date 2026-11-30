@@ -88,10 +88,9 @@ not add a library for a piece the project owns and keeps simple.
   [library check](discovery.md#libraries-do-not-reinvent-the-wheel) now, spike included, in a
   temporary folder outside the repository. Ask in a new round before a big spike, as the discovery
   does.
-- **A library that is new to the project** is a new dependency, with its reason in one sentence
-  under **Global constraints**. The block of a plan that waits lists it, as [below](#set-the-status)
-  says, and the pull request's "Look at" names it, as
-  [the finish step](finish.md#mark-the-pull-request-ready) says.
+- **A library that is new to the project** is a new dependency, and the human is asked about each
+  one. The discovery asks it in its round. One found only here makes the plan wait for their review,
+  as [below](#set-the-status) says, with the library and its reason in the block.
 
 ## Tasks
 
@@ -235,11 +234,11 @@ files, libraries already in the project, the order of tasks, an algorithm the da
 
 ## Set the status
 
-| When                                                          | Plan status      | Next                                |
-| ------------------------------------------------------------- | ---------------- | ----------------------------------- |
-| The plan lists a constitution exception, or a new lint marker | `awaiting-human` | Human gate                          |
-| The spec's `plan-review` is `true`                            | `awaiting-human` | Human gate                          |
-| Otherwise                                                     | `auto-approved`  | [Implementation](implementation.md) |
+| When                                                                                           | Plan status      | Next                                |
+| ---------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------- |
+| The plan lists a constitution exception, a new lint marker, or a new dependency no round asked | `awaiting-human` | Human gate                          |
+| The spec's `plan-review` is `true`                                                             | `awaiting-human` | Human gate                          |
+| Otherwise                                                                                      | `auto-approved`  | [Implementation](implementation.md) |
 
 An auto-approved plan is not a stop: commit it, and start the implementation. It has no block. A
 plan that waits opens with [the block](writing.md#the-block): what most needs attention is where the
