@@ -25,11 +25,11 @@ name in the human's notes, `projects/<repository>/research/<folder>-research.md`
 
 ### Libraries
 
-[Always present in round 01. One line per piece of the feature that a library may already do: the
-candidate, its version and last release, what its spike showed on the feature's real inputs, and
-whether it fits, with the reason. A library that was read and does not fit is a line, and so is "no
-maintained library does X". A big spike that waits for the human's yes says so. Choose nothing here:
-the choice is a question or a settled point of the round.]
+[Optional: only when the feature has a hard piece that many projects need, such as a parser or date
+maths. One line per such piece: the candidate, its version and last release, what its spike showed
+on the feature's real inputs, and whether it fits, with the reason. A library that was read and does
+not fit is a line, and so is "no maintained library does X". A big spike that waits for the human's
+yes says so. Choose nothing here: the choice is a question or a settled point of the round.]
 
 | Piece   | Candidate                     | Spike (outside the repository) | Fit                     |
 | ------- | ----------------------------- | ------------------------------ | ----------------------- |

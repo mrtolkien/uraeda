@@ -2205,6 +2205,23 @@ fn the_ledger_reads_alone() {
     }
 }
 
+/// The library check runs only for a hard piece that many projects need: a discovery without its
+/// **Libraries** finding is no problem, so a round written before the check stays valid.
+#[test]
+fn a_discovery_without_a_libraries_finding_is_no_problem() {
+    let example = Example::new();
+    let path = format!("{FEATURE}/discovery-01.md");
+    let discovery = example.read(&path);
+    let start = discovery.find("### Libraries\n").unwrap();
+    let end = discovery.find("## The code\n").unwrap();
+    example.write(
+        &path,
+        &format!("{}{}", &discovery[..start], &discovery[end..]),
+    );
+
+    assert_eq!(summary(&example.problems()), Vec::<String>::new());
+}
+
 /// A record is history: a link to a file removed since is no problem.
 #[test]
 fn a_records_link_to_a_removed_file_is_no_problem() {

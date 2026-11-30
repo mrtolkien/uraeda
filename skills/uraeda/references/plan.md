@@ -76,11 +76,12 @@ Before defining tasks, map which files will be created or changed, and what each
 
 ## Libraries
 
-The discovery's **Libraries** finding is a starting point, and the spec may have grown since. Before
-defining tasks, go down the file structure and stop at each piece the build would write itself: a
-parser, a date calculation, a queue, a diff. Check it against that finding and the project's own
-dependencies. Do not write what a popular, well maintained library does well, and do not add a
-library for a piece the project owns and keeps simple.
+The discovery's **Libraries** finding, when it has one, is a starting point, and the spec may have
+grown since. Most pieces are the project's own and need no check. Before defining tasks, go down the
+file structure and stop at each hard piece that many projects need, which the build would write
+itself: a parser, a date calculation, a queue, a diff. Check it against that finding and the
+project's own dependencies. Do not write what a popular, well maintained library does well, and do
+not add a library for a piece the project owns and keeps simple.
 
 - **A piece the discovery covered** uses what the spec chose. When an answer changed what the piece
   must do, check it again.

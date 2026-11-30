@@ -36,7 +36,8 @@ The proposal's `discovery` field sets how far the research goes; without it, the
 - **`low`**: the feature is small and its direction clear. Read the code, the decisions, the guides,
   and the documentation of the dependencies involved. Do not compare products or search for
   alternatives: a topic's approach is often "reuse what exists". The
-  [library check](#libraries-do-not-reinvent-the-wheel) still runs: it is never skipped.
+  [library check](#libraries-do-not-reinvent-the-wheel) still runs when the feature has a piece it
+  is for.
 - **`medium`**: also read how a few established products or libraries solve the problem, from their
   official documentation.
 - **`high`**: everything this file describes: products, standards, libraries, known pitfalls, and
@@ -147,16 +148,17 @@ rounds rather than repeating them.
 
 ## Libraries: do not reinvent the wheel
 
-Code the project writes, it must test and maintain; a library many projects rely on has had its
-faults found. So before any approach is chosen, check whether a library already does the hard part
-of each piece: parsing a format, dates, diffing, rendering Markdown, retries, a protocol. What the
-project already depends on comes first, then the language's registry (crates.io, npm, PyPI, and the
-like).
+Most features are internal to the project and not hard: they need no library, and no check. The
+check is for a piece that is hard and that many projects need: parsing a format, dates, diffing,
+rendering Markdown, retries, a protocol. Code the project writes, it must test and maintain; a
+library many projects rely on has had its faults found. So when the feature has such a piece, check
+before any approach is chosen whether a library already does its hard part. What the project already
+depends on comes first, then the language's registry (crates.io, npm, PyPI, and the like).
 
-1. **List the candidates for each piece.** Take only popular, well maintained libraries: one with no
-   release in two years, or one person's weekend project, likely stays broken where it breaks. Note
-   each one's version, last release date, how widely it is used, licence, and what it adds to the
-   build.
+1. **List the candidates for each such piece.** Take only popular, well maintained libraries: one
+   with no release in two years, or one person's weekend project, likely stays broken where it
+   breaks. Note each one's version, last release date, how widely it is used, licence, and what it
+   adds to the build.
 2. **Try the best fit, never assume it.** A spike is a small throwaway experiment, in a temporary
    folder outside the repository and the notes, running the library on the feature's real inputs and
    edge cases. A library whose page says it does the job, and fails on the project's data, is the
@@ -176,8 +178,8 @@ dependency, so a question of the round, as [what to ask](#what-to-ask-and-what-t
 the project already has is a settled point. Never look for a library for a piece the project owns
 and keeps simple: the check is for work the ecosystem has done well, not a dependency per helper.
 
-Cover every piece now, and every dependency the feature would add, including those only its tests
-need: one found at the plan stops the build for a second answer from the human.
+Cover every such piece now, and every dependency the feature would add, including those only its
+tests need: one found at the plan stops the build for a second answer from the human.
 
 ## The discovery file
 
@@ -196,9 +198,8 @@ check the round and build on it, no more: a fact no question or settled point re
   its research recap in the human's notes.
 - **Findings**: one section per finding a question or a settled point rests on, its heading what a
   question links to: what was found, in a few lines, with its source, never the wiki. A comparison
-  of products a question needs is a table here. The **Libraries** finding is always there in round
-  01, from the [library check](#libraries-do-not-reinvent-the-wheel), and in a later round that adds
-  a piece.
+  of products a question needs is a table here. The **Libraries** finding is there when the
+  [library check](#libraries-do-not-reinvent-the-wheel) ran, and left out otherwise.
 - **The code**: the important reads, the proposal's path and the existing actions it meets, the
   rules and their owners, and the likely changes with the tests that guard them.
 - **The proposal**: one section per constraint that cannot be met as written, ambiguity, or gap.
@@ -361,9 +362,9 @@ Before committing, read both files again, and fix what you find:
 3. **Each settled point**: it adds no limit or refusal nobody asked for, and one the human may
    object to is under **Check these**, said as what happens to them.
 4. **Coverage**: every topic your research listed, and every section of the discovery's **The
-   proposal**, ends up in one question or one settled point. Every piece a library may already do
-   has a line in **Libraries**: what a spike showed, that its spike waits, or that none fits. Every
-   dependency the feature would add is a question. Every finding a question links is in the
+   proposal**, ends up in one question or one settled point. Every hard piece that many projects
+   need has a line in **Libraries**: what a spike showed, that its spike waits, or that none fits.
+   Every dependency the feature would add is a question. Every finding a question links is in the
    discovery file, with its source.
 5. **Evidence**: every claim rests on a source you read. Outside behaviour the feature relies on is
    checked, or says why no experiment in reach could check it.
