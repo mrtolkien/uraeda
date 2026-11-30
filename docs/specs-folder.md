@@ -64,7 +64,8 @@ tasks feature went through the whole workflow:
    [discovery-01.md](../skills/uraeda/assets/example/specs/2026-10-06-recurring-tasks/discovery-01.md):
    how Microsoft To Do, Todoist, and Google Calendar handle repeats, the iCalendar standard, and a
    problem in the app's code. Due dates stored as timestamps drift by a day across daylight saving
-   changes.
+   changes. It also tries out the libraries that could do the hard parts, like the date maths, so
+   the plan does not write what already exists.
 3. **It asks you 7 questions** in
    [clarifications-01.md](../skills/uraeda/assets/example/specs/2026-10-06-recurring-tasks/clarifications-01.md),
    and lists 5 points it settled without you. One of them, trimmed:
