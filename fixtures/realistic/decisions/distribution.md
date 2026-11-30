@@ -1,7 +1,3 @@
----
-icon: package
----
-
 # Distribution
 
 > "One small package, on my own Node."

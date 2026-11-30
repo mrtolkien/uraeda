@@ -1,7 +1,3 @@
----
-icon: triangle-alert
----
-
 # Problems
 
 > "'Needs you' should mean I'm needed."

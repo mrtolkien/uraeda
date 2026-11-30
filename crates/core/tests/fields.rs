@@ -183,10 +183,7 @@ fn every_kind_lists_the_fields_check_requires() {
                 ("commit", plain(FieldKind::Text)),
             ],
         ),
-        (
-            "specs/decisions/storage.md".into(),
-            vec![("icon", plain(FieldKind::Text))],
-        ),
+        ("specs/decisions/storage.md".into(), vec![]),
         (
             "specs/done/2026-10-11-x.md".into(),
             vec![

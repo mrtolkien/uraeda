@@ -1,7 +1,3 @@
----
-icon: palette
----
-
 # UI look
 
 > "It should look like a terminal tool, not vanilla."

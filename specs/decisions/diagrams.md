@@ -1,7 +1,3 @@
----
-icon: workflow
----
-
 # Diagrams
 
 > "A round could ask to pick between multiple flows"

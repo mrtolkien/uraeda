@@ -1,7 +1,3 @@
----
-icon: mouse-pointer-click
----
-
 # UI behaviour
 
 > "I act on things where they are."

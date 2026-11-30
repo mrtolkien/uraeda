@@ -1,7 +1,3 @@
----
-icon: component
----
-
 # UI components
 
 > "It should look like itself, not like a framework's demo."

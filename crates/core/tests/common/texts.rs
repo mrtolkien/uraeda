@@ -83,7 +83,7 @@ pub fn plan(status: &str, spec_revision: u32, tasks: &[(&str, usize, usize)]) ->
 }
 
 pub fn decision() -> String {
-    "---\nicon: git-branch\n---\n\n# Topic\n\nA choice.\n".to_string()
+    "# Topic\n\nA choice.\n".to_string()
 }
 
 /// A valid record of a finished feature or change, `kind` `feature` or `change`: a feature's has

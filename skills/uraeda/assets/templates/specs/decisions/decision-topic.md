@@ -1,7 +1,3 @@
----
-icon:
----
-
 # [Topic]
 
 > "[The principle, in the human's own words, quoted from where they said it.]"

@@ -1,7 +1,3 @@
----
-icon: repeat
----
-
 # Repeating tasks
 
 > "We're a todo app, not a calendar."

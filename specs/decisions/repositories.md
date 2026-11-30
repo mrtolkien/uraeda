@@ -1,7 +1,3 @@
----
-icon: folder-git-2
----
-
 # Repositories
 
 > "Repositories are not config but data. I think a repositories.json is nice and this way it can

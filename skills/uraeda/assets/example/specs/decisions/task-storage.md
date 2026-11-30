@@ -1,7 +1,3 @@
----
-icon: database
----
-
 # Task storage
 
 > "My tasks stay on my device, and an update never loses them."

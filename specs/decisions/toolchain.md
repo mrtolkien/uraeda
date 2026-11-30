@@ -1,7 +1,3 @@
----
-icon: wrench
----
-
 # Toolchain
 
 > "single comment at root to run all tests and checks"

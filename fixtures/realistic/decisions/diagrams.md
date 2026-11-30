@@ -1,7 +1,3 @@
----
-icon: workflow
----
-
 # Diagrams
 
 > "A diagram never runs code in the app."

@@ -1,7 +1,3 @@
----
-icon: settings
----
-
 # Settings
 
 > "My settings are one file I can keep in my dotfiles."

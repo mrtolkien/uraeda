@@ -1,7 +1,3 @@
----
-icon: flask-conical
----
-
 # Sandbox
 
 > "Let me review the app without touching my real projects."

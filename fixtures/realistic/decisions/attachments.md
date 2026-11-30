@@ -1,7 +1,3 @@
----
-icon: paperclip
----
-
 # Attachments
 
 > "A screenshot I attach reads the same wherever the spec is read."

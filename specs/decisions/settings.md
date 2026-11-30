@@ -1,7 +1,3 @@
----
-icon: settings
----
-
 # Settings
 
 > "Store the config in a simple format that can be backed up/added to dotfiles simply"

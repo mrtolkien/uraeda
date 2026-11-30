@@ -54,24 +54,23 @@ and line.
 
 Workflow files track their state in frontmatter fields.
 
-| File                   | Field             | Set by the agent                      | Set by the human                                  |
-| ---------------------- | ----------------- | ------------------------------------- | ------------------------------------------------- |
-| `proposal.md`          | `discovery`       |                                       | `low`, `medium`, or `high`                        |
-| `discovery-NN.md`      | `ui`              | `true` for a feature with UI work     |                                                   |
-| `discovery-NN.md`      | `round`           | `none` for a feature only a look      |                                                   |
-| `clarifications-NN.md` | `status`          | `awaiting-human`                      | `answered`                                        |
-| `clarifications-NN.md` | `resumes`         |                                       | `implementation`, on a round asked while building |
-| `views.md`             | `status`          | `awaiting-human`                      | `approved`, in the session, at their "ok"         |
-| `spec.md`              | `status`          | `awaiting-human`                      | `approved` or `changes-requested`                 |
-| `spec.md`              | `revision`        | `1`, then `+1` at every change        | `+1` when editing it                              |
-| `spec.md`              | `clarifications`  | the last round it includes: `2`       |                                                   |
-| `spec.md`              | `risk-tier`       | `low`, `medium`, or `high`            | may change it on approval                         |
-| `spec.md`              | `plan-review`     | `false`                               | may change it on approval                         |
-| `plan.md`              | `status`          | `awaiting-human` or `auto-approved`   | `approved` or `changes-requested`                 |
-| `plan.md`              | `spec-revision`   | the spec `revision` it implements     |                                                   |
-| `decisions/*.md`       | `icon`            | a Lucide icon name, like `git-branch` | may change it                                     |
-| `decisions/preview.md` | `preview-folder`  | where the preview runs: `.`, `web`    |                                                   |
-| `decisions/preview.md` | `preview-command` | its command, with `{port}`            |                                                   |
+| File                   | Field             | Set by the agent                    | Set by the human                                  |
+| ---------------------- | ----------------- | ----------------------------------- | ------------------------------------------------- |
+| `proposal.md`          | `discovery`       |                                     | `low`, `medium`, or `high`                        |
+| `discovery-NN.md`      | `ui`              | `true` for a feature with UI work   |                                                   |
+| `discovery-NN.md`      | `round`           | `none` for a feature only a look    |                                                   |
+| `clarifications-NN.md` | `status`          | `awaiting-human`                    | `answered`                                        |
+| `clarifications-NN.md` | `resumes`         |                                     | `implementation`, on a round asked while building |
+| `views.md`             | `status`          | `awaiting-human`                    | `approved`, in the session, at their "ok"         |
+| `spec.md`              | `status`          | `awaiting-human`                    | `approved` or `changes-requested`                 |
+| `spec.md`              | `revision`        | `1`, then `+1` at every change      | `+1` when editing it                              |
+| `spec.md`              | `clarifications`  | the last round it includes: `2`     |                                                   |
+| `spec.md`              | `risk-tier`       | `low`, `medium`, or `high`          | may change it on approval                         |
+| `spec.md`              | `plan-review`     | `false`                             | may change it on approval                         |
+| `plan.md`              | `status`          | `awaiting-human` or `auto-approved` | `approved` or `changes-requested`                 |
+| `plan.md`              | `spec-revision`   | the spec `revision` it implements   |                                                   |
+| `decisions/preview.md` | `preview-folder`  | where the preview runs: `.`, `web`  |                                                   |
+| `decisions/preview.md` | `preview-command` | its command, with `{port}`          |                                                   |
 
 Both fields of `discovery-NN.md` are optional, and a discovery without them is a round of questions
 about a feature with no UI work. `round: none` says that the discovery has no `clarifications-NN.md`

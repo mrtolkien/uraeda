@@ -1,7 +1,3 @@
----
-icon: gauge
----
-
 # Benchmarks
 
 > "No caps though, but benchmarks are only run on clear human approval (you have my approval to run

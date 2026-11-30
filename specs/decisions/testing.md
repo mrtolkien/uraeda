@@ -1,7 +1,3 @@
----
-icon: flask-conical
----
-
 # Testing
 
 > "I'm down for tests but they should be useful: each test is added maintenance, because tests also

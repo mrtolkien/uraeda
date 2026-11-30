@@ -1,7 +1,3 @@
----
-icon: book-open
----
-
 # Documentation
 
 > "The README is for someone discovering Uraeda, not a reference."

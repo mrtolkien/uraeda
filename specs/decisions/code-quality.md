@@ -1,7 +1,3 @@
----
-icon: ruler
----
-
 # Code quality
 
 > "What I want is a system that gives me the least amount of work to create high quality,

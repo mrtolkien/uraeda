@@ -1,7 +1,3 @@
----
-icon: square-terminal
----
-
 # TUI
 
 > "Every screen of `ura` should feel like the same tool."

@@ -1,7 +1,3 @@
----
-icon: git-branch
----
-
 # Git
 
 > "Tools never lose my work."

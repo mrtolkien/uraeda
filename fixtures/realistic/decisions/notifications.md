@@ -1,7 +1,3 @@
----
-icon: bell
----
-
 # Notifications
 
 > "A notification always means you need me."
