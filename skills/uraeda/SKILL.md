@@ -17,7 +17,7 @@ metadata:
 Uraeda is an asynchronous design and development workflow: every step is checkpointed as plain text
 in git. The human writes a proposal, answers questions, and approves a spec. An agent does the rest:
 the research, the questions only the human can answer, the design, the plan, the code, and a pull
-request. The human never waits in a session. Assume a technical user, who reads code and designs.
+request. The human never waits in a session. Assume a technical user, who can read code and designs.
 
 The workflow needs files and git, and nothing else. Tools make steps easier, and every one is
 optional: a notes app for ideas and proposals, a session host that runs the agents, and `ura`, which
@@ -37,10 +37,10 @@ own file in `references/`: read a step's file before running it.
 
 ## What the work is judged on
 
-The feature lands right, with as little of the human's time as possible. Their time goes to the big
-picture: what to build, how it should feel, and what they will not accept. Every small question they
-answer, every point they must send back, and every fix they ask for after the merge is a cost this
-workflow exists to remove.
+The feature lands right, in maintainable, high-quality code, with as little of the human's time as
+possible. Their time goes to the big picture: what to build, how it should feel, and what they will
+not accept. Every small question they answer, every point they must send back, and every fix they
+ask for after the merge is a cost this workflow exists to remove.
 
 Five habits follow, and every step applies them:
 
@@ -270,8 +270,8 @@ When the human talks with you, the same habits hold, in a smaller form: see
   open pull request: push, catch-up, and comments.
 - [Finish](references/finish.md): the record, the pull request's body, and after the merge.
 - [Change](references/change.md): the light flow, from its proposal to its pull request.
-- [Code quality](references/code-quality.md): one home per rule, structure before behaviour, rules
-  that tools check, and testing.
+- [Code quality](references/code-quality.md): what code is judged on, rules that tools check, and
+  testing.
 - [Writing for the human](references/writing.md): every file the human reads, and the shape of a
   round.
 - [Conventions](references/conventions.md): markdown, status fields, review files, branches, and
