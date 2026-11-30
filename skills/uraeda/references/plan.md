@@ -74,6 +74,22 @@ Before defining tasks, map which files will be created or changed, and what each
 - Views that share a look share their components: one task builds a shared component, before the
   tasks that use it.
 
+## Libraries
+
+The discovery's **Libraries** finding is a starting point, and the spec may have grown since. Before
+defining tasks, go down the file structure above and check each piece the plan has the build write
+itself, a parser, a date calculation, a queue, a diff, against that finding and the project's own
+dependencies. Do not write what a popular, well maintained library does.
+
+- **A piece the discovery covered** uses its verdict. A spike that was left for the plan is the
+  first task, as [below](#tasks) says.
+- **A piece the discovery did not cover**, because the spec added it, gets the discovery's
+  [library check](discovery.md#libraries-do-not-reinvent-the-wheel) now, spike included, in a
+  temporary folder outside the repository.
+- **A library that is new to the project** is a new dependency: the plan's block lists it, as
+  [below](#set-the-status) says, and justifies it in one sentence. Ask in a new round before a big
+  spike, as the discovery does.
+
 ## Tasks
 
 A task is the smallest unit that carries its own tests and is worth reviewing.
@@ -91,7 +107,7 @@ A task is the smallest unit that carries its own tests and is worth reviewing.
 **The first task proves what the rest relies on.** Three cases:
 
 - **Outside behaviour the spec marks unverified**: a test through the real library, browser, or
-  tool.
+  tool, and the spike of a library that was too big to run in discovery.
 - **A success criterion that is a number**: measure it on one real slice before building the rest.
 - **A feature that deletes or rewrites most of an area**: prove the approach on one slice, and
   measure what it was meant to improve.
