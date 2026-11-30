@@ -76,10 +76,10 @@ The proposal names Google Calendar's custom screen as what to avoid.
 
 ### Libraries
 
-| Piece                                   | Candidate                        | Spike (outside the repository)                                                                        | Verdict                                                                    |
-| --------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Next date of a weekly or monthly repeat | date-fns 4, already a dependency | `addMonths` on 31 January 2026 gave 28 February, and `addDays` across the autumn change kept midnight | Use it: it fixes both traps of [dates in JavaScript](#dates-in-javascript) |
-| Repeat rules like "every 2 weeks"       | `rrule` (iCalendar rules)        | Generated the Mondays of a month as asked, but its rule syntax covers far more than weekly            | Not used: it adds a concept to learn that the proposal does not need       |
+| Piece                                   | Candidate                                       | Spike (outside the repository)                                                                        | Fit                                                                                   |
+| --------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Next date of a weekly or monthly repeat | date-fns 4.4.0 (May 2026), already a dependency | `addMonths` on 31 January 2026 gave 28 February, and `addDays` across the autumn change kept midnight | Fits: it avoids both traps of [dates in JavaScript](#dates-in-javascript)             |
+| Repeat rules like "every 2 weeks"       | `rrule` 2.8.1 (November 2023), iCalendar rules  | Gave every second Monday as asked. Its rule syntax covers far more than weekly repeats                | Fits a custom screen of intervals and weekdays, with no release in almost three years |
 
 ## The code
 

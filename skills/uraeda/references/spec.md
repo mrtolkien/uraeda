@@ -51,6 +51,10 @@ only the human can settle, or when they asked for more options. A folder that ca
 [change made a feature](change.md#upgrading) has rounds that settled the change, not the feature:
 start a new round for it. Otherwise, write the decisions the answers ask for, then the spec.
 
+A [big spike](discovery.md#libraries-do-not-reinvent-the-wheel) the human agreed to in the round
+runs now, before a line of the spec is written. When the library fails it, start a new round with
+what the spike showed.
+
 ## Propose decisions
 
 ### What is a decision

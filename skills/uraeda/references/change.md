@@ -106,9 +106,9 @@ is wrong, not the details: offer the [upgrade](#upgrading), naming what you trie
 dependencies involved. Do not compare products: this is the `low`
 [discovery effort](discovery.md#discovery-effort). A change that adds code the ecosystem already
 has, a parser or a date calculation, runs the
-[library check](discovery.md#libraries-do-not-reinvent-the-wheel) too. A library that is new to the
-project is a new dependency, and a spike that is big is a question too: both are asked, as
-[Asking](#asking) says.
+[library check](discovery.md#libraries-do-not-reinvent-the-wheel) too, and its commit's body says
+what was tried and what fits. A library that is new to the project is a new dependency, and a spike
+that is big is a question too: both are asked, as [Asking](#asking) says.
 
 ## Asking
 

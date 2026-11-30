@@ -77,18 +77,21 @@ Before defining tasks, map which files will be created or changed, and what each
 ## Libraries
 
 The discovery's **Libraries** finding is a starting point, and the spec may have grown since. Before
-defining tasks, go down the file structure above and check each piece the plan has the build write
-itself, a parser, a date calculation, a queue, a diff, against that finding and the project's own
-dependencies. Do not write what a popular, well maintained library does.
+defining tasks, go down the file structure above, and stop at each piece the build would write
+itself: a parser, a date calculation, a queue, a diff. Check it against that finding and the
+project's own dependencies. Do not write what a popular, well maintained library does well, and do
+not add a library for a piece the project owns and keeps simple.
 
-- **A piece the discovery covered** uses its verdict. A spike that was left for the plan is the
-  first task, as [below](#tasks) says.
+- **A piece the discovery covered** uses what the spec chose. When an answer changed what the piece
+  must do, check it again.
 - **A piece the discovery did not cover**, because the spec added it, gets the discovery's
   [library check](discovery.md#libraries-do-not-reinvent-the-wheel) now, spike included, in a
-  temporary folder outside the repository.
-- **A library that is new to the project** is a new dependency: the plan's block lists it, as
-  [below](#set-the-status) says, and justifies it in one sentence. Ask in a new round before a big
-  spike, as the discovery does.
+  temporary folder outside the repository. Ask in a new round before a big spike, as the discovery
+  does.
+- **A library that is new to the project** is a new dependency, with its reason in one sentence
+  under **Global constraints**. The block of a plan that waits lists it, as [below](#set-the-status)
+  says, and the pull request's "Look at" names it, as
+  [the finish step](finish.md#mark-the-pull-request-ready) says.
 
 ## Tasks
 
@@ -107,7 +110,7 @@ A task is the smallest unit that carries its own tests and is worth reviewing.
 **The first task proves what the rest relies on.** Three cases:
 
 - **Outside behaviour the spec marks unverified**: a test through the real library, browser, or
-  tool, and the spike of a library that was too big to run in discovery.
+  tool.
 - **A success criterion that is a number**: measure it on one real slice before building the rest.
 - **A feature that deletes or rewrites most of an area**: prove the approach on one slice, and
   measure what it was meant to improve.
