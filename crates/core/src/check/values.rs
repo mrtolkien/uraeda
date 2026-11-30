@@ -24,8 +24,8 @@ fn fields(kind: Checked) -> Option<(&'static [&'static str], &'static [&'static 
         Checked::Workflow(FileKind::Plan) => Some((&["status", "spec-revision"], &[])),
         Checked::Workflow(FileKind::Review) => Some((&["verdict", "commit"], &[])),
         Checked::Workflow(FileKind::Findings) => Some((&["reviewed", "commits"], &[])),
-        Checked::Decision => Some((&[], &["icon"])),
-        Checked::PreviewDecision => Some((&[], &["icon", "preview-folder", "preview-command"])),
+        Checked::Decision => Some((&[], &[])),
+        Checked::PreviewDecision => Some((&[], &["preview-folder", "preview-command"])),
         Checked::Record => Some((
             &["kind", "finished"],
             &["pull-request", "supersedes", "superseded-by"],

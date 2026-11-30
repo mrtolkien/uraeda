@@ -1,7 +1,3 @@
----
-icon: package
----
-
 # Distribution
 
 > "I want the CLI to be simple to install even without a package manager. Ideally it should compile

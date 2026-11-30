@@ -1,7 +1,3 @@
----
-icon: ruler
----
-
 # Code quality
 
 > "I don't read the code, so the checks have to hold it."

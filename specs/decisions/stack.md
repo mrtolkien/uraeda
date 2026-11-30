@@ -1,7 +1,3 @@
----
-icon: layers
----
-
 # Stack
 
 > "The frontend can be mostly independent, logic should live in the CLI and backend."

@@ -1,7 +1,3 @@
----
-icon: wrench
----
-
 # Toolchain
 
 > "One command I can trust before a push."

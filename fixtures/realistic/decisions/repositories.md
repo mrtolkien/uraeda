@@ -1,7 +1,3 @@
----
-icon: folder-git-2
----
-
 # Repositories
 
 > "One server for all my projects, and two never mix."

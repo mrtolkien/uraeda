@@ -1,7 +1,3 @@
----
-icon: history
----
-
 # Compatibility
 
 > "Until 1.0, break the formats freely."

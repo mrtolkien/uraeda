@@ -1,7 +1,3 @@
----
-icon: flask-conical
----
-
 # Testing
 
 > "Test what would hurt to break. I'll check the UI by using it."

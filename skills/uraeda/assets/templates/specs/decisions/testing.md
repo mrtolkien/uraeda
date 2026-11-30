@@ -1,7 +1,3 @@
----
-icon: flask-conical
----
-
 # Testing
 
 > "[What the human said about how much to test, in their own words.]"

@@ -1,7 +1,3 @@
----
-icon: git-branch
----
-
 # Git
 
 > "… super destructive action without validation (discard) … forms and all just edit and save file,

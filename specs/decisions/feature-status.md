@@ -1,7 +1,3 @@
----
-icon: activity
----
-
 # Feature status
 
 > "Any agent working on a feature means it's in progress. It can't be waiting for me if something's

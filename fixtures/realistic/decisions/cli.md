@@ -1,7 +1,3 @@
----
-icon: terminal
----
-
 # CLI
 
 > "The CLI is a fast path through the workflow, never the only one."

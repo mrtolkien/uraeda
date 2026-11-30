@@ -1,5 +1,4 @@
 ---
-icon:
 preview-folder: [the folder the preview runs in, from the repository's top level, or .]
 preview-command: [the command that starts it, with {port} and --host 127.0.0.1]
 ---

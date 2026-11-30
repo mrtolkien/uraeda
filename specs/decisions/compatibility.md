@@ -1,7 +1,3 @@
----
-icon: history
----
-
 # Compatibility
 
 > "it's really ok to break compatibility, no one really uses the tool atm … This is really, really

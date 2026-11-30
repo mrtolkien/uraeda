@@ -1,7 +1,3 @@
----
-icon: layers
----
-
 # Stack
 
 > "The workflow's rules are written once."

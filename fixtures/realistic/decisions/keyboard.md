@@ -1,7 +1,3 @@
----
-icon: keyboard
----
-
 # Keyboard
 
 > "I drive the whole app from the keyboard."

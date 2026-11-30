@@ -1,7 +1,3 @@
----
-icon: calendar-clock
----
-
 # Due dates
 
 > "A task due Monday stays due Monday, wherever I am."

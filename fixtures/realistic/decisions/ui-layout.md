@@ -1,7 +1,3 @@
----
-icon: layout-panel-left
----
-
 # UI layout
 
 > "Every layout serves one goal: I read and understand what is on screen."

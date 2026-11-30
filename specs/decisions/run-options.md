@@ -1,7 +1,3 @@
----
-icon: workflow
----
-
 # Run options
 
 > "I want to be able to select models per step for the workflow still"

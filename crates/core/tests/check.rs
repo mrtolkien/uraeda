@@ -612,7 +612,7 @@ fn the_preview_decisions_fields() {
     const PREVIEW: &str = "specs/decisions/preview.md";
     let decision = |fields: &str| {
         format!(
-            "---\nicon: eye\n{fields}---\n\n# Preview\n\n## Rules\n\n- A rule. _So:_ a case.\n\n\
+            "---\n{fields}---\n\n# Preview\n\n## Rules\n\n- A rule. _So:_ a case.\n\n\
              ## Why\n\nWhy.\n\n## Alternatives considered\n\n- None.\n\n\
              ## Applies to\n\n- `src/`\n"
         )
@@ -684,19 +684,20 @@ fn preview_fields_belong_to_the_preview_decision() {
     let example = Example::new();
     example.edit(
         "specs/decisions/due-dates.md",
-        "icon: calendar-clock\n",
-        "icon: calendar-clock\npreview-folder: web\n",
+        "# Due dates\n",
+        "---\npreview-folder: web\n---\n\n# Due dates\n",
     );
 
     assert_eq!(
         summary(&example.problems()),
-        ["specs/decisions/due-dates.md:3: unknown field \"preview-folder\""]
+        ["specs/decisions/due-dates.md:2: unknown field \"preview-folder\""]
     );
 }
 
-/// C8: a decision may name its icon, the preview decision too; another field is still unknown.
+/// A decision has no field of its own: `icon`, which nothing draws any more, is an unknown field,
+/// in the preview decision too.
 #[test]
-fn a_decision_may_have_an_icon() {
+fn a_decision_has_no_icon() {
     let decision = |title: &str, fields: &str| {
         format!(
             "---\n{fields}---\n\n# {title}\n\n## Rules\n\n- A rule. _So:_ a case.\n\n\
@@ -704,6 +705,9 @@ fn a_decision_may_have_an_icon() {
         )
     };
     let example = Example::new();
+    example.write("specs/decisions/topic.md", &decision("Topic", ""));
+    assert_eq!(summary(&example.problems()), Vec::<String>::new());
+
     example.write(
         "specs/decisions/topic.md",
         &decision("Topic", "icon: git-branch\n"),
@@ -712,15 +716,12 @@ fn a_decision_may_have_an_icon() {
         "specs/decisions/preview.md",
         &decision("Preview", "icon: eye\n"),
     );
-    assert_eq!(summary(&example.problems()), Vec::<String>::new());
-
-    example.write(
-        "specs/decisions/topic.md",
-        &decision("Topic", "icon: git-branch\ncolour: blue\n"),
-    );
     assert_eq!(
         summary(&example.problems()),
-        ["specs/decisions/topic.md:3: unknown field \"colour\""]
+        [
+            "specs/decisions/preview.md:2: unknown field \"icon\"",
+            "specs/decisions/topic.md:2: unknown field \"icon\""
+        ]
     );
 }
 
@@ -2191,8 +2192,7 @@ fn the_ledger_reads_alone() {
     for entry in fs::read_dir(&decisions).unwrap() {
         let path = entry.unwrap().path();
         let text = fs::read_to_string(&path).unwrap();
-        let body = text.splitn(3, "---\n").nth(2).unwrap();
-        let why = body.split("\n## Why\n").nth(1).unwrap_or_default();
+        let why = text.split("\n## Why\n").nth(1).unwrap_or_default();
         let why = why.split("\n## ").next().unwrap();
         let records = why.matches("](../done/").count() + why.matches("](/specs/done/").count();
         // The UI look's Why links the reading pass's question as well as its history, as the reading

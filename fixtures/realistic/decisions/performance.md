@@ -1,7 +1,3 @@
----
-icon: gauge
----
-
 # Performance
 
 > "Pages should simply all draw in 100 ms."

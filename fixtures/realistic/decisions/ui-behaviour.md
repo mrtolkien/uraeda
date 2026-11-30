@@ -1,7 +1,3 @@
----
-icon: mouse-pointer-click
----
-
 # UI behaviour
 
 > "It should feel instant, but we don't have to lie to the user."

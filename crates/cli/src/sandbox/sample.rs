@@ -116,7 +116,7 @@ const STEPS: [Step; 11] = [
 
 /// A new decision the spec of the decision's feature lists, on its branch: the human approved it
 /// with the spec.
-const NEW_DECISION: &str = "---\nicon: repeat\n---\n\n# \
+const NEW_DECISION: &str = "# \
      Repeating tasks\n\n> \"We're a todo app, not a calendar.\"\n\nA repeating task is one \
      task, whose due date moves when it is completed.\n\n## Rules\n\n- A repeating task stays \
      one task. _So:_ completing it never adds a second one.\n\n## Why\n\nOne task keeps its \

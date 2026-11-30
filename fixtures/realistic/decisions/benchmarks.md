@@ -1,7 +1,3 @@
----
-icon: gauge
----
-
 # Benchmarks
 
 > "A benchmark spends real usage: it runs when I say so."

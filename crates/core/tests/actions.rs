@@ -468,11 +468,11 @@ fn pending_comments_are_edited_and_removed() {
 
 const DECISION: &str = "specs/decisions/task-storage.md";
 
-/// Task storage on `main`, its rule merged away on line 12.
-const DECISION_ON_MAIN: &str = "---\nicon: database\n---\n\n# Task storage\n\nWhere tasks live.\n\n## Rules\n\n- Data MUST be stored in IndexedDB.\n- A rule merged away MUST go.\n\n## Why\n\nBecause.\n";
+/// Task storage on `main`, its rule merged away on line 8.
+const DECISION_ON_MAIN: &str = "# Task storage\n\nWhere tasks live.\n\n## Rules\n\n- Data MUST be stored in IndexedDB.\n- A rule merged away MUST go.\n\n## Why\n\nBecause.\n";
 
-/// Task storage on the feature's branch: a new rule on lines 12–13.
-const DECISION_ON_BRANCH: &str = "---\nicon: database\n---\n\n# Task storage\n\nWhere tasks live.\n\n## Rules\n\n- Data MUST be stored in IndexedDB.\n- An upgrade that cannot read a saved value MUST clear it and log it,\n  and MUST NOT delete a task.\n\n## Why\n\nBecause.\n";
+/// Task storage on the feature's branch: a new rule on lines 8–9.
+const DECISION_ON_BRANCH: &str = "# Task storage\n\nWhere tasks live.\n\n## Rules\n\n- Data MUST be stored in IndexedDB.\n- An upgrade that cannot read a saved value MUST clear it and log it,\n  and MUST NOT delete a task.\n\n## Why\n\nBecause.\n";
 
 /// A feature whose spec waits for a review, its branch changing task storage, and `main` moved on
 /// since, its own task storage rewritten.
@@ -525,7 +525,7 @@ fn a_comment_on_a_decision_part() {
         &place,
         &feature,
         "spec.md",
-        Some((12, 13)),
+        Some((8, 9)),
         "Log it where I can see it",
         on_decision(false),
     )
@@ -533,7 +533,7 @@ fn a_comment_on_a_decision_part() {
 
     assert_eq!(commented.number, 1);
     let text = read(&place, REVIEW);
-    assert!(text.contains("## C1: Decision task-storage, lines 12–13, under \"Rules\"\n"));
+    assert!(text.contains("## C1: Decision task-storage, lines 8–9, under \"Rules\"\n"));
     assert!(text.contains(
         "\n> - An upgrade that cannot read a saved value MUST clear it and log it,\n>   and MUST NOT delete a task.\n\nLog it where I can see it\n"
     ));
@@ -551,14 +551,14 @@ fn a_comment_on_a_removed_part_points_to_the_merge_base_lines() {
         &place,
         &feature,
         "spec.md",
-        Some((12, 12)),
+        Some((8, 8)),
         "Keep it",
         on_decision(true),
     )
     .unwrap();
 
     let text = read(&place, REVIEW);
-    assert!(text.contains("## C1: Decision task-storage, line 12 removed, under \"Rules\"\n"));
+    assert!(text.contains("## C1: Decision task-storage, line 8 removed, under \"Rules\"\n"));
     assert!(text.contains("\n> - A rule merged away MUST go.\n"));
 }
 
@@ -600,7 +600,7 @@ fn a_decision_comment_on_an_unknown_name_or_lines_is_refused() {
         &place,
         &feature,
         "spec.md",
-        Some((12, 30)),
+        Some((8, 30)),
         "No",
         on_decision(false),
     );
@@ -620,7 +620,7 @@ fn a_decision_comment_keeps_a_fresh_review_only() {
             &place,
             &feature,
             "spec.md",
-            Some((12, 13)),
+            Some((8, 9)),
             text,
             on_decision(false),
         )
@@ -688,7 +688,7 @@ fn a_comment_on_a_decision_changed_since_the_pending_review_is_refused() {
         &place,
         &feature,
         "spec.md",
-        Some((12, 13)),
+        Some((8, 9)),
         "Too late",
         on_decision(false),
     );
@@ -709,7 +709,7 @@ fn a_verdict_on_a_review_of_a_decision_changed_since_is_refused() {
         &place,
         &feature,
         "spec.md",
-        Some((12, 13)),
+        Some((8, 9)),
         "Log it",
         on_decision(false),
     )
@@ -741,7 +741,7 @@ fn a_verdict_on_a_review_of_a_removed_part_stands_when_the_decision_changed_sinc
         &place,
         &feature,
         "spec.md",
-        Some((12, 12)),
+        Some((8, 8)),
         "Keep it",
         on_decision(true),
     )

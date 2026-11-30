@@ -1,7 +1,3 @@
----
-icon: component
----
-
 # UI components
 
 > "Each kind of information looks the same on every page."

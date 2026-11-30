@@ -1,7 +1,3 @@
----
-icon: key-round
----
-
 # Sign-in
 
 > "Only I can reach my server, from any of my devices."

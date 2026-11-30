@@ -1,7 +1,3 @@
----
-icon: terminal
----
-
 # CLI
 
 > "We should then tell our skill/reference files to use the CLI for all workflow steps which will be

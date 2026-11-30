@@ -72,3 +72,5 @@ The change is wording in the skill, with its template and its example kept in ag
   asked, with discovery as the place that finds it. A plan that adds one no round asked now waits.
 - The human asked that the skill's wording names maintainability and quality as the goal for code,
   not readability by a human.
+- The human asked in the session to remove the `icon` field of decisions, which nothing draws any
+  more. `ura check` reports it as an unknown field, so a project's decisions lose the line.

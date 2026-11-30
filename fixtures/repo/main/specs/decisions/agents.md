@@ -1,7 +1,3 @@
----
-icon: bot
----
-
 # Agents
 
 > "Use the agent I already have installed and signed in."

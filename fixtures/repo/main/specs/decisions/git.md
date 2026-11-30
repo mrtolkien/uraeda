@@ -1,7 +1,3 @@
----
-icon: git-branch
----
-
 # Git
 
 > "A tool's commit goes through my hooks, like mine do."

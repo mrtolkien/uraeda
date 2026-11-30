@@ -1,7 +1,3 @@
----
-icon: bot
----
-
 # Agents
 
 > "Use the agent I installed and signed in to, and never touch its settings."
