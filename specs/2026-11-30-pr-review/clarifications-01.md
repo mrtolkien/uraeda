@@ -1,12 +1,12 @@
 ---
-status: awaiting-human
+status: answered
 ---
 
 # Clarifications, round 01: PR review mode
 
-> [!IMPORTANT]
+> [!NOTE]
 >
-> 2 questions, about 5 minutes.
+> Answered on 2026-11-30.
 >
 > - Verdict: worth building as proposed, as a review of the pull request's report, written like a
 >   spec's.
@@ -75,7 +75,7 @@ the pull request see your comments.
   - [con] GitHub may refuse changes requested from the pull request's own author, which you are in
     this project, and the call's line positions are unverified.
 
-**Answer:**
+**Answer:** A
 
 ## Q2: What can you comment on?
 
@@ -91,7 +91,7 @@ Why it matters: a diff view is as big as the rest of the feature put together.
   - [pro] one page for the whole review.
   - [con] a diff view with per-line comments is a second feature, and the forge does it better.
 
-**Answer:**
+**Answer:** A
 
 ## Settled without the human
 
