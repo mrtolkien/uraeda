@@ -20,15 +20,18 @@ assume", and asks the human before a big one.
 
 ## Behaviour
 
-- Discovery runs a library check at every effort, `low` included: the project's own dependencies
-  first, then the language's registry, and only popular, well maintained libraries.
+- Discovery runs a library check when the feature has a hard piece that many projects need, such as
+  a parser or date maths, at every effort, `low` included: the project's own dependencies first,
+  then the language's registry, and only popular, well maintained libraries. A feature that is
+  internal to the project and not hard runs none.
 - The best fit is tried in a spike, a small throwaway experiment in a temporary folder outside the
   repository, on the feature's real inputs.
 - A spike is big when its library takes a long download or build, or needs a native toolchain, a
   system package, or an account. The agent asks first: at once in a session, otherwise in the round.
   On the human's yes, the spec step runs it before the spec is written.
-- The discovery file has a **Libraries** finding, always in round 01: each candidate, what its spike
-  showed, and whether it fits. It chooses nothing: a new dependency is a question of the round.
+- The discovery file then has a **Libraries** finding: each candidate, what its spike showed, and
+  whether it fits. `ura check` does not require the section. It chooses nothing: a new dependency is
+  a question of the round.
 - The plan step checks again each piece the build would write itself, and runs the check for a piece
   the spec added. No library is added for a piece the project owns and keeps simple. A plan that
   adds a dependency no round asked about waits for the human's review.
@@ -77,3 +80,6 @@ The change is wording in the skill, with its template and its example kept in ag
 - The human asked in the session for a shorter skill, as it is "not made to be human-readable". A
   trim that removes no rule made `SKILL.md` and its 14 references 1.8% shorter: they are mostly
   rules, tables, and examples. A review of the trim restored 18 qualifiers it had lost.
+- The human said in the session that a library is not looked for every time: "Most of the features
+  are fully internal and not that hard." The check runs only for a hard piece that many projects
+  need, and the discovery's **Libraries** section is optional, where it was required in round 01.

@@ -34,8 +34,8 @@ design conversation, for as long as you stay in the chat. Uraeda aims for the qu
 conversation without the conversation.
 
 - **Deep discovery before any question.** The agent reads the code, the documentation, and how other
-  products solve the problem. It tries out a maintained library before it plans to write the code
-  itself, and settles what it can.
+  products solve the problem. For a hard piece that others have solved, it tries out a maintained
+  library before planning to write it. It settles what it can.
 - **Questions built for thinking, not searching.** Each has its context, options with pros and cons,
   and a recommended answer.
 - **A ledger of your decisions.** High-impact choices become decision files that later features must
