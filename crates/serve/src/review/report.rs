@@ -67,7 +67,7 @@ fn pending(located: &Located) -> Vec<file::Comment> {
 /// Refuses a write on a pull request that is not open, or on a report that changed since the page
 /// was drawn.
 fn writable(located: &Located, version: &str) -> Result<(), Failure> {
-    if located.feature.pull_request.is_none() {
+    if !report::is_open(&located.feature) {
         return Err(Failure(
             StatusCode::CONFLICT,
             "This pull request is not open: nothing was saved.".into(),
@@ -90,10 +90,11 @@ pub async fn page(State(shared): State<Arc<Shared>>, Address((repo, folder)): Fe
         let path = record_path(&located.feature.folder);
         let name = waiting::readable(&located.feature.slug);
         let open = located.feature.pull_request.clone();
+        let ready = report::is_open(&located.feature);
         let sent = located.feature.pr_review_asks_changes();
-        let note = match (&open, sent) {
-            (None, _) => Some("Nothing can be saved: this pull request is not open."),
-            (Some(_), true) => Some(
+        let note = match (ready, sent) {
+            (false, _) => Some("Nothing can be saved: this pull request is not open."),
+            (true, true) => Some(
                 "Your comments were sent. The agent carries them out, then this page takes \
                  comments again.",
             ),

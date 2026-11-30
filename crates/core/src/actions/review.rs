@@ -87,6 +87,17 @@ fn title(reviewed: &str) -> String {
     }
 }
 
+/// Refuses a comment with a line that starts with `#`: it would read as a heading of the review
+/// file.
+pub(super) fn plain(text: &str) -> Result<(), ActionError> {
+    if text.lines().any(|line| line.trim_start().starts_with('#')) {
+        return Err(ActionError::Refused(
+            "a comment line cannot start with \"#\"".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 /// A comment added: its number, where it points, and whether an older review was replaced.
 pub struct Commented {
     pub number: u32,
@@ -133,11 +144,7 @@ pub fn comment(
     text: &str,
     decision: Option<DecisionTarget>,
 ) -> Result<Commented, ActionError> {
-    if text.lines().any(|line| line.trim_start().starts_with('#')) {
-        return Err(ActionError::Refused(
-            "a comment line cannot start with \"#\"".to_string(),
-        ));
-    }
+    plain(text)?;
     waiting_text(place, feature, file)?;
     let branch = feature.branch.as_deref().unwrap_or_default();
     let tip = git
@@ -274,11 +281,7 @@ pub fn edit(
     number: u32,
     text: &str,
 ) -> Result<(), ActionError> {
-    if text.lines().any(|line| line.trim_start().starts_with('#')) {
-        return Err(ActionError::Refused(
-            "a comment line cannot start with \"#\"".to_string(),
-        ));
-    }
+    plain(text)?;
     let current = pending_text(place, feature, file)?;
     let edited = review::edit_comment(&current, number, text)
         .map_err(|error| ActionError::Refused(error.to_string()))?;

@@ -102,9 +102,12 @@ pub async fn on<T: Send + 'static>(
     work: impl FnOnce(Located) -> Result<T, Failure> + Send + 'static,
 ) -> Result<T, Failure> {
     let settings = shared.settings();
-    tokio::task::spawn_blocking(move || work(waiting::locate(&settings, &repo, &folder)?))
-        .await
-        .map_err(|e| Failure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    tokio::task::spawn_blocking(move || {
+        waiting::refresh_for(&settings, &repo);
+        work(waiting::locate(&settings, &repo, &folder)?)
+    })
+    .await
+    .map_err(|e| Failure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
 }
 
 /// Runs the write `work` as `on` runs a read, holding the writes' lock from the feature's read to
@@ -118,6 +121,8 @@ pub async fn write<T: Send + 'static>(
     let held = Arc::clone(shared);
     let settings = shared.settings();
     tokio::task::spawn_blocking(move || {
+        // Before the lock: a slow `gh` stalls this write alone, never the others.
+        waiting::refresh_for(&settings, &repo);
         let _lock = held
             .writes
             .lock()

@@ -5,18 +5,28 @@
 use std::fs;
 
 use crate::files::review::{self, Anchor, Comment, Review, Verdict};
+use crate::pulls::PullRequestState;
 use crate::workspace::{Feature, record_path};
 
 use super::super::place::Place;
 use super::super::{ActionError, Change};
-use super::{Commented, fresh, quoted, title};
+use super::{Commented, fresh, plain, quoted, title};
 
 /// The review file of a pull request's report, from the top level.
 pub const PR_REVIEW_PATH: &str = "specs/pr-review.md";
 
+/// Whether the feature's pull request is open and ready: a draft is still being finished, and
+/// one with changes requested on the forge waits for the agent.
+pub fn is_open(feature: &Feature) -> bool {
+    feature
+        .pull_request
+        .as_ref()
+        .is_some_and(|pull| pull.state == PullRequestState::Open)
+}
+
 /// The record the review is of, from the top level, when the feature has an open pull request.
 pub fn reviewed_record(feature: &Feature) -> Result<String, ActionError> {
-    if !feature.is_finished() || feature.pull_request.is_none() {
+    if !feature.is_finished() || !is_open(feature) {
         return Err(ActionError::Refused(format!(
             "{} has no open pull request with its record",
             feature.folder
@@ -58,7 +68,7 @@ fn sent() -> ActionError {
 }
 
 /// Adds a comment to the pending review of the report, on lines of its committed record or on the
-/// whole of it. A pending review of an older record is replaced. Commits nothing.
+/// whole of it. A pending review of an older record is refused. Commits nothing.
 pub fn comment(
     git: &crate::git::Git,
     place: &Place,
@@ -66,11 +76,7 @@ pub fn comment(
     lines: Option<(usize, usize)>,
     text: &str,
 ) -> Result<Commented, ActionError> {
-    if text.lines().any(|line| line.trim_start().starts_with('#')) {
-        return Err(ActionError::Refused(
-            "a comment line cannot start with \"#\"".to_string(),
-        ));
-    }
+    plain(text)?;
     let record = reviewed_record(feature)?;
     let branch = feature.branch.as_deref().unwrap_or_default();
     let tip = git
@@ -94,19 +100,22 @@ pub fn comment(
     {
         return Err(sent());
     }
-    let current = existing
+    // Comments on an older report keep their place: they are refused a neighbour, never replaced
+    // without a word. The human removes them, or sends them, which is refused the same way.
+    if existing
         .as_ref()
-        .is_some_and(|r| fresh(git, r, &record, tip, committed.as_bytes()));
-    let replaced = existing.is_some() && !current;
-    let mut review = match existing {
-        Some(review) if current => review,
-        _ => Review {
-            verdict: Verdict::Pending,
-            commit: tip.to_hex_with_len(7).to_string(),
-            summary: None,
-            comments: Vec::new(),
-        },
-    };
+        .is_some_and(|r| !fresh(git, r, &record, tip, committed.as_bytes()))
+    {
+        return Err(ActionError::Refused(format!(
+            "{PR_REVIEW_PATH} comments on an older report: remove those comments, then comment again"
+        )));
+    }
+    let mut review = existing.unwrap_or_else(|| Review {
+        verdict: Verdict::Pending,
+        commit: tip.to_hex_with_len(7).to_string(),
+        summary: None,
+        comments: Vec::new(),
+    });
     let number = review.comments.len() as u32 + 1;
     review.comments.push(Comment {
         number,
@@ -123,17 +132,13 @@ pub fn comment(
         number,
         review: PR_REVIEW_PATH.to_string(),
         anchor,
-        replaced,
+        replaced: false,
     })
 }
 
 /// Replaces the text of a pending comment. Commits nothing.
 pub fn edit(place: &Place, number: u32, text: &str) -> Result<(), ActionError> {
-    if text.lines().any(|line| line.trim_start().starts_with('#')) {
-        return Err(ActionError::Refused(
-            "a comment line cannot start with \"#\"".to_string(),
-        ));
-    }
+    plain(text)?;
     let edited = review::edit_comment(&pending_text(place)?, number, text)
         .map_err(|error| ActionError::Refused(error.to_string()))?;
     fs::write(place.root.join(PR_REVIEW_PATH), edited)?;
@@ -176,7 +181,7 @@ pub fn request_changes(
     });
     if !current {
         return Err(ActionError::Refused(format!(
-            "{PR_REVIEW_PATH} comments on an older report: comment again to replace it, or delete it"
+            "{PR_REVIEW_PATH} comments on an older report: remove those comments, then comment again"
         )));
     }
     review.verdict = Verdict::ChangesRequested;
