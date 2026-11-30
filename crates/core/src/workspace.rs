@@ -184,6 +184,10 @@ pub struct Feature {
     pub task_branch_done: BTreeSet<(u32, String)>,
     #[serde(skip)]
     texts: BTreeMap<String, String>,
+    /// The text of the branch's `specs/pr-review.md`, the human's review of a finished feature's
+    /// record, when it has one.
+    #[serde(skip)]
+    pub pr_review: Option<String>,
     /// The same feature read from its latest commit, when its files were read from disk: its step
     /// is that one's.
     #[serde(skip)]
@@ -207,6 +211,15 @@ impl Feature {
         } else {
             self.path.clone()
         }
+    }
+
+    /// Whether the human reviewed the finished feature's record and asked for changes, in
+    /// `specs/pr-review.md`.
+    pub fn pr_review_asks_changes(&self) -> bool {
+        self.pr_review
+            .as_deref()
+            .and_then(|text| crate::files::review::parse(text).ok())
+            .is_some_and(|review| review.verdict == crate::files::review::Verdict::ChangesRequested)
     }
 
     /// Whether its folder was replaced by its record.
@@ -237,6 +250,14 @@ impl Feature {
             return steps::step(self, pull_request);
         };
         let at_tip = steps::step(tip, pull_request);
+        // A review of the record the human wrote since the last commit: the comments pass commits
+        // it first, alone.
+        if at_tip.name == steps::StepName::PullRequest && self.pr_review_asks_changes() {
+            return Step {
+                commit_first: true,
+                ..steps::step(self, pull_request)
+            };
+        }
         if at_tip.waits_on != steps::WaitsOn::Human || at_tip.name != steps::StepName::HumanGate {
             return at_tip;
         }
@@ -448,6 +469,7 @@ impl Feature {
             proposal_committed: texts.contains_key(first_file(kind)),
             task_branch_done: BTreeSet::new(),
             texts,
+            pr_review: None,
             at_tip: None,
         };
         feature.step = steps::step(&feature, PullRequest::Unknown);
