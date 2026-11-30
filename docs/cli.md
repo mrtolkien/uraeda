@@ -106,6 +106,11 @@ data folder makes a new one at the next start, and signs every browser and phone
   session, and it changes the views at once.
 - **A review**: the spec or plan, what changed since your last review, and a comment on any passage
   you tap, or on words you select. Then approve, or request changes.
+- **A pull request's report**: while a feature's pull request is open, its report, the feature's
+  record, with a card of its own in "What waits on you". Tap a passage to comment on it, then send
+  the comments. They go in `specs/pr-review.md` on the branch, the agent's comments pass carries
+  them out and deletes the file, and you merge on the forge. Once the pull request is merged or
+  closed, the page says that nothing can be saved.
 - **Mockups**: "See it" draws a mockup of the feature in place. "Pick an element" starts a comment
   on the element you tap.
 - **Settings**: how each step of the workflow runs, its agent, model, and effort, chosen among the

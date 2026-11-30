@@ -128,6 +128,17 @@ earlier ones. The reviewed file keeps its `status`, the source of truth.
 With `ura`, `ura review` writes the comments, `--comment 50-52 "<text>"`, then records the verdict,
 `--approve` or `--request-changes`, and commits nothing.
 
+### The report's review
+
+The human may review a finished feature's record, the report of its open pull request, in the same
+way: their comments go in `specs/pr-review.md`, one file for the branch, from
+[the template](../assets/templates/specs/pr-review.md). It has a spec review's format, and `verdict`
+is `pending` while the human writes it, then `changes-requested`: there is no approval, since the
+human merges the pull request themselves. Its comments point to lines of the record, or are
+`General`. The [comments pass](implementation.md#comments-on-the-pull-request) carries them out and
+deletes the file in its last commit, so it never reaches the default branch. With `ura`, the page of
+the report on `ura serve` writes it, and only while the pull request is open.
+
 ## Branches
 
 Each feature lives on its own branch, named after its folder (`2026-10-06-recurring-tasks`), in a

@@ -78,7 +78,10 @@ outcome and its date, like "Approved on 2026-10-09".
 
 A review's comments are in a review file next to the reviewed one, `spec-review.md` for `spec.md`:
 each comment quotes the lines it is about, with their numbers and the heading above them. Questions
-end with **Notes:**, for the human's notes on the points settled without them.
+end with **Notes:**, for the human's notes on the points settled without them. A review of a
+finished feature's record, on its open pull request, is `specs/pr-review.md`: the comments pass
+carries it out and deletes it. A review of a finished feature's record, on its open pull request, is
+`specs/pr-review.md`: the comments pass carries it out and deletes it.
 
 ## The `ura` CLI
 

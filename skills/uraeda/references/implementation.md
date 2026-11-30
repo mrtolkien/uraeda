@@ -395,11 +395,15 @@ answers by requesting changes.
 
 ## Comments on the pull request
 
-Runs when the pull request has changes requested, or when the human's message asks to address its
-comments. Read every unresolved review thread that is not outdated, and every review or comment
-posted after the branch's last push: see
-[read a pull request's comments](by-hand.md#read-a-pull-requests-comments). A reviewer bot's comment
-counts like a person's: the human chose when to send you.
+Runs when the pull request has changes requested, when the branch's `specs/pr-review.md` has
+`verdict: changes-requested`, or when the human's message asks to address its comments. A
+`specs/pr-review.md` is the human's review of the record, written on `ura serve`'s page of the
+report: [commit it first](../SKILL.md#the-humans-work-is-committed-first), read its comments as
+those of a review thread, and delete the file in the pass's last commit, so it never merges. A
+review with `verdict: pending` is the human's work in progress: leave it. Read every unresolved
+review thread that is not outdated, and every review or comment posted after the branch's last push:
+see [read a pull request's comments](by-hand.md#read-a-pull-requests-comments). A reviewer bot's
+comment counts like a person's: the human chose when to send you.
 
 A branch behind the default branch is caught up first. When that catch-up needs a choice, it stops
 as a catch-up does: the branch is left as it was, the question goes to the pull request, and the
