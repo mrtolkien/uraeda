@@ -273,6 +273,11 @@ textarea {
   margin-top: 0.35em;
 }
 
+/* The pull request's number, under the title of its report. */
+.pr-chip {
+  margin: 0 0 0.8rem;
+}
+
 /* The bar at the foot of a page: always there, above the home indicator. */
 .bar {
   position: fixed;
