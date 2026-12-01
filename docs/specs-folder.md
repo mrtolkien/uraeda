@@ -88,14 +88,15 @@ tasks feature went through the whole workflow:
    organization than history (we're a todo app, not a calendar)
    ```
 
-4. **It draws the views, when the feature has UI work.** Its questions asked only what the feature
-   does, never how it looks. The agent draws a first draft of the screens in the project's own look,
-   pushes it, and writes
+4. **It draws the views first, when they are a lot of work.** The questions asked only what the
+   feature does, never how it looks. The agent draws a first draft of the screens in the project's
+   own look, pushes it, and writes
    [views.md](../skills/uraeda/assets/example/specs/2026-10-06-recurring-tasks/views.md): each view
    as a link, what to look at first, and what its own walk through them fixed. You look when you
    have time, away from the session, then come back with all your comments at once. The agent
    changes the views while you watch, with no commit for each comment, until you say they are right.
-   A feature that is only a look has no questions at all, and starts here.
+   A feature that is only a look has no questions at all, and starts here. A small UI change skips
+   this step: its mockups come with the spec, and you review them there.
 5. **It writes the
    [spec](../skills/uraeda/assets/example/specs/2026-10-06-recurring-tasks/spec.md)**: what you
    approve first, then two new decisions,

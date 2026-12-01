@@ -188,11 +188,13 @@ Write the round's file in git first, from
 whole record, nothing longer kept elsewhere, and holds what a later agent without the notes needs to
 check the round and build on it, no more: a fact no question or settled point rests on is left out.
 
-- **Frontmatter**: two optional fields, which tools read. `ui: true` says the feature has UI work, a
-  new screen, a new control, or a visible change to one, whose views are settled in the
-  [UI iteration](ui.md) before the spec. `round: none` says the feature is only a look, and the
-  round asks nothing. Leave out a field that does not apply: without them, the round is about a
-  feature with no UI work.
+- **Frontmatter**: two optional fields, which tools read. `ui: true` says the feature's views are
+  worth a step of their own, settled in the [UI iteration](ui.md) before the spec: new screens, a
+  new flow, or a visible change that needs several drafts. A **small** UI change leaves it out: one
+  small view, buttons removed from existing views, or a look the project's older views already
+  settle. Its mockups are drawn with the spec, and the human reviews them there. `round: none` says
+  the feature is only a look, and the round asks nothing. Leave out a field that does not apply.
+  When unsure, choose small: the spec review can still send a view back.
 - **Why this round**: later rounds only.
 - **Summary**: the feature in a few sentences, for an agent who reads nothing else, and the name of
   its research recap in the human's notes.
@@ -281,9 +283,10 @@ If nothing needs an answer, the round has a single question confirming your read
 (recommended). Go ahead with the scope above".
 
 **A feature that is only a look has no round at all**: when every open point is how something looks
-or moves, write no questions file. The discovery file's frontmatter says `round: none` and
-`ui: true`, and its **Summary** says what you settled. Commit it alone, and start the
-[UI iteration](ui.md): the human confirms your reading on the views' first draft.
+or moves, write no questions file. The discovery file's frontmatter says `round: none`, and
+`ui: true` unless the look is small. Its **Summary** says what you settled. Commit it alone, and
+start the [UI iteration](ui.md), or the [spec](spec.md) for a small look: the human confirms your
+reading on the views.
 
 A project without a code-quality, a testing, or, for UI work, a preview decision is asked once
 whether to adopt one: see [setting up a project](projects.md#setting-up-a-project).

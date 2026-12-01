@@ -57,7 +57,7 @@ Workflow files track their state in frontmatter fields.
 | File                   | Field             | Set by the agent                    | Set by the human                                  |
 | ---------------------- | ----------------- | ----------------------------------- | ------------------------------------------------- |
 | `proposal.md`          | `discovery`       |                                     | `low`, `medium`, or `high`                        |
-| `discovery-NN.md`      | `ui`              | `true` for a feature with UI work   |                                                   |
+| `discovery-NN.md`      | `ui`              | `true` for views that need a step   |                                                   |
 | `discovery-NN.md`      | `round`           | `none` for a feature only a look    |                                                   |
 | `clarifications-NN.md` | `status`          | `awaiting-human`                    | `answered`                                        |
 | `clarifications-NN.md` | `resumes`         |                                     | `implementation`, on a round asked while building |

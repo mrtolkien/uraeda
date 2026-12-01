@@ -62,7 +62,8 @@ ones in `specs/`, with where each file went when git shows it.
 Read the highest round's discovery file, `discovery-NN.md`, and its frontmatter, which may be
 absent:
 
-- **`ui: true`**: the feature has UI work. Its first spec waits for its views.
+- **`ui: true`**: the feature's views need their own step. Its first spec waits for them. A small UI
+  change leaves the field out, and its spec draws the mockups.
 - **`round: none`**: the feature is only a look, and asked no round. Its missing
   `clarifications-NN.md` is not a lost round. The spec that follows counts this round in its
   `clarifications`.

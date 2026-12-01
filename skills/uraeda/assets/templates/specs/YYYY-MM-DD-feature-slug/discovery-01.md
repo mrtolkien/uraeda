@@ -1,5 +1,5 @@
 ---
-ui: [true when the feature has UI work, false when it has none]
+ui: [true when the views need a step of their own; false for a small UI change or none]
 round:
   [Optional: none, when the feature is only a look and asks no round. Remove the line otherwise.]
 ---

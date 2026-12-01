@@ -8,6 +8,8 @@ spec.
 - **Runs when**: the latest discovery says `ui: true`, and what the feature does is settled: its
   round is `answered`, or the discovery says `round: none`. There is no `views.md` yet, and no
   `spec.md`. It opens the [spec step](spec.md), before `spec.md` is written
+- **Never runs for a small UI change**: its discovery leaves `ui` out, and its mockups are drawn
+  [with the spec](spec.md#mockups), with no second gate
 - **Writes**: `views.md`, the feature's mockups, and in the UI's guide each taste the human stated
 - **Stops at**: a human gate, `views.md` with `status: awaiting-human`, the first draft, pushed
 - **Ends at**: the human's "ok" in the session, `views.md` with `status: approved`, then the spec,

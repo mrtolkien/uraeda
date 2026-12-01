@@ -51,10 +51,10 @@ the `ura vault write` that sets it `done`.
 
 `ura next` prints what an agent runs next: the target, its step, the skill's file to follow, its
 pick (agent, model, and effort), and whether it runs on in the session of the previous step or
-starts a new one. A feature with UI work is at the step `ui-iteration` once its round is answered,
-until the agent has written its views. When your answers or review are on disk, uncommitted, it says
-to commit them first. The picks are yours, in the settings file, which `ura serve`'s settings page
-edits.
+starts a new one. A feature with `ui: true` is at the step `ui-iteration` once its round is
+answered, until the agent has written its views. When your answers or review are on disk,
+uncommitted, it says to commit them first. The picks are yours, in the settings file, which
+`ura serve`'s settings page edits.
 
 Both read your pull requests with `gh`. An open pull request, not a draft and with no changes
 requested, waits on you only once it holds its branch's latest commit. Until then, the step is

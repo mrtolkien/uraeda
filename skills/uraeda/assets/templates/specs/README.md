@@ -36,11 +36,11 @@ with its pull request.
   same name until it is finished into its record, with these files, in workflow order:
   - `proposal.md`: what and why, written by a human, the branch's first commit
   - `discovery-NN.md`: what the round's questions rely on, with sources, and the map of the code.
-    Its frontmatter may say `ui: true`, for a feature with UI work, and `round: none`, for a feature
-    that is only a look
+    Its frontmatter may say `ui: true`, for views that need a step of their own, and `round: none`,
+    for a feature that is only a look
   - `clarifications-NN.md`: the questions only a human can decide, with their answers
-  - `views.md`: for a feature with UI work, the views the human looks at before the spec, with what
-    to look at first, and approved when they say the views are right
+  - `views.md`: for a feature with `ui: true`, the views the human looks at before the spec, with
+    what to look at first, and approved when they say the views are right
   - `spec.md`: what the human approves, amended in place: what you approve, your last review
     answered, the decisions, the user stories, then how it is built and its limits
   - `spec-review.md`, `plan-review.md`: a human's review comments, when the latest review has any

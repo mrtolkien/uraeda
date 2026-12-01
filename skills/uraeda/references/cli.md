@@ -29,12 +29,12 @@ its folder name or slug. Without it, the command takes the feature of the worktr
 
 ## `ura next` and the picks
 
-A feature with UI work is at the step `ui-iteration`, whose reference is [UI iteration](ui.md), from
-the answered round, or the discovery that asks none, until `views.md` is written. Then `views.md`
-waiting is a human gate like a round, and once it is `approved`, the step is the spec. The two
-fields saying so are the discovery file's: `ui: true` for a feature with UI work, and `round: none`
-for a feature that is only a look. `ura next` never asks to commit `views.md` first: it goes in the
-step's own commit.
+A feature with `ui: true` is at the step `ui-iteration`, whose reference is [UI iteration](ui.md),
+from the answered round, or the discovery that asks none, until `views.md` is written. Then
+`views.md` waiting is a human gate like a round, and once it is `approved`, the step is the spec.
+The two fields saying so are the discovery file's: `ui: true` for views that need their own step,
+and `round: none` for a feature that is only a look. `ura next` never asks to commit `views.md`
+first: it goes in the step's own commit.
 
 `ura next` prints the target, its step, the reference to follow, the step's pick (agent, model, and
 effort), and `session`: `join` when the step runs on in the session that ran the previous one, `new`

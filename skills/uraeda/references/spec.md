@@ -6,8 +6,9 @@ built. The human approves it, with the decisions it changes.
 - **Runs when**: the latest round is `answered`, or its discovery says `round: none`, and there is
   no `spec.md` or its `clarifications` field is lower than the round; or `spec.md` is
   `changes-requested`
-- **Starts with**: for a feature with UI work, `ui: true` in its discovery, an approved `views.md`:
-  the [UI iteration](ui.md) comes first, with the human, before a line of the spec is written
+- **Starts with**: for a feature whose discovery says `ui: true`, an approved `views.md`: the
+  [UI iteration](ui.md) comes first, with the human, before a line of the spec is written. A small
+  UI change has no such step: it draws its mockups with the spec
 - **Writes**: `spec.md`; `data-model.md` when the feature changes stored data or a file format; and
   decisions in `specs/decisions/`, new or edited in place on the branch
 - **Ends at**: a human gate, `spec.md` with `status: awaiting-human`, or a new
@@ -217,10 +218,14 @@ shows up in a scenario.
 Any UI work requires mockups: a new screen, a new control, or a visible change to one. The human
 approves what users will see, and looks at mockups before anything else in the spec.
 
-**The mockups are settled before the spec is written**, with the human, live, in the
-[UI iteration](ui.md): run it first. The spec links the views they agreed to, says so under each
-story's mockup ("Agreed in the session on 2026-10-09"), and asks nothing more about them. That step
-draws by the rules below, and you check them again before linking a view.
+**When the discovery says `ui: true`, the mockups are settled before the spec is written**, with the
+human, live, in the [UI iteration](ui.md): run it first. The spec links the views they agreed to,
+says so under each story's mockup ("Agreed in the session on 2026-10-09"), and asks nothing more
+about them. That step draws by the rules below, and you check them again before linking a view.
+
+**A small UI change has no such step**: you draw its mockups by the rules below, as part of the
+spec, and the human looks at them in the spec's review, with everything else. They are not marked
+agreed. A comment on a mockup is answered in the spec's revision, like any other.
 
 - **Read first**: the project's guides and look decisions, if any, and what the human said about
   earlier mockups, in the records of `specs/done/`. Without a guide, the existing views are the
@@ -246,8 +251,8 @@ where the decision says, one export per state, each embedded by a
 ```
 
 To look at them, set the worktree up as the project asks, and start the decision's
-`preview-command`. The [UI iteration](ui.md) kept the picked variant's export and deleted the
-others. Its [prototypes](ui.md#prototypes) are not mockups: a picked one was rebuilt as stories.
+`preview-command`. After a [UI iteration](ui.md), only the picked variant's export is left. Its
+[prototypes](ui.md#prototypes) are not mockups: a picked one was rebuilt as stories.
 
 **Without one**, put the mockups in `mockups/`, next to the spec, in the format that shows the
 change best: an HTML page, an SVG, an image, or a small component in the project's own stack. The
