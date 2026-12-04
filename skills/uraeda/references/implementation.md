@@ -268,19 +268,23 @@ if the branch ships, whatever grade its reviewer gave:
 - **Critical and important**: fix them in one pass, behaviour fixes with tests that fail first.
   Commit with the feature's scope: `fix(recurring-tasks): keep the undo after a reload`. One you
   decide not to fix is never dropped: it is a line of the pull request's "Look at", with why.
-- **Minor**: fix the ones worth fixing in the same pass, and drop the rest. A finding is fixed on
-  the branch or dropped: it is never an [agent's note](notes.md#agents-notes), and never a list of
-  leftovers in the pull request.
+- **Minor**: not fixed on the branch, so the feature lands. A minor finding is a corner case few
+  users meet, a look slightly off, or a small debt in the code. When the project's instructions name
+  a list of fixes that can wait, add each minor finding worth a fix to it, in the form that list
+  uses: what is wrong, where the fix goes, and where it was seen. Drop the others, and all of them
+  in a project without such a list. A minor finding is never an
+  [agent's note](notes.md#agents-notes), and never a list of leftovers in the pull request.
 
 A maintenance defect can be important before any user sees it: a unit grown past a limit, or a copy
-of a rule. A preference for other names is minor.
+of a rule. A preference for other names is minor. A fix of one or two lines that you are sure of may
+be made in the pass, whatever its grade: writing it down would cost more.
 
 **The review ends.** A finding is a claim until you confirm it: reproduce it, or read the code it
-names, before spending work on it, and decline a wrong one with its reason. A review has two rounds
-at most: after the fixes, one further review covers the fix commits only. Its confirmed critical and
-important findings are fixed and checked with focused tests, and the review is over. A third round
-happens only when the human asks. Never ask a reviewer for a number of findings: ask for evidence,
-and allow none.
+names, before spending work on it, and decline a wrong one with its reason. A review has one round:
+the fixes are checked with focused tests, each behaviour fix by the test that failed first, and the
+review is over. The fix commits are reviewed again only when the human asks, or when a fix rewrote
+what a **Risky** task built: then one further review covers those commits only. Never ask a reviewer
+for a number of findings: ask for evidence, and allow none.
 
 Then run the complete validation, push the branch, open its pull request as a draft, and run the
 [finish](finish.md) step.
