@@ -25,7 +25,7 @@ task +crates: fmt-check
     cargo clippy {{ prepend('-p ', crates) }} --all-targets -- -D warnings
     {{ heavy }} cargo nextest run --no-tests=warn {{ prepend('-p ', crates) }}
 
-# --- After a wave is merged ---------------------------------------------------------------------
+# --- After a set of tasks ------------------------------------------------------------------------
 
 # The merged code builds as a whole: every crate with its tests.
 check:

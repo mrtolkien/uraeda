@@ -1,7 +1,7 @@
 //! The whole `specs/` folder across branches: each feature and change from its own branch, and the
 //! current branch from the working tree.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -21,7 +21,6 @@ mod problem;
 mod read;
 mod reader;
 mod record;
-mod tasks;
 
 use merged::Merged;
 use read::read_feature;
@@ -179,9 +178,6 @@ pub struct Feature {
     pub path: String,
     #[serde(skip)]
     pub proposal_committed: bool,
-    /// The tasks, by number and title, with every box checked on a task branch of its branch.
-    #[serde(skip)]
-    pub task_branch_done: BTreeSet<(u32, String)>,
     #[serde(skip)]
     texts: BTreeMap<String, String>,
     /// The text of the branch's `specs/pr-review.md`, the human's review of a finished feature's
@@ -363,8 +359,7 @@ impl Workspace {
             main_root: git.main_root(),
             only,
         };
-        let mut features = reading.worktree_features(&branches);
-        reading.add_task_branches(&branches, &mut features);
+        let features = reading.worktree_features(&branches);
         let mut features: Vec<Feature> = features.into_values().collect();
         features.extend(reading.merged_features(&branches));
         let pull_requests = crate::pulls::latest(&reading.main_root);
@@ -467,7 +462,6 @@ impl Feature {
             left_branch: None,
             path,
             proposal_committed: texts.contains_key(first_file(kind)),
-            task_branch_done: BTreeSet::new(),
             texts,
             pr_review: None,
             at_tip: None,

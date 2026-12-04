@@ -72,20 +72,14 @@ or "none" and why.
 | [US1 1, 2; an edge case; SC-001; Review focus: a subject] | [N]  | [`tests/exact/path`, what] |
 | [US2 3: a scenario the project's stage asks no test for]  | none | [why]                      |
 
-## Waves
-
-1. Task 1: [why it comes alone, such as a data change every later task builds on]
-2. Tasks [2] and [3]: [the different parts of the code each touches, and any shared file each adds
-   its own part to]. [Optional: "Review: why", for a wave whose tasks are hard or error-prone, such
-   as one with a **Risky** task. The branch is reviewed once, at the end, whatever the waves say.]
-
 ---
 
 ## Task 1: [Component or deliverable]
 
 **Risky:** [Optional: for a task that changes security, the format of stored data or its migration,
-concurrency, or a rule several callers share, what makes it risky. Its wave's line in **Waves** asks
-for a review.]
+concurrency, or a rule several callers share, what makes it risky. Optional: "Review: why", when the
+tasks after it are built on what it could get wrong. The branch is reviewed once, at the end,
+whatever this line says.]
 
 **Files:**
 
@@ -115,7 +109,7 @@ assertion is not obvious from that. The helpers the tests need.]
 - [ ] **Implement**
 
 [The responsibility, the values the spec pins, and an algorithm only when correctness depends on it.
-Private structure is the implementer's.]
+Private structure is the builder's.]
 
 - [ ] **Use it: [Optional: only when the task builds something a user acts on]**
 

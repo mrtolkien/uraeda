@@ -2,7 +2,6 @@
 
 use serde::Serialize;
 
-use crate::files::items::TaskItem;
 use crate::files::plan;
 use crate::workspace::{Feature, FileKind, Kind, first_file};
 
@@ -174,12 +173,11 @@ pub struct CatchUp {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskProgress {
-    /// The tasks whose boxes are all checked, at the branch's tip or on their task branch.
+    /// The tasks whose boxes are all checked.
     pub done: u32,
     /// The number of tasks in the plan.
     pub total: u32,
-    /// The first task done nowhere, else the first left unchecked at the tip: its title, as written
-    /// after `## Task N:`.
+    /// The first task left unchecked: its title, as written after `## Task N:`.
     pub title: String,
 }
 
@@ -399,21 +397,13 @@ fn feature_step(feature: &Feature, pull_request: PullRequest) -> Step {
         _ => return Step::none(),
     }
     let tasks = plan::tasks(plan_text, &feature.path);
-    let Some(unchecked) = tasks.iter().find(|task| !task.is_done()) else {
+    let Some(current) = tasks.iter().find(|task| !task.is_done()) else {
         return after_the_last_step(pull_request, StepName::FinalReview, "implementation");
     };
-    // Done at the tip, or on its task branch before it is merged.
-    let done = |task: &&TaskItem| {
-        task.is_done()
-            || feature
-                .task_branch_done
-                .contains(&(task.number, task.title.clone()))
-    };
-    let current = tasks.iter().find(|task| !done(task)).unwrap_or(unchecked);
     Step {
         task: Some(format!("Task {}: {}", current.number, current.title)),
         progress: Some(TaskProgress {
-            done: tasks.iter().filter(done).count() as u32,
+            done: tasks.iter().filter(|task| task.is_done()).count() as u32,
             total: tasks.len() as u32,
             title: current.title.clone(),
         }),

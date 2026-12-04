@@ -1,7 +1,7 @@
 # Implementation
 
-Builds the plan wave by wave, one commit per task, reviews it, uses what was built, and delivers the
-branch as a pull request.
+Builds the plan task by task in one session, one commit per task, reviews it, uses what was built,
+and delivers the branch as a pull request.
 
 - **Runs when**: `plan.md` is `approved` or `auto-approved`, with unchecked steps; or every step is
   checked and the branch has no pull request; or its open pull request has changes requested, is
@@ -13,8 +13,8 @@ branch as a pull request.
   questions, when blocked
 
 Build the plan's tasks within the approved behaviour, prove them, and use them. Nobody waits in the
-session: do not stop between tasks, waves, or reviews. Git is the only memory: `plan.md`'s checked
-boxes and the commits show how far the work went, so any agent can resume it.
+session: do not stop between tasks or reviews. Git is the only memory: `plan.md`'s checked boxes and
+the commits show how far the work went, so any agent can resume it.
 
 ## Before the first task
 
@@ -29,106 +29,44 @@ boxes and the commits show how far the work went, so any agent can resume it.
    out of validation. A failure already there is reported in the pull request, not fixed in passing.
 
 **Resuming**: start at the first unchecked step; with `ura`, `ura next` names its task. A task whose
-boxes are checked on the feature branch is done. A task branch whose commits check all its task's
-boxes is merged as if just finished. Any other task branch, and uncommitted changes to code or to
-`plan.md`'s boxes, are not trusted: read them, delete them with their worktree, and redo that task.
-The human's uncommitted files are theirs: see
-[the human's work is committed first](../SKILL.md#the-humans-work-is-committed-first). A wave merged
-without the review it [asks for](#review-the-waves) is reviewed now.
+boxes are checked on the feature branch is done. Uncommitted changes to code or to `plan.md`'s boxes
+are a stopped task's, and are not trusted: read them, then finish that task from them, or discard
+them and redo it. The human's uncommitted files are theirs: see
+[the human's work is committed first](../SKILL.md#the-humans-work-is-committed-first). A task
+committed without the review it [asks for](#review-a-risky-task) is reviewed now.
 
-## Implementers and reviewers
+## One session builds
 
-Build the tasks of a wave at the same time when you can hand them out, and have reviews done by a
-fresh agent: a review by the author is weaker.
+The session that runs this step builds every task itself, in the plan's order, in the feature's
+worktree. Each task then sees the choices of the tasks before it, and nothing is merged.
 
-- **Implementers and reviewers run on their own picks**, the ones the human set for their roles, as
-  [Sessions and picks](../SKILL.md#sessions-and-picks) says: with `ura`, `ura next` prints them,
-  with the reviewers the human set. Start each as a sub-agent through the session host when it can
+- **Only this session writes.** Never hand a task or a fix to a sub-agent, and never build two tasks
+  at the same time. A sub-agent that writes code makes choices this session cannot see: a name, an
+  edge case, a pattern, which the next task then contradicts.
+- **A sub-agent may read**: a search of the code, a look at a library's documentation, a long log.
+  It changes no file, and brings back what it found.
+- **Reviews are done by a fresh agent**: a review by the author is weaker. Reviewers run on their
+  own picks, the ones the human set, as [Sessions and picks](../SKILL.md#sessions-and-picks) says:
+  with `ura`, `ura next` prints them. Start each as a sub-agent through the session host when it can
   run an agent on a pick, or else as your own sub-agent, on the model closest to its pick, and say
-  so in the pull request.
-- **Without sub-agents**, build the tasks yourself, in the plan's order, and review the branch as a
-  separate pass, saying so in the pull request.
-- **Tasks are built in task worktrees, and the feature's worktree is kept for the checks.** A
-  feature has as many task worktrees as its widest wave has tasks. Each is made when a task first
-  needs it, kept until the build ends, and used again by the tasks and the fixes of later waves. A
-  reviewer changes no file, so it never gets a worktree: it reads the commits it is given, in the
-  feature's worktree.
-- **Whoever starts a worktree removes it** at the end of the build, as
-  [No worktree is left](#no-worktree-is-left) says. An implementer deletes what it made outside
-  git's files, like a build folder of its own, before its last message.
+  so in the pull request. A reviewer changes no file: it reads the commits it is given, in the
+  feature's worktree. Without sub-agents, review the branch as a separate pass, and say so in the
+  pull request.
+- **The feature's worktree is the only one.** The build makes no other worktree and no other branch.
+- **A long session forgets.** When the session's context was summarized, read `plan.md`'s **Global
+  constraints** and the current task again before going on: the plan's checked boxes and the commits
+  say how far the work went.
 
-A review's findings are not committed: you grade them as they come, and fix them in commits whose
-bodies say what each fixes. A run that stops before its fixes loses the findings, and the review is
-run again.
+A review's findings are not committed: you grade them as they come, and fix them yourself, in
+commits whose bodies say what each fixes. A run that stops before its fixes loses the findings, and
+the review is run again.
 
-## For each wave
+## Build the tasks in order
 
-1. **Build its tasks at the same time**, each by a fresh implementer with
-   [its brief](#the-implementers-brief), in a task worktree, on a task branch made from the feature
-   branch as it is now, `<feature-branch>-task-N`. Reuse a task worktree an earlier wave left free,
-   and make a new one only when none is free. A wave of one task is built in a task worktree too:
-   the feature's worktree stays free for the checks. Task branches stay local.
-2. **Merge them, in the plan's order**: rebase each task branch on the feature branch, fast-forward
-   the feature branch to it, then delete its branch and keep its worktree, which is free for the
-   next task. The history stays linear, one commit per task. A conflict outside the shared files the
-   plan's **Waves** names means the tasks were not independent. A conflict in `plan.md`'s checkboxes
-   is not one: keep both sides' checked boxes. For a real one, a fresh implementer rebuilds the
-   later task on the merged code, in that task's worktree.
-3. **Check the merged wave**, in the background: that the project builds, and the tests of the code
-   the wave touched. This is not the complete validation.
-4. **Start the wave's review** in the background when it [asks for one](#review-the-waves), and
-   **start the next wave** without waiting for the check or the review. The check runs in the
-   feature's worktree, where no implementer changes a file.
-
-A failed check or a finding does not stop the next wave: it is fixed beside it and merged like a
-task between two waves. A fix is made in a free task worktree, on a branch made from the feature
-branch, and one fixer takes every open fix: a fix never gets a worktree of its own while one is
-free. Only what the next wave cannot be built on is fixed first: merged code that does not build, or
-a wrong name it consumes. What is still open when the last wave is merged is fixed in one pass,
-before the final review.
-
-When an implementer stops or is interrupted, give its task to a fresh one, in the same worktree and
-on the same branch, told to resume from its commits and checked boxes. A second attempt never gets a
-second worktree.
-
-### No worktree is left
-
-The task worktrees last until the build ends, and no longer. When the pull request is opened, the
-feature's worktree is the only one this feature has.
-
-- **During the build**, the number of task worktrees never passes the number of tasks of the widest
-  wave, plus one when a fix runs beside a full wave. A merged task's branch is deleted at its merge:
-  `git branch -D <branch>`, once its worktree holds the next task's branch.
-- **At the end of the build**, once the last wave and its fixes are merged and checked, remove every
-  task worktree and delete what is left of their branches: `git worktree remove <path>`, then
-  `git branch -D <branch>`. A session host that made a worktree removes it when it has a command for
-  that, and git does otherwise. The project's own command for removing worktrees is used when it has
-  one. The fixes of the final review are made in the feature's worktree.
-- **Before the pull request is opened**, list the worktrees with `git worktree list`. Remove every
-  one that this feature's agents were given, and delete their branches, whatever their age: their
-  work is on the feature branch, or was declined.
-- **A worktree with uncommitted changes** is read first. Commit on the feature branch what the
-  feature needs, then remove the worktree. Never leave one for the human to sort out.
-- **A worktree of another feature is never touched**, nor one that this session did not start and
-  cannot tie to this feature.
-
-### The implementer's brief
-
-An implementer told to read the whole plan, spec, and rulings reloads them per task. Give it what
-its task needs:
-
-- the task's text, all of it, and the plan's **Global constraints**;
-- the **Review focus** items the task owns;
-- links to the spec's sections and mockups the task implements;
-- the guides that apply to what it builds, and the rulings that touch its files;
-- the discovery's map of the code it touches;
-- what earlier tasks produced that it consumes;
-- where it works: its task worktree and task branch, where it commits without touching the feature
-  branch or the feature's worktree;
-- where it builds: the folder the project's builds share, or else a folder of its own that it
-  deletes before its last message.
-
-Write the parts every task shares once, in a file outside the repository.
+Take the first unchecked task, build it as [each task](#each-task) says, commit it, and go on to the
+next one without stopping. A check that fails is fixed in the task that broke it, before its commit.
+A [risky task's review](#review-a-risky-task) runs while you build the next task, and never stops
+it.
 
 ### Each task
 
@@ -166,7 +104,7 @@ Write the parts every task shares once, in a file outside the repository.
    asked about. One that guards something follows the project's rule for flaky tests, or is named in
    the pull request.
 
-   Start long work, a test suite, a build, a sub-agent, as background work your harness tracks, then
+   Start long work, a test suite, a build, a reviewer, as background work your harness tracks, then
    wait for its notice. Never poll it in a loop: a run blocked in a loop cannot read the human's
    messages.
 
@@ -176,19 +114,19 @@ Write the parts every task shares once, in a file outside the repository.
 A problem found outside the task is fixed on the branch when the feature needs it, and dropped
 otherwise, unless it passes the two tests of [agents' notes](notes.md#agents-notes).
 
-### Review the waves
+### Review a risky task
 
-The branch is reviewed once, at the end. A wave is reviewed before that only when the human asked
-for more reviews, in the proposal, an answer, or a review comment, or when the plan's **Waves** line
-for it says "Review", with why: its tasks are hard or error-prone, like a **Risky** one. A wave
-reviewed is reviewed once, by the reviewers the human set, while the next wave is built. The
-reviewer gets the tasks' text, the spec's sections they implement with its approval comments, the
-global constraints, and the diff. It works out the expected behaviour from the approved requirements
-before reading the code, and gives two verdicts: does it do what the spec says, and is it well
-built. It grades each finding, and says "none" when there is none.
+The branch is reviewed once, at the end. A task is reviewed before that only when the human asked
+for more reviews, in the proposal, an answer, or a review comment, or when its **Risky** line in the
+plan says "Review", with why: the tasks after it are built on what it gets wrong. Such a task is
+reviewed once, when it is committed, by the reviewers the human set, while you build the next task.
+The reviewer gets the task's text, the spec's sections it implements with its approval comments, the
+global constraints, and the task's commits. It works out the expected behaviour from the approved
+requirements before reading the code, and gives two verdicts: does it do what the spec says, and is
+it well built. It grades each finding, and says "none" when there is none.
 
-Its findings are [graded](#grade-the-findings) and fixed beside the next wave, each behaviour fix
-with a test that fails first. A wave's fixes are not reviewed again as a wave: the review of the
+Its findings are [graded](#grade-the-findings), and you fix them between two tasks, each behaviour
+fix with a test that fails first. These fixes are not reviewed again on their own: the review of the
 branch covers them.
 
 ### Rulings
@@ -216,9 +154,9 @@ the proposal's intent, the product it names, and the guides, and list each in th
 "Decided without you", one line each. A new limit, a refusal, a removal, or a change of security
 posture among them is not yours: [stop](#when-you-must-stop).
 
-**A request to go faster removes paperwork, never adds it.** "No gates tonight" or "the implementers
-have freedom" means fewer stops and fewer records, with the same care for what users get. What the
-human waived is still written down once, so another session can resume.
+**A request to go faster removes paperwork, never adds it.** "No gates tonight" or "the build has
+freedom" means fewer stops and fewer records, with the same care for what users get. What the human
+waived is still written down once, so another session can resume.
 
 ### When you must stop
 
@@ -232,8 +170,8 @@ Stop, and start a new round of questions, when a task needs:
 - an irreversible or destructive operation, a security-sensitive action, or a side effect outside
   the branch: deleting real data, pushing to another branch, publishing.
 
-Never work around it. Let the wave's other implementers finish, and merge their tasks. Once the
-human answers, the spec is amended and approved, and the plan revised.
+Never work around it. Commit what the current task has finished and proved, and leave the rest
+unchecked. Once the human answers, the spec is amended and approved, and the plan revised.
 
 The human may answer such a round to continue, which adds `resumes: implementation` to it. Then the
 spec and the plan stay as approved: carry the answers out in the unchecked tasks, each as a ruling.
@@ -300,7 +238,7 @@ report as reviewed a feature nobody used.
 
 ### Review the branch
 
-Then review the whole branch, even when a wave was reviewed, on the commits since the branch
+Then review the whole branch, even when a task was reviewed, on the commits since the branch
 started: each reviewer the human set, or else a fresh reviewer on the most capable model available,
 given the diff, the spec and its approval comments, the plan with its **Review focus**, and
 `rulings.md`. A second reviewer from another model family finds different things on a large branch:
@@ -344,8 +282,8 @@ important findings are fixed and checked with focused tests, and the review is o
 happens only when the human asks. Never ask a reviewer for a number of findings: ask for evidence,
 and allow none.
 
-Then run the complete validation, check that [no worktree is left](#no-worktree-is-left) but the
-feature's, push the branch, open its pull request as a draft, and run the [finish](finish.md) step.
+Then run the complete validation, push the branch, open its pull request as a draft, and run the
+[finish](finish.md) step.
 
 ## Pull request
 

@@ -12,7 +12,7 @@ mod file;
 mod runs;
 mod runs_write;
 
-pub use runs::{ReviewerOptions, RunOptions, RunPick, STEPS, StepOptions, check_run_options};
+pub use runs::{ReviewerOptions, RunOptions, STEPS, StepOptions, check_run_options};
 pub use runs_write::set_run_options;
 
 /// The start of a file the first write creates.

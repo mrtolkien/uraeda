@@ -5,7 +5,7 @@ use std::path::Path;
 
 use toml_edit::{ArrayOfTables, Item, Table, TableLike, Value};
 
-use super::runs::{ReviewerOptions, RunOptions, RunPick, StepOptions, check_run_options};
+use super::runs::{ReviewerOptions, RunOptions, StepOptions, check_run_options};
 use super::{Settings, change_path, nested, set};
 use crate::api::ApiError;
 
@@ -16,7 +16,6 @@ pub fn set_run_options(dir: &Path, options: &RunOptions) -> Result<Settings, Api
     check_run_options(options)?;
     change_path(dir, &["runs"], |runs| {
         write_steps(dir, runs, &options.steps)?;
-        write_implementers(dir, runs, options.implementers.as_ref())?;
         write_reviewers(runs, options.reviewers.as_deref());
         Ok(())
     })
@@ -85,24 +84,6 @@ fn write_steps(
     }
     if table.is_empty() {
         runs.remove("steps");
-    }
-    Ok(())
-}
-
-/// Replaces `[runs.implementers]` with `pick`, its unknown keys kept, removed when left empty.
-fn write_implementers(
-    dir: &Path,
-    runs: &mut dyn TableLike,
-    pick: Option<&RunPick>,
-) -> Result<(), ApiError> {
-    if pick.is_none() && !runs.contains_key("implementers") {
-        return Ok(());
-    }
-    let pick = pick.cloned().unwrap_or_default();
-    let table = nested(dir, runs, &["implementers"])?;
-    put_pick(table, &pick.agent, &pick.model, &pick.effort);
-    if table.is_empty() {
-        runs.remove("implementers");
     }
     Ok(())
 }

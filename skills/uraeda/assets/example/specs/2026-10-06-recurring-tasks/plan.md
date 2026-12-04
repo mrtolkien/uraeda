@@ -96,21 +96,12 @@ test. None uses a real browser: the app has no browser runner.
 | SC-002                                                               | 1–5  | the [list benchmark](/bench/list.bench.ts), against its baseline |
 | The repeat icon's look, the screen's layout                          | none | looked at in the running app, in each task's "Use it"            |
 
-## Waves
-
-1. Task 1: calendar-day due dates and their upgrade, which every later task is built on. Review: the
-   upgrade rewrites every stored date.
-2. Task 2: completing a repeating task, which defines `RepeatPattern` and `RepeatRule`.
-3. Task 3: the repeat menu, whose `setRepeat` and `pickRepeat` tasks 4 and 5 use.
-4. Tasks 4 and 5: the custom screen changes the components, and the title parser the repeat module
-   and the store. Both add their own helpers to `tests/helpers/app.tsx`.
-
 ---
 
 ## Task 1: Calendar-day due dates, and their upgrade
 
 **Risky:** it rewrites every stored task's due date when the database upgrades: a mistake loses
-users' dates.
+users' dates. Review: every later task is built on these dates.
 
 **Files:**
 

@@ -114,9 +114,8 @@ data folder makes a new one at the next start, and signs every browser and phone
 - **Mockups**: "See it" draws a mockup of the feature in place. "Pick an element" starts a comment
   on the element you tap.
 - **Settings**: how each step of the workflow runs, its agent, model, and effort, chosen among the
-  models Claude Code and Codex list, and which steps share a session; the build's implementers; the
-  reviewers. Each change is saved at once in the `[runs]` of the settings file, the rest of the file
-  kept as it was.
+  models Claude Code and Codex list, and which steps share a session; the reviewers. Each change is
+  saved at once in the `[runs]` of the settings file, the rest of the file kept as it was.
 - **Notes**: where your vault is, and the starter vault for your phone, under "Obsidian setup".
 
 The pages write the workflow's files and never commit: the next agent step commits your work. It
@@ -146,16 +145,14 @@ effort = "high"
 [runs.steps.plan]
 new_session = true # the plan starts in a new session; the other steps join the previous one
 
-[runs.implementers]
-agent = "codex"
-
 [[runs.reviewers]]
 agent = "claude"
 ```
 
 The steps are `discovery`, `spec`, `plan`, `build`, `review` (the final review and the finish), and
 `comments` (a pull request's comments, its catch-up, and its push). A change runs on `build`'s. A
-step with no pick runs on the session's own.
+step with no pick runs on the session's own. The build runs in one session, which builds every task
+itself: a `[runs.implementers]` table left from an earlier version is kept in the file and ignored.
 
 ## Your notes on your phone
 

@@ -9,17 +9,18 @@ them, the tests that prove them, and the order to build them in.
 - **Ends at**: the [implementation](implementation.md) step (`auto-approved`), a human gate
   (`awaiting-human`), or, rarely, a new round of questions
 
-**The plan's reader is the implementer of one task**: an agent that has seen neither the codebase
-nor the spec, and often sees only its own task. It writes idiomatic code once it knows the required
-behaviour and interfaces. Write what it cannot infer: the approved constraints, who owns each
-responsibility, the contracts between tasks, and the tests that prove the change. Leave what it can
-decide from the code: private helpers, function bodies, internal structure.
+**The plan's reader is the session that builds it**, task after task: an agent that did not write
+the plan, and that reads a task again hours into the build, when it has forgotten the rest. It
+writes idiomatic code once it knows the required behaviour and interfaces. Write what it cannot
+infer: the approved constraints, who owns each responsibility, the contracts between tasks, and the
+tests that prove the change. Leave what it can decide from the code: private helpers, function
+bodies, internal structure.
 
 The plan is an inner document, short and technical, that no human reads unless they asked to. It
 also serves resuming: an agent that picks up stopped work finds in it what is done, and what each
 remaining task needs.
 
-A plan is the set of decisions the implementer cannot make alone. A plan longer than the code it
+A plan is the set of decisions the builder cannot make alone. A plan longer than the code it
 describes has written the code instead, and the build will diverge from it line by line.
 
 ## Read first
@@ -118,18 +119,19 @@ A task is the smallest unit that carries its own tests and is worth reviewing.
 If the check fails or the measure misses, the build stops there and goes back to the human, before
 any work relies on it.
 
-## Waves
+## Order
 
-The implementation builds a wave's tasks at the same time, each in a task worktree that later waves
-reuse. A wave is a set of tasks that can be built without seeing each other's code:
+One session builds the tasks one after the other, in the plan's order, in the feature's worktree: no
+two tasks are built at the same time.
 
-- no task consumes another task of its wave;
-- they touch different parts of the code: no file in common, but separate additions to a shared
-  file, like each task adding its own helper to a helpers module;
-- each leaves the project working on its own, on top of the earlier waves.
-
-Draw the tasks first, then group them: never split or merge tasks to make waves. Number the tasks in
-wave order. A task the next ones all build on is a wave on its own.
+- Number the tasks in the order they are built: each builds on what the earlier ones left, and
+  leaves the project working.
+- The task the others rely on comes first: a data change, a shared type, the proof of the approach.
+- A **Risky** task comes as early as the order allows, so that its mistakes are found before much is
+  built on them. Add "Review" and why to its **Risky** line only when the tasks after it are built
+  on what it could get wrong: it is then reviewed once committed, as
+  [implementation](implementation.md#review-a-risky-task) says. Never add it by default: the branch
+  is reviewed once, at the end.
 
 ## Plan document
 
@@ -155,14 +157,8 @@ say.
   subject, and the task that carries it out.
 - **Test map**: each scenario, edge case, and success criterion of the spec, with the task and the
   test that own it, or "none" and why: [how many](code-quality.md#how-many) decides. It opens with
-  how the tests run.
-- **Waves**: one line per wave: its tasks, and the shared files they each add to. The branch is
-  reviewed once, at the end. Add "Review" and why to the line of a wave whose tasks are hard or
-  error-prone, such as one with a **Risky** task: it is reviewed when merged, as
-  [implementation](implementation.md#review-the-waves) says. Never add it by default.
-
-Add `contracts/` when the feature exposes an interface to users or other systems, in the format the
-project already uses.
+  how the tests run. Add `contracts/` when the feature exposes an interface to users or other
+  systems, in the format the project already uses.
 
 ## Task structure
 
@@ -171,15 +167,15 @@ checks in the task's commit, so any agent knows how far the work went.
 
 - **Files**: what the task creates, changes, and tests, by path.
 - **Interfaces**: **Consumes**, what it uses from earlier tasks, and **Produces**, what later tasks
-  rely on, with exact names and signatures. This is how an implementer learns what its neighbours
-  use, and the part of the plan the build keeps true.
+  rely on, with exact names and signatures. This is the part of the plan the build keeps true: a
+  task read alone, late in the build, still says what its neighbours give and expect.
 - **Split first**, only in a task that touches a unit over the project's limit: it only
   restructures, the tests pass before and after, and it is committed on its own.
 - **Tests**: the tests [testing](code-quality.md#testing) asks for, each by name, with the values
   the spec pins and the break it catches. Write code only where an assertion is not obvious from
   that. Name the helpers the tests need, so the first failure is about the feature.
 - **Implement**: the responsibility, and the values the spec pins. Explain an algorithm only when
-  correctness depends on it, like date arithmetic. Private structure is the implementer's.
+  correctness depends on it, like date arithmetic. Private structure is the builder's.
 - **Use it**, in a task that builds something a user acts on: the act to do in the running product,
   and the effect to see.
 - **Validate and commit**: the task's validation command, and the commit's message, following
@@ -199,8 +195,8 @@ Read the spec again, check the plan against it, and fix what you find:
 3. **Interfaces**: the names and types later tasks consume match what earlier tasks produce.
 4. **Expected values**: each test's expectation comes from the approved rules, worked out apart from
    the proposed code, over two operations in a row where state is kept.
-5. **Order**: each task builds on what exists, no two tasks of a wave touch the same thing, the
-   first task proves what the rest relies on, and each risky task has its **Risky** line.
+5. **Order**: each task builds on what exists, the first task proves what the rest relies on, and
+   each risky task has its **Risky** line.
 6. **Proportion**: where the plan prescribes private code, replace it with the responsibility and
    the contract.
 7. **The spec itself**: when two of its sections disagree, do not pick one: stop, as below.

@@ -1,5 +1,5 @@
 //! The settings page: how each step of the workflow runs, its agent, model, and effort, and which
-//! steps share a session; the build's implementers; and the reviewers. Each change is saved at
+//! steps share a session; and the reviewers. Each change is saved at
 //! once in `config.toml`, through the core's writer of `[runs]`, which keeps the rest of the file as it was.
 //!
 //! - `GET  /settings`: the page.
@@ -36,8 +36,8 @@ fn step_words(step: &str) -> (&'static str, &'static str) {
     match step {
         "discovery" => ("Discovery", "Research, then the rounds of questions"),
         "spec" => ("Spec", "Writes the spec, and revises it after your review"),
-        "plan" => ("Plan", "Writes the plan, its tasks and waves"),
-        "build" => ("Build", "Leads the build: hands out the tasks, then fixes"),
+        "plan" => ("Plan", "Writes the plan and its tasks"),
+        "build" => ("Build", "Builds the tasks in order, then fixes"),
         "review" => ("Review", "The final review, then the pull request"),
         "comments" => (
             "Comments",
@@ -164,22 +164,6 @@ fn main(
             "<li class=\"step\" data-step=\"{step}\">{row}",
             row = row(&pick, name, what, &choices),
         );
-        if *step == "build" {
-            let implementers = options
-                .implementers
-                .as_ref()
-                .map_or_else(Pick::default, |p| Pick::of(&p.agent, &p.model, &p.effort));
-            let _ = write!(
-                out,
-                "<ul class=\"under\"><li class=\"implementers\">{}</li></ul>",
-                row(
-                    &implementers,
-                    "Implementers",
-                    "Build the tasks, each in its own session",
-                    &choices
-                )
-            );
-        }
         if *step == "review" {
             reviewers(&mut out, options, &choices);
         }
