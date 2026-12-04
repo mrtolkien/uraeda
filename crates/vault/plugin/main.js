@@ -4,8 +4,8 @@
 // lists the phone's files, asks for the plan, and carries it out.
 //
 // Beside the sync, it draws what the notes need on both devices: the board of a project's proposals
-// (a Bases view, `uraeda-board`: cards drag into their rank, and a started one is marked done in a
-// tap) and the home, which shows the active projects and replaces a new tab. Its `styles.css` is
+// (a Bases view, `uraeda-board`: cards drag into their rank or onto another card to merge with it,
+// and a started one is marked done in a tap) and the home, which shows the active projects and replaces a new tab. Its `styles.css` is
 // the vault's look: a mossy background, and frosted panes above it.
 //
 // Its settings, `data.json`, are each device's own and never synced: `url`, the address of
@@ -20,6 +20,7 @@ const {
   Setting,
   requestUrl,
   MarkdownView,
+  Modal,
   ItemView,
   BasesView,
   Menu,
@@ -562,6 +563,52 @@ function flip(els, change) {
   });
 }
 
+/**
+ * The text of a note `into` with the note `from` added at its end: its name as a heading of the
+ * first level, and its content below, its frontmatter (the board's own `status` and `rank`) left out.
+ */
+function merged(into, from, name) {
+  const body = from.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, "").trim();
+  const head = into.replace(/\s+$/, "");
+  return `${head ? head + "\n\n" : ""}# ${name}\n${body ? "\n" + body + "\n" : ""}`;
+}
+
+/** Asks whether a card's note is merged into another's, and calls `confirm` on a yes. */
+class MergeModal extends Modal {
+  constructor(app, from, into, confirm) {
+    super(app);
+    this.from = from;
+    this.into = into;
+    this.confirm = confirm;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    this.titleEl.setText("Merge notes");
+    const text = contentEl.createEl("p");
+    text.appendText("Add ");
+    text.createEl("strong", { text: this.from.title });
+    text.appendText(" to the end of ");
+    text.createEl("strong", { text: this.into.title });
+    text.appendText(", under a heading of its name? The note is then moved to the trash.");
+    const done = () => {
+      this.close();
+      this.confirm();
+    };
+    this.scope.register([], "Enter", (e) => {
+      e.preventDefault();
+      done();
+    });
+    new Setting(contentEl)
+      .addButton((b) => b.setButtonText("Merge").setCta().onClick(done))
+      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
 function chip(parent, icon, text, cls) {
   const el = parent.createSpan({ cls: "uraeda-chip " + (cls || "") });
   setIcon(el.createSpan("uraeda-chip-icon"), icon);
@@ -982,6 +1029,24 @@ class BoardView extends (BasesView ?? class {}) {
       if (away < nearest) [lane, nearest] = [l, away];
     }
     const cards = [...lane.listEl.querySelectorAll(":scope > .uraeda-card:not(.is-held)")];
+    // The middle of another card takes the held one in; its edges still reorder. The column stays
+    // as it is while the card is over a middle, so the cards do not move under the pointer.
+    const over = cards.find((c) => {
+      const r = c.getBoundingClientRect();
+      return (
+        d.lx >= r.left &&
+        d.lx <= r.right &&
+        d.ly > r.top + r.height * 0.3 &&
+        d.ly < r.top + r.height * 0.7
+      );
+    });
+    const into = over && lane.cards.find((c) => c.path === over.dataset.path);
+    if (into !== d.merge?.card) {
+      d.merge?.el.classList.remove("is-merge-target");
+      d.merge = into ? { card: into, el: over } : null;
+      d.merge?.el.classList.add("is-merge-target");
+    }
+    if (into) return;
     const index = cards.filter((c) => {
       const r = c.getBoundingClientRect();
       return d.ly > r.top + r.height / 2;
@@ -1018,24 +1083,58 @@ class BoardView extends (BasesView ?? class {}) {
     this.drag = null;
     window.cancelAnimationFrame(d.frame);
     const { lane, index } = d.target;
-    const moved = !cancelled && (lane !== d.origin.lane || index !== d.origin.index);
-    const to = (cancelled ? d.el : d.slot).getBoundingClientRect();
+    const into = cancelled ? null : d.merge;
+    const moved = !cancelled && !into && (lane !== d.origin.lane || index !== d.origin.index);
     const from = d.ghost.style.transform;
-    if (!QUIET() && d.ghost.animate)
+    if (!QUIET() && d.ghost.animate) {
+      const to = (into ? into.el : cancelled ? d.el : d.slot).getBoundingClientRect();
+      const end = `translate(${to.left}px, ${to.top}px) rotate(0deg)`;
       await d.ghost
         .animate(
-          [{ transform: from }, { transform: `translate(${to.left}px, ${to.top}px) rotate(0deg)` }],
+          [
+            { transform: from, opacity: 1 },
+            { transform: end, opacity: into ? 0.4 : 1 },
+          ],
           { duration: 140, easing: "ease-out" },
         )
         .finished.catch(() => {});
+    }
     d.ghost.remove();
     d.slot.remove();
     d.el.classList.remove("is-held");
+    d.merge?.el.classList.remove("is-merge-target");
     this.rootEl.removeClass("is-dragging");
     this.suppress = true;
     window.setTimeout(() => (this.suppress = false), 60);
     if (moved) this.place(d.card, lane.status, index);
     else this.render();
+    if (into) this.askMerge(d.card, into.card);
+  }
+
+  askMerge(from, into) {
+    new MergeModal(this.app, from, into, () => this.merge(from, into)).open();
+  }
+
+  /** The note of `from` is added to `into`, and only once that is written, moved to the trash. */
+  async merge(from, into) {
+    const fail = (e) =>
+      new Notice("Uraeda: the notes were not merged: " + (e && e.message ? e.message : e), 8000);
+    try {
+      const text = await this.app.vault.read(from.file);
+      await this.app.vault.process(into.file, (current) => merged(current, text, from.title));
+    } catch (e) {
+      return fail(e);
+    }
+    try {
+      await this.app.fileManager.trashFile(from.file);
+    } catch (e) {
+      return new Notice(
+        `Uraeda: “${from.title}” is added to “${into.title}”, but could not be moved to the trash: ` +
+          (e && e.message ? e.message : e),
+        10000,
+      );
+    }
+    new Notice(`Uraeda: “${from.title}” merged into “${into.title}”.`);
   }
 }
 

@@ -515,6 +515,12 @@ body.is-mobile .uraeda-card-title button.uraeda-card-btn {
   display: none;
 }
 
+.uraeda-card.is-merge-target {
+  border-color: var(--u-accent);
+  background: color-mix(in srgb, var(--u-accent) 18%, var(--u-card));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--u-accent) 55%, transparent);
+}
+
 .uraeda-card-slot {
   border-radius: 10px;
   border: 2px dashed color-mix(in srgb, var(--lane, var(--u-accent)) 60%, transparent);
