@@ -2,10 +2,12 @@
 
 > "I want to be able to select models per step for the workflow still"
 >
-> "Make it only one review at the end by default, except if the user asks for more", and "2 review
-> rounds max"
+> "Make it only one review at the end by default, except if the user asks for more"
 >
 > "let's drop parallel implementers in uraeda, just do it all in the master session"
+>
+> "small, very inconsequential bugfixes for niche corner cases can be run as _fixes_ and not part of
+> the feature itself"
 
 Said of what any tool that runs the workflow must keep. A step is one stage of the workflow that an
 agent runs, as the spec or the build. Its pick is what it runs on: an agent, a model, and an effort,
@@ -24,9 +26,11 @@ session, and `ura next` tells it the pick.
 - The build's reviewers run on their own picks, as sub-agents, which the session host starts when it
   can run an agent on a pick. _So:_ an agent whose session host cannot start a session on the
   reviewers' pick uses its own sub-agents, and says so in the pull request.
-- The branch is reviewed once, at the end, in two rounds at most: the review, then one over its
-  fixes. A task is reviewed before that only when the human asks for more reviews, or when the plan
-  marks it as risky for the tasks built on it. _So:_ there is no setting for when reviews happen.
+- The branch is reviewed once, at the end, in one round. Its critical and important findings are
+  fixed on the branch, and its minor ones wait in the project's list of fixes, or are dropped. _So:_
+  the fix commits get no second review, unless the human asks or a fix rewrote a risky task. A task
+  is reviewed before that only when the human asks for more reviews, or when the plan marks it as
+  risky for the tasks built on it. _So:_ there is no setting for when reviews happen.
 
 ## Why
 

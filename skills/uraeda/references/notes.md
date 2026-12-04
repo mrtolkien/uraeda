@@ -97,8 +97,9 @@ What an agent finds while working goes one of three ways:
   without. Fix it on the branch.
 - **It passes the two tests below**: add a note.
 - **Neither**: drop it, and write it nowhere: not in the inbox, not in `rulings.md`, not in the pull
-  request. A review's minor findings are fixed or dropped the same way, and its important ones are
-  never dropped, as [grade the findings](implementation.md#grade-the-findings) says.
+  request. A review's minor findings go to the project's list of fixes that can wait, or are
+  dropped, and its important ones are never dropped, as
+  [grade the findings](implementation.md#grade-the-findings) says.
 
 The two tests:
 
