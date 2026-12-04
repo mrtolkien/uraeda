@@ -40,10 +40,9 @@ first: it goes in the step's own commit.
 effort), and `session`: `join` when the step runs on in the session that ran the previous one, `new`
 when it starts a new one, as [Sessions and picks](../SKILL.md#sessions-and-picks) says. It reads the
 files alone, and prints `new` to the session started for the step too: that session runs it. For the
-implementation, it adds the implementers' pick and the reviewers' picks. When the human's answers or
-review are on disk, uncommitted, it says to
-[commit them first](../SKILL.md#the-humans-work-is-committed-first), then names the step that
-follows them.
+implementation, it adds the reviewers' picks. When the human's answers or review are on disk,
+uncommitted, it says to [commit them first](../SKILL.md#the-humans-work-is-committed-first), then
+names the step that follows them.
 
 A feature or a change is in progress where a worktree holds it: every worktree on its own branch,
 whatever its name, holds its dated folders under `specs/` and `specs/changes/`, and the record its
@@ -51,11 +50,11 @@ own finish wrote. A branch without a worktree is postponed.
 
 The picks are the human's, in `ura`'s configuration file, outside every repository, which
 `ura serve`'s settings page edits: a pick per step (`discovery`, `spec`, `plan`, `build`, `review`,
-`comments`), with a `new_session` switch for each, on for `plan` by default, a pick for
-implementers, a list of reviewers, and their depth. `spec` covers the [UI iteration](ui.md) too.
-`review` covers the final review and the finish; `comments` covers the comments, the catch-up, and
-the push; a change runs on `build`'s. Committing the human's work or the proposal is part of the
-step that follows it. A step with no pick runs on the session's own.
+`comments`), with a `new_session` switch for each, on for `plan` by default, a list of reviewers,
+and their depth. `spec` covers the [UI iteration](ui.md) too. `review` covers the final review and
+the finish; `comments` covers the comments, the catch-up, and the push; a change runs on `build`'s.
+Committing the human's work or the proposal is part of the step that follows it. A step with no pick
+runs on the session's own.
 
 `ura next` and `ura status` read the open pull requests with `gh`. An open, ready pull request whose
 branch is behind the default branch names the step `catch-up`, whose reference is

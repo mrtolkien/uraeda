@@ -209,9 +209,10 @@ prints the step's pick and whether it joins the previous session.
 - **A step cut from the previous one** starts in a new session. End your turn with one message
   naming the next step and its pick. A session host that can start the session does; otherwise the
   human does. A session started for the step runs it: all it needs is in the files.
-- **Implementers and reviewers** run on their own picks, as sub-agents, started through the session
-  host when it can run an agent on a pick; otherwise use your own sub-agents, and say so in the pull
-  request.
+- **The build runs in one session**, on the build step's pick: it builds every task itself, and
+  hands none to a sub-agent.
+- **Reviewers** run on their own picks, as sub-agents, started through the session host when it can
+  run an agent on a pick; otherwise use your own sub-agents, and say so in the pull request.
 
 Without a setting, the steps between two human gates share one session, on the session's own pick,
 and a step after a gate starts wherever the human resumes it.

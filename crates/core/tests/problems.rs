@@ -46,10 +46,10 @@ fn feature(edit: impl FnOnce(&TestRepo)) -> TestRepo {
     repo
 }
 
-/// Removes the plan's `## Waves` section, up to the next level-2 heading.
-fn drop_waves(repo: &TestRepo) {
+/// Removes the plan's `## Test map` section, up to the first task.
+fn drop_test_map(repo: &TestRepo) {
     let text = fs::read_to_string(repo.path().join(PLAN)).unwrap();
-    let start = text.find("## Waves\n").unwrap();
+    let start = text.find("## Test map\n").unwrap();
     let end = start + text[start..].find("\n## Task 1").unwrap() + 1;
     repo.write(PLAN, &format!("{}{}", &text[..start], &text[end..]));
 }
@@ -57,7 +57,7 @@ fn drop_waves(repo: &TestRepo) {
 /// US6 more 1: `ura check` still reports a note at its own severity.
 #[test]
 fn the_check_still_reports_a_note_as_an_error() {
-    let repo = feature(drop_waves);
+    let repo = feature(drop_test_map);
     let folder = repo.path().join("specs").join(FOLDER);
 
     let found = check::check(repo.path(), &folder).unwrap();

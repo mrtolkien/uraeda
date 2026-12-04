@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 use uraeda_core::api::ApiError;
-use uraeda_core::settings::{self, ReviewerOptions, RunOptions, RunPick, StepOptions};
+use uraeda_core::settings::{self, ReviewerOptions, RunOptions, StepOptions};
 
 fn tempdir() -> TempDir {
     TempDir::new().expect("a temporary folder")
@@ -76,15 +76,11 @@ fn writes_a_step_in_its_own_table() {
 }
 
 #[test]
-fn writes_the_implementers_and_reviewers_and_reads_them_back() {
+fn writes_the_reviewers_and_reads_them_back() {
     let dir = tempdir();
     write(dir.path(), "[runs]\nkept = 3\n");
     let options = RunOptions {
         steps: vec![],
-        implementers: Some(RunPick {
-            agent: Some("codex".into()),
-            ..RunPick::default()
-        }),
         reviewers: Some(vec![
             ReviewerOptions {
                 instructions: Some("Check the tests.".into()),
@@ -98,7 +94,7 @@ fn writes_the_implementers_and_reviewers_and_reads_them_back() {
 
     assert_eq!(
         text(dir.path()),
-        "[runs]\nkept = 3\n\n[runs.implementers]\nagent = \"codex\"\n\n[[runs.reviewers]]\nagent = \"claude\"\ninstructions = \"Check the tests.\"\n\n[[runs.reviewers]]\ncommand = \"cargo clippy\"\n"
+        "[runs]\nkept = 3\n\n[[runs.reviewers]]\nagent = \"claude\"\ninstructions = \"Check the tests.\"\n\n[[runs.reviewers]]\ncommand = \"cargo clippy\"\n"
     );
     assert_eq!(settings::read(dir.path()).unwrap().runs, options);
     let cleared = settings::set_run_options(dir.path(), &RunOptions::default()).unwrap();
@@ -109,7 +105,7 @@ fn writes_the_implementers_and_reviewers_and_reads_them_back() {
 #[test]
 fn reports_where_a_run_option_is_wrong() {
     let dir = tempdir();
-    let rows: [(&str, &str); 7] = [
+    let rows: [(&str, &str); 6] = [
         (
             "# mine\n\n[runs.steps.spec]\neffort = 3\n",
             "line 4, runs.steps.spec.effort: The effort is a name.",
@@ -125,10 +121,6 @@ fn reports_where_a_run_option_is_wrong() {
         (
             "[runs]\nsteps = 1\n",
             "line 2, runs.steps: [runs.steps] is a table of steps.",
-        ),
-        (
-            "[runs.implementers]\nmodel = true\n",
-            "line 2, runs.implementers.model: The model is a name.",
         ),
         (
             "[[runs.reviewers]]\nagent = \"codex\"\ncommand = \"make\"\n",
@@ -164,7 +156,7 @@ fn checks_a_set_of_run_options() {
         ..RunOptions::default()
     };
     let empty_agent = || Some(" ".to_owned());
-    let rows: [(RunOptions, Result<(), ApiError>); 10] = [
+    let rows: [(RunOptions, Result<(), ApiError>); 9] = [
         (
             with_steps(&["discovery", "spec", "plan", "build", "review", "comments"]),
             Ok(()),
@@ -209,16 +201,6 @@ fn checks_a_set_of_run_options() {
             },
             Err(refused("The agent is empty.")),
         ),
-        (
-            RunOptions {
-                implementers: Some(RunPick {
-                    agent: empty_agent(),
-                    ..RunPick::default()
-                }),
-                ..RunOptions::default()
-            },
-            Err(refused("The agent is empty.")),
-        ),
     ];
     for (options, expected) in rows {
         assert_eq!(
@@ -259,7 +241,7 @@ fn a_write_keeps_the_unknown_keys_and_comments() {
         (
             "# my spec\n[runs.steps.spec]\nagent = \"claude\"\nnotes = \"keep\"\n\n[runs.implementers]\nagent = \"codex\"\nnotes = \"keep too\"\n",
             RunOptions::default(),
-            "# my spec\n[runs.steps.spec]\nnotes = \"keep\"\n\n[runs.implementers]\nnotes = \"keep too\"\n",
+            "# my spec\n[runs.steps.spec]\nnotes = \"keep\"\n\n[runs.implementers]\nagent = \"codex\"\nnotes = \"keep too\"\n",
         ),
         (
             reviewers,

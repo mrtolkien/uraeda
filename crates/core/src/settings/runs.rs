@@ -1,6 +1,5 @@
-//! The run options of `[runs]`: each step's agent, model, effort, and session, the build's
-//! implementers, and the reviewers. Read, checked, and merged here, the only
-//! home of their rules, and written by `runs_write` (see `specs/decisions/run-options.md`).
+//! The run options of `[runs]`: each step's agent, model, effort, and session, and the reviewers.
+//! Read, checked, and merged here, the only home of their rules, and written by `runs_write` (see `specs/decisions/run-options.md`).
 
 use toml_edit::{Item, Key, TableLike};
 
@@ -17,8 +16,6 @@ pub const STEPS: [&str; 6] = ["discovery", "spec", "plan", "build", "review", "c
 pub struct RunOptions {
     /// The steps with an option set, in the workflow's order.
     pub steps: Vec<StepOptions>,
-    /// The agent, model, and effort of the build's implementers.
-    pub implementers: Option<RunPick>,
     /// The reviewers, in the order they run: one agent reviewer on the review step's agent, on
     /// its defaults, when unset or empty.
     pub reviewers: Option<Vec<ReviewerOptions>>,
@@ -38,14 +35,6 @@ pub struct StepOptions {
     /// Whether the step starts a clean session: `true` for `plan` when unset, ignored on
     /// `discovery`.
     pub new_session: Option<bool>,
-}
-
-/// An agent, a model, and an effort picked for a role, like the implementers'.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct RunPick {
-    pub agent: Option<String>,
-    pub model: Option<String>,
-    pub effort: Option<String>,
 }
 
 /// A reviewer, a table of `[[runs.reviewers]]`: an agent, or a command the human wrote.
@@ -77,9 +66,6 @@ pub fn check_run_options(options: &RunOptions) -> Result<(), ApiError> {
                 step.step
             )));
         }
-    }
-    if let Some(implementers) = &options.implementers {
-        agent_rule(implementers.agent.as_deref()).map_err(refused)?;
     }
     for reviewer in options.reviewers.iter().flatten() {
         agent_rule(reviewer.agent.as_deref()).map_err(refused)?;
@@ -131,16 +117,6 @@ pub(super) fn parse(runs: &dyn TableLike) -> Result<RunOptions, Problem> {
     let mut options = RunOptions::default();
     if let Some((key, item)) = runs.get_key_value("steps") {
         options.steps = parse_steps(key, item)?;
-    }
-    if let Some((key, item)) = runs.get_key_value("implementers") {
-        const AT: &str = "runs.implementers";
-        let table = options_table(key, item, AT)?;
-        let pick = RunPick {
-            agent: name(table, AT, "agent", "The agent is a name.")?,
-            model: name(table, AT, "model", "The model is a name.")?,
-            effort: name(table, AT, "effort", "The effort is a name.")?,
-        };
-        options.implementers = (pick != RunPick::default()).then_some(pick);
     }
     if let Some((key, item)) = runs.get_key_value("reviewers") {
         options.reviewers = Some(parse_reviewers(key, item)?);

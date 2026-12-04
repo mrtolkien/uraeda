@@ -72,7 +72,6 @@ impl Feature {
             left_branch: None,
             path: "specs/done".to_string(),
             proposal_committed: true,
-            task_branch_done: Default::default(),
             texts: BTreeMap::from([(name, text)]),
             pr_review: None,
             at_tip: None,

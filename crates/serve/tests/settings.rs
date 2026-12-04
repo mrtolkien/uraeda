@@ -72,7 +72,6 @@ fn options() -> &'static str {
         {"step":"build","agent":"","model":"","effort":"","new_session":true},
         {"step":"review","agent":"","model":"","effort":"","new_session":false},
         {"step":"comments","agent":"","model":"","effort":"","new_session":false}],
-      "implementers":{"agent":"codex","model":"","effort":"medium"},
       "reviewers":[{"agent":"","model":"","effort":"","instructions":"","command":"just review"}]}"#
 }
 
@@ -83,7 +82,7 @@ fn the_page_draws_each_step_its_sessions_and_the_reviewers() {
     let answer = server.get("/settings");
     assert_eq!(answer.status(), 200);
     let page = answer.into_body().read_to_string().unwrap();
-    for word in ["Discovery", "Comments", "Implementers", "+ Reviewer"] {
+    for word in ["Discovery", "Comments", "+ Reviewer"] {
         assert!(page.contains(word), "{word}");
     }
     // The spec's row: Claude Code's mark, its model's name, and its effort on the meter.
@@ -146,10 +145,6 @@ fn a_save_writes_the_runs_and_keeps_the_rest_of_the_file() {
     assert!(
         !text.contains("[runs.steps.plan]"),
         "Plan's cut is the default: {text}"
-    );
-    assert!(
-        text.contains("[runs.implementers]\nagent = \"codex\"\neffort = \"medium\""),
-        "{text}"
     );
     assert!(text.contains("command = \"just review\""));
 }

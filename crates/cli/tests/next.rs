@@ -304,7 +304,7 @@ fn the_views_come_between_the_round_and_the_spec() {
 }
 
 /// The step's pick and session come from the human's settings: the plan starts a new session by
-/// default, and the build names its implementers and reviewers.
+/// default.
 #[test]
 fn the_pick_and_session_come_from_the_settings() {
     let repo = TestRepo::new();

@@ -2,7 +2,7 @@
 //! empty for the default, and the core's run options they become.
 
 use serde::{Deserialize, Serialize};
-use uraeda_core::settings::{ReviewerOptions, RunOptions, RunPick, StepOptions};
+use uraeda_core::settings::{ReviewerOptions, RunOptions, StepOptions};
 
 /// The agent an agent reviewer runs on when none is picked.
 const REVIEWER_AGENT: &str = "claude";
@@ -63,7 +63,6 @@ pub struct Reviewer {
 #[derive(Deserialize)]
 pub struct Runs {
     steps: Vec<Step>,
-    implementers: Pick,
     reviewers: Vec<Reviewer>,
 }
 
@@ -88,13 +87,6 @@ impl Runs {
                     })
             })
             .collect();
-        let (agent, model, effort) = self.implementers.values();
-        let implementers =
-            (agent.is_some() || model.is_some() || effort.is_some()).then_some(RunPick {
-                agent,
-                model,
-                effort,
-            });
         let reviewers: Vec<ReviewerOptions> = self
             .reviewers
             .iter()
@@ -121,7 +113,6 @@ impl Runs {
             .collect();
         RunOptions {
             steps,
-            implementers,
             reviewers: (!reviewers.is_empty()).then_some(reviewers),
         }
     }

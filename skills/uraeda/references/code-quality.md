@@ -101,8 +101,8 @@ decisions, and the human's intent, never from the code under test.
 A test that passes whatever the code does proves nothing. Each test names the break it catches, the
 realistic mistake that makes it fail: "adding a month to the previous date, which drifts to the
 30th". For a guarantee of security, git, writes, or an exact contract, and for every task marked
-**Risky**, the implementer makes that break once the test passes, sees it fail, reverts it, and says
-so in the commit's body.
+**Risky**, the builder makes that break once the test passes, sees it fail, reverts it, and says so
+in the commit's body.
 
 ### When a test goes
 

@@ -18,7 +18,7 @@ The step makes three things, for three readers:
   questions only they can answer, and what you settled that they may object to.
 - **`discovery-NN.md` is what the later steps rely on, in git**: the findings the round's questions
   and settled points rest on, with sources, and the map of the code. The spec builds on the file,
-  the plan and implementers reuse the map, and any agent resumes from it. The human opens it only
+  the plan and the build reuse the map, and any agent resumes from it. The human opens it only
   through a question's link.
 - **The notes are what outlasts the round, outside git**: the wiki keeps what the next agent, in any
   repository, would search again; the research recap tells the human, in one page, what was learned.

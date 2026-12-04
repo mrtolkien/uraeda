@@ -24,7 +24,7 @@ edited, or renamed. The edit panel, the custom screen, and the title parser all 
 `RepeatPattern`, which the store turns into a `RepeatRule` with its starting date. See the
 [spec's architecture](spec.md#architecture).
 
-**Spec:** [spec.md](spec.md): the plan argues from the spec, so the implementer reads both.
+**Spec:** [spec.md](spec.md): the plan argues from the spec, so the builder reads both.
 
 ## Review focus
 

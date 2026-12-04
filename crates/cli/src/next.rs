@@ -4,7 +4,7 @@
 use std::process::ExitCode;
 
 use serde::Serialize;
-use uraeda_core::settings::{self, ReviewerOptions, RunOptions, RunPick};
+use uraeda_core::settings::{self, ReviewerOptions, RunOptions};
 use uraeda_core::steps::{self, Step, StepName, WaitsOn};
 use uraeda_core::target::{Purpose, Target};
 use uraeda_core::workspace::Feature;
@@ -30,16 +30,6 @@ struct Pick {
     effort: Option<String>,
 }
 
-impl From<&RunPick> for Pick {
-    fn from(pick: &RunPick) -> Pick {
-        Pick {
-            agent: pick.agent.clone(),
-            model: pick.model.clone(),
-            effort: pick.effort.clone(),
-        }
-    }
-}
-
 impl From<&ReviewerOptions> for Pick {
     fn from(reviewer: &ReviewerOptions) -> Pick {
         Pick {
@@ -59,8 +49,7 @@ struct Run {
     pick: Pick,
     /// `join` to run on in the session that ran the previous step, `new` to start one.
     session: &'static str,
-    /// For the build: the implementers', and the reviewers' in their order.
-    implementers: Option<Pick>,
+    /// For the build: the reviewers, in their order.
     reviewers: Option<Vec<Pick>>,
 }
 
@@ -124,13 +113,6 @@ fn run_of(step: &Step, options: &RunOptions) -> Option<Run> {
         setting,
         pick,
         session: if new { "new" } else { "join" },
-        implementers: build.then(|| {
-            options
-                .implementers
-                .as_ref()
-                .map(Pick::from)
-                .unwrap_or_default()
-        }),
         reviewers: build.then(|| options.reviewers.iter().flatten().map(Pick::from).collect()),
     })
 }
@@ -177,9 +159,6 @@ fn render(feature: Option<&Feature>, run: Option<&Run>) -> String {
             _ => "join: run it in this session",
         };
         text.push_str(&format!("  session    {session}\n"));
-        if let Some(implementers) = &run.implementers {
-            text.push_str(&format!("  builders   {}\n", shown(implementers)));
-        }
         if let Some(reviewers) = &run.reviewers {
             let listed = if reviewers.is_empty() {
                 "one, on the review step's pick".to_string()

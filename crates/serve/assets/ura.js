@@ -269,7 +269,6 @@
           new_session: cut ? cut.getAttribute("aria-pressed") === "true" : false,
         };
       });
-      const implementers = pickOf($(".implementers .row", main));
       const reviewers = $$(".reviewers > li.reviewer", main).map((item) => {
         const row = $(".row", item);
         const command = row.dataset.agent === "command";
@@ -279,7 +278,7 @@
           command: command ? item.dataset.command : "",
         };
       });
-      return { steps, implementers, reviewers };
+      return { steps, reviewers };
     }
 
     const saveRuns = () => write("settings/runs", { options: collect() });

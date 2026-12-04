@@ -1044,15 +1044,6 @@ details.general > summary {
   border: 1px solid var(--frame);
   overflow: hidden;
 }
-.track ul.under {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0 28px;
-  border-top: 1px dashed var(--line);
-}
-.track ul.under > li + li {
-  border-top: 1px dashed var(--line);
-}
 button.row {
   display: flex;
   align-items: center;
