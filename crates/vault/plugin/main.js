@@ -508,7 +508,45 @@ function proposal(app, file, pending) {
     rank,
     branch: fm.branch ? String(fm.branch) : "",
     apps: asList(fm.app),
+    remind: asDay(fm.remind),
   };
+}
+
+/** A day as a note writes it, `2026-12-14`, from a field: an empty text when it holds none. */
+function asDay(value) {
+  const m = String(value ?? "").match(/^\s*(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : "";
+}
+
+/** A day on this device, `days` after today, as a note writes it. */
+function dayFrom(days = 0, months = 0) {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  const date = d.getDate();
+  d.setMonth(d.getMonth() + months, 1);
+  // A month later than the 31st is the last day of that month.
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(date, last) + days);
+  const two = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** A day as the board shows it: `Dec 14`, with its year when it is not this one's. */
+function shortDay(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  const year = y === new Date().getFullYear() ? undefined : "numeric";
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year });
+}
+
+/** Whether a card waits for its reminder's day, which hides it from the board until then. */
+function waiting(card, today) {
+  return Boolean(card.remind) && card.remind > today;
+}
+
+/** Whether a card's reminder is due: it shows at the top of its column until cleared. */
+function due(card, today) {
+  return Boolean(card.remind) && card.remind <= today;
 }
 
 /**
@@ -663,6 +701,7 @@ class BoardView extends (BasesView ?? class {}) {
     this.plugin = plugin;
     this.pending = new Map();
     this.lanes = [];
+    this.showWaiting = false;
     this.drag = null;
     this.hold = null;
     this.suppress = false;
@@ -678,6 +717,12 @@ class BoardView extends (BasesView ?? class {}) {
       },
       { passive: false },
     );
+    // A reminder whose day comes while the board is open brings its card back.
+    this.registerInterval(
+      window.setInterval(() => {
+        if (dayFrom() !== this.today) this.onDataUpdated();
+      }, 60 * 1000),
+    );
   }
 
   onDataUpdated() {
@@ -692,6 +737,7 @@ class BoardView extends (BasesView ?? class {}) {
 
   render() {
     this.stale = false;
+    this.today = dayFrom();
     const entries = this.data?.data ?? [];
     const cards = entries
       .filter((e) => e.file && e.file.extension === "md")
@@ -706,7 +752,7 @@ class BoardView extends (BasesView ?? class {}) {
       label,
       droppable,
       all,
-      cards: all.filter(shown).sort((a, b) => this.group(a) - this.group(b) || byRank(a, b)),
+      cards: all.filter(shown).sort((a, b) => this.group(a) - this.group(b) || this.order(a, b)),
     });
     const known = new Set(COLUMNS.map(([status]) => status));
     this.lanes = COLUMNS.map(([status, label]) =>
@@ -722,16 +768,35 @@ class BoardView extends (BasesView ?? class {}) {
     this.rootEl.scrollTop = scrollTop;
   }
 
-  /** Whether the board shows a card: of the chosen app, or of none when "No app" is chosen. */
+  /**
+   * Whether the board shows a card: of the chosen app, or of none when "No app" is chosen, and not
+   * waiting for its reminder's day, unless the waiting cards are shown.
+   */
   inFilter(card) {
+    if (waiting(card, this.today) && !this.showWaiting) return false;
+    return this.inApp(card);
+  }
+
+  inApp(card) {
     if (!this.filter) return true;
     if (this.filter === NO_APP) return !card.apps.length;
     return card.apps.includes(this.filter);
   }
 
-  /** Where a shown card sits in its column, a group before another, each in its rank. */
-  group() {
-    return 0;
+  /**
+   * Where a shown card sits in its column, a group before another: a due reminder first, then the
+   * cards that wait for their day, when shown, then the rest.
+   */
+  group(card) {
+    if (due(card, this.today)) return 0;
+    if (waiting(card, this.today)) return 1;
+    return 2;
+  }
+
+  /** The order within a group: the waiting cards by their day, the others by rank. */
+  order(a, b) {
+    if (this.group(a) === 1 && a.remind !== b.remind) return a.remind < b.remind ? -1 : 1;
+    return byRank(a, b);
   }
 
   /** This board's key in this device's settings: its file, or its folder of proposals. */
@@ -764,7 +829,8 @@ class BoardView extends (BasesView ?? class {}) {
       const none = this.cards.filter((c) => !c.apps.length);
       if (none.length) chips.push([NO_APP, "No app", open(none)]);
     }
-    el.toggleClass("is-empty", !chips.length);
+    const later = this.cards.filter((c) => waiting(c, this.today) && this.inApp(c)).length;
+    el.toggleClass("is-empty", !chips.length && !later);
     for (const [value, label, count] of chips) {
       const b = el.createEl("button", {
         cls: "uraeda-filter" + (value === this.filter ? " is-active" : ""),
@@ -774,6 +840,17 @@ class BoardView extends (BasesView ?? class {}) {
       if (count !== null) b.createSpan({ cls: "uraeda-filter-count", text: String(count) });
       b.addEventListener("click", () => this.choose(value));
     }
+    if (!later) return;
+    const b = el.createEl("button", {
+      cls: "uraeda-filter is-waiting" + (this.showWaiting ? " is-active" : ""),
+      attr: { "aria-pressed": String(this.showWaiting) },
+    });
+    setIcon(b.createSpan("uraeda-filter-icon"), "calendar-clock");
+    b.createSpan({ cls: "uraeda-filter-name", text: `${later} waiting` });
+    b.addEventListener("click", () => {
+      this.showWaiting = !this.showWaiting;
+      this.render();
+    });
   }
 
   renderLane(lane) {
@@ -859,8 +936,9 @@ class BoardView extends (BasesView ?? class {}) {
   }
 
   renderCard(lane, card) {
+    const group = this.group(card);
     const el = lane.listEl.createDiv({
-      cls: "uraeda-card",
+      cls: "uraeda-card" + (group === 0 ? " is-due" : group === 1 ? " is-waiting" : ""),
       attr: { tabindex: "0", role: "button", "data-path": card.path },
     });
     // A card with a branch or a Done button has a head line for them; one without has none, and its
@@ -868,8 +946,18 @@ class BoardView extends (BasesView ?? class {}) {
     const started = lane.status === "started";
     // With every app shown, a card says its own.
     const apps = this.filter ? [] : card.apps;
-    const head = card.branch || started || apps.length ? el.createDiv("uraeda-card-head") : null;
+    const head =
+      card.branch || started || apps.length || card.remind
+        ? el.createDiv("uraeda-card-head")
+        : null;
     if (head) {
+      if (card.remind)
+        chip(
+          head,
+          group === 0 ? "bell-ring" : "calendar-clock",
+          shortDay(card.remind),
+          group === 0 ? "is-due" : "is-day",
+        );
       for (const name of apps) chip(head, "layers", name, "is-app");
       if (card.branch) chip(head, "git-branch", card.branch, "is-branch");
       head.createSpan("uraeda-spacer");
@@ -944,6 +1032,19 @@ class BoardView extends (BasesView ?? class {}) {
         .setIcon("layers")
         .onClick(() => new AppModal(this, card).open()),
     );
+    menu.addItem((i) =>
+      i
+        .setTitle("Remind me…")
+        .setIcon("bell")
+        .onClick(() => new RemindModal(this, card).open()),
+    );
+    if (card.remind)
+      menu.addItem((i) =>
+        i
+          .setTitle("Clear reminder")
+          .setIcon("bell-off")
+          .onClick(() => this.setRemind(card, "")),
+      );
     menu.addSeparator();
     menu.addItem((i) =>
       i
@@ -979,6 +1080,14 @@ class BoardView extends (BasesView ?? class {}) {
     return this.edit(card, (fm) => {
       if (!apps.length) delete fm.app;
       else fm.app = apps.length === 1 ? apps[0] : apps;
+    });
+  }
+
+  /** A card's reminder: a day, or none. */
+  setRemind(card, day) {
+    return this.edit(card, (fm) => {
+      if (day) fm.remind = day;
+      else delete fm.remind;
     });
   }
 
@@ -1322,6 +1431,64 @@ class AppModal extends SuggestModal {
   }
 }
 
+/** The days a card's reminder takes: a button each, a day to pick, and the reminder cleared. */
+class RemindModal extends Modal {
+  constructor(board, card) {
+    super(board.app);
+    this.board = board;
+    this.card = card;
+  }
+
+  onOpen() {
+    const { contentEl, card, board } = this;
+    this.titleEl.setText("Remind me");
+    contentEl.addClass("uraeda-remind");
+    contentEl.createEl("p", {
+      cls: "uraeda-remind-what",
+      text: card.remind
+        ? `“${card.title}” comes back on ${shortDay(card.remind)}.`
+        : `“${card.title}” leaves the board until the day you choose.`,
+    });
+    const set = (day) => {
+      this.close();
+      board.setRemind(card, day);
+    };
+    const grid = contentEl.createDiv("uraeda-remind-days");
+    const choices = [
+      ["Tomorrow", dayFrom(1)],
+      ["In 3 days", dayFrom(3)],
+      ["In a week", dayFrom(7)],
+      ["In 2 weeks", dayFrom(14)],
+      ["In a month", dayFrom(0, 1)],
+    ];
+    for (const [label, day] of choices) {
+      const b = grid.createEl("button", { cls: "uraeda-remind-day" });
+      b.createSpan({ cls: "uraeda-remind-label", text: label });
+      b.createSpan({ cls: "uraeda-remind-date", text: shortDay(day) });
+      b.addEventListener("click", () => set(day));
+    }
+    const pick = contentEl.createDiv("uraeda-remind-pick");
+    pick.createEl("label", { text: "Another day", attr: { for: "uraeda-remind-input" } });
+    const input = pick.createEl("input", {
+      type: "date",
+      attr: { id: "uraeda-remind-input", min: dayFrom(1) },
+    });
+    input.value = card.remind || "";
+    const ok = pick.createEl("button", { cls: "mod-cta", text: "Set" });
+    ok.addEventListener("click", () => asDay(input.value) && set(asDay(input.value)));
+    if (card.remind) {
+      const clear = contentEl.createEl("button", { cls: "uraeda-remind-clear" });
+      setIcon(clear.createSpan(), "bell-off");
+      clear.createSpan({ text: "Clear reminder" });
+      clear.addEventListener("click", () => set(""));
+    }
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
 /** A project's folder name as a title: `go-coach` is `Go coach`. */
 function projectTitle(name) {
   const text = name.replace(/[-_]+/g, " ");
@@ -1381,8 +1548,13 @@ class HomeView extends ItemView {
     return this.contentEl.isShown();
   }
 
-  /** Projects with a proposal that is started, now, or next, by when a note of theirs last changed. */
+  /**
+   * Projects with a proposal that is started, now, or next, or whose reminder is due, by when a
+   * note of theirs last changed. A proposal that waits for its reminder's day is left out, and a
+   * due one comes first.
+   */
   projects() {
+    const today = dayFrom();
     const byName = new Map();
     for (const file of this.app.vault.getMarkdownFiles()) {
       const m = file.path.match(/^projects\/([^/]+)\/(.+)$/);
@@ -1392,13 +1564,13 @@ class HomeView extends ItemView {
       project.touched = Math.max(project.touched, file.stat.mtime);
       if (/^proposals\/[^/]+\.md$/.test(m[2])) project.proposals.push(proposal(this.app, file));
     }
-    const order = (c) => ACTIVE.indexOf(c.status);
+    const order = (c) => (due(c, today) ? -1 : ACTIVE.indexOf(c.status));
+    const active = (c) =>
+      c.status !== "done" && (due(c, today) || (order(c) >= 0 && !waiting(c, today)));
     return [...byName.values()]
       .map((p) => ({
         ...p,
-        active: p.proposals
-          .filter((c) => order(c) >= 0)
-          .sort((a, b) => order(a) - order(b) || byRank(a, b)),
+        active: p.proposals.filter(active).sort((a, b) => order(a) - order(b) || byRank(a, b)),
       }))
       .filter((p) => p.active.length)
       .sort((a, b) => b.touched - a.touched);
@@ -1432,7 +1604,7 @@ class HomeView extends ItemView {
     if (!count)
       grid.createDiv({
         cls: "uraeda-home-empty",
-        text: "A project shows here when one of its proposals is now, next, or started.",
+        text: "A project shows here when one of its proposals is now, next, or started, or its reminder is due.",
       });
     contentEl.scrollTop = top;
   }
@@ -1444,8 +1616,15 @@ class HomeView extends ItemView {
     head.createSpan({ cls: "uraeda-project-name", text: projectTitle(project.name) });
     head.createSpan({ cls: "uraeda-project-time", text: ago(project.touched) });
     const counts = el.createDiv("uraeda-project-counts");
+    const reminders = project.active.filter((c) => c.remind).length;
+    if (reminders)
+      counts.createSpan({
+        cls: "uraeda-pill",
+        text: `${reminders} reminder${reminders === 1 ? "" : "s"}`,
+        attr: { "data-status": "due" },
+      });
     for (const status of ACTIVE) {
-      const n = project.active.filter((c) => c.status === status).length;
+      const n = project.active.filter((c) => c.status === status && !c.remind).length;
       if (n)
         counts.createSpan({
           cls: "uraeda-pill",
@@ -1455,8 +1634,12 @@ class HomeView extends ItemView {
     }
     const list = el.createEl("ul", "uraeda-project-list");
     for (const card of project.active.slice(0, 4)) {
-      const item = list.createEl("li", { attr: { "data-status": card.status } });
-      item.createSpan("uraeda-dot");
+      const reminded = Boolean(card.remind);
+      const item = list.createEl("li", {
+        attr: { "data-status": reminded ? "due" : card.status },
+      });
+      if (reminded) setIcon(item.createSpan("uraeda-bell"), "bell-ring");
+      else item.createSpan("uraeda-dot");
       item.createSpan({ cls: "uraeda-project-item", text: card.title });
       item.addEventListener("click", (e) => {
         e.stopPropagation();
