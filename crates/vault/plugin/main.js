@@ -5,13 +5,17 @@
 //
 // Beside the sync, it draws what the notes need on both devices: the board of a project's proposals
 // (a Bases view, `uraeda-board`: cards drag into their rank or onto another card to merge with it,
-// and a started one is marked done in a tap) and the home, which shows the active projects and replaces a new tab. Its `styles.css` is
-// the vault's look: a mossy background, and frosted panes above it.
+// a started one is marked done in a tap, and chips show one app's cards) and the home, which shows
+// the active projects and replaces a new tab. A proposal's `app`, `remind`, and `blocked_by` are
+// the human's: the board shows a card of one app, hides it until its reminder's day, and draws it
+// grey at the bottom while it waits for something. Its `styles.css` is the vault's look: a mossy
+// background, and frosted panes above it.
 //
 // Its settings, `data.json`, are each device's own and never synced: `url`, the address of
 // `ura serve`, `token`, the token it sends with every request of the sync, `sync`, false on the
 // desktop, where the vault is `ura`'s own and the pages open in a browser that signs in, and
-// `homeInNewTab`, whether a new tab opens the home, and `background`, `moss` or `tree`.
+// `homeInNewTab`, whether a new tab opens the home, `background`, `moss` or `tree`, and `boards`,
+// the app each board shows on this device, by the board's path.
 
 const {
   Plugin,
@@ -21,6 +25,7 @@ const {
   requestUrl,
   MarkdownView,
   Modal,
+  SuggestModal,
   ItemView,
   BasesView,
   Menu,
@@ -75,6 +80,7 @@ module.exports = class Uraeda extends Plugin {
         sync: false,
         homeInNewTab: true,
         background: "moss",
+        boards: {},
         base: {},
         hashes: {},
         last: "",
@@ -136,7 +142,7 @@ module.exports = class Uraeda extends Plugin {
       ? this.registerBasesView(BOARD_TYPE, {
           name: "Board",
           icon: "lucide-kanban",
-          factory: (controller, containerEl) => new BoardView(controller, containerEl),
+          factory: (controller, containerEl) => new BoardView(controller, containerEl, this),
         })
       : false;
     if (!board)
@@ -501,7 +507,21 @@ function proposal(app, file, pending) {
     status,
     rank,
     branch: fm.branch ? String(fm.branch) : "",
+    apps: asList(fm.app),
   };
+}
+
+/**
+ * A field that holds one value or a list, as its texts: `app: files` and `app: [chat, files]`. A
+ * wikilink written without quotes, `- [[New key]]`, reaches the cache as a list in a list, and is
+ * read back as the link.
+ */
+function asList(value) {
+  const items = Array.isArray(value) ? value : value == null ? [] : [value];
+  return items
+    .map((item) => (Array.isArray(item) ? `[[${item.flat().join("")}]]` : String(item ?? "")))
+    .map((item) => item.trim())
+    .filter((item) => item && item !== "[[]]");
 }
 
 /** Lowest rank first; a card without a rank comes after the ranked ones, by name. */
@@ -509,6 +529,17 @@ function byRank(a, b) {
   const x = a.rank ?? Infinity;
   const y = b.rank ?? Infinity;
   return x === y ? a.title.localeCompare(b.title) : x < y ? -1 : 1;
+}
+
+/**
+ * Where a card lands in `all`, every card of its column by rank without it, when it is dropped
+ * between the drawn cards `before` and `after`: right after `before`, else right before `after`,
+ * else at the top. A card the board hides keeps its place among the shown ones.
+ */
+function rankIndex(all, before, after) {
+  if (before) return all.indexOf(before) + 1;
+  if (after) return all.indexOf(after);
+  return 0;
 }
 
 /**
@@ -616,21 +647,28 @@ function chip(parent, icon, text, cls) {
   return el;
 }
 
+/** The board's choice of the cards without an app, beside the apps' names. */
+const NO_APP = "\u0000none";
+
 /**
  * A project's board, a Bases view: a column per status, and the cards in their rank. A card drags
  * to where it belongs, in its column or into another, with a mouse or a finger held on it; the rank
- * is written in its note and never shown. A started card has a button that marks it done.
+ * is written in its note and never shown. A started card has a button that marks it done. Chips
+ * above the columns show one app's cards, a choice each device keeps for each board.
  */
 class BoardView extends (BasesView ?? class {}) {
-  constructor(controller, containerEl) {
+  constructor(controller, containerEl, plugin) {
     super(controller);
     this.type = BOARD_TYPE;
+    this.plugin = plugin;
     this.pending = new Map();
     this.lanes = [];
     this.drag = null;
     this.hold = null;
     this.suppress = false;
-    this.rootEl = containerEl.createDiv("uraeda-board");
+    const wrap = containerEl.createDiv("uraeda-board-wrap");
+    this.filtersEl = wrap.createDiv("uraeda-filters");
+    this.rootEl = wrap.createDiv("uraeda-board");
     // A finger that has held a card moves it, and the board stays where it is.
     this.registerDomEvent(
       this.rootEl,
@@ -658,21 +696,84 @@ class BoardView extends (BasesView ?? class {}) {
     const cards = entries
       .filter((e) => e.file && e.file.extension === "md")
       .map((e) => proposal(this.app, e.file, this.pending));
-    const known = new Set(COLUMNS.map(([status]) => status));
-    this.lanes = COLUMNS.map(([status, label]) => ({
+    this.cards = cards;
+    this.apps = [...new Set(cards.flatMap((c) => c.apps))].sort((a, b) => a.localeCompare(b));
+    const chosen = this.chosen();
+    this.filter = chosen === NO_APP || this.apps.includes(chosen) ? chosen : "";
+    const shown = (c) => this.inFilter(c);
+    const lane = (status, label, droppable, all) => ({
       status,
       label,
-      droppable: true,
-      cards: cards.filter((c) => c.status === status).sort(byRank),
-    }));
+      droppable,
+      all,
+      cards: all.filter(shown).sort((a, b) => this.group(a) - this.group(b) || byRank(a, b)),
+    });
+    const known = new Set(COLUMNS.map(([status]) => status));
+    this.lanes = COLUMNS.map(([status, label]) =>
+      lane(status, label, true, cards.filter((c) => c.status === status).sort(byRank)),
+    );
     const other = cards.filter((c) => !known.has(c.status)).sort(byRank);
-    if (other.length)
-      this.lanes.push({ status: "", label: "No status", droppable: false, cards: other });
+    if (other.length) this.lanes.push(lane("", "No status", false, other));
+    this.renderFilters();
     const { scrollLeft, scrollTop } = this.rootEl;
     this.rootEl.empty();
-    for (const lane of this.lanes) this.renderLane(lane);
+    for (const l of this.lanes) this.renderLane(l);
     this.rootEl.scrollLeft = scrollLeft;
     this.rootEl.scrollTop = scrollTop;
+  }
+
+  /** Whether the board shows a card: of the chosen app, or of none when "No app" is chosen. */
+  inFilter(card) {
+    if (!this.filter) return true;
+    if (this.filter === NO_APP) return !card.apps.length;
+    return card.apps.includes(this.filter);
+  }
+
+  /** Where a shown card sits in its column, a group before another, each in its rank. */
+  group() {
+    return 0;
+  }
+
+  /** This board's key in this device's settings: its file, or its folder of proposals. */
+  boardKey() {
+    return this.queryController?.currentFile?.path || this.proposalsDir() || "";
+  }
+
+  chosen() {
+    return this.plugin?.data.boards?.[this.boardKey()] || "";
+  }
+
+  async choose(filter) {
+    const data = this.plugin.data;
+    data.boards = Object.assign({}, data.boards, { [this.boardKey()]: filter });
+    if (!filter) delete data.boards[this.boardKey()];
+    this.render();
+    await this.plugin.saveData(data);
+  }
+
+  /** The chips above the columns: every app, with its cards not done, when a card has one. */
+  renderFilters() {
+    const el = this.filtersEl;
+    el.empty();
+    const open = (cards) => cards.filter((c) => c.status !== "done").length;
+    const chips = [];
+    if (this.apps.length) {
+      chips.push(["", "All", null]);
+      for (const name of this.apps)
+        chips.push([name, name, open(this.cards.filter((c) => c.apps.includes(name)))]);
+      const none = this.cards.filter((c) => !c.apps.length);
+      if (none.length) chips.push([NO_APP, "No app", open(none)]);
+    }
+    el.toggleClass("is-empty", !chips.length);
+    for (const [value, label, count] of chips) {
+      const b = el.createEl("button", {
+        cls: "uraeda-filter" + (value === this.filter ? " is-active" : ""),
+        attr: { "aria-pressed": String(value === this.filter) },
+      });
+      b.createSpan({ cls: "uraeda-filter-name", text: label });
+      if (count !== null) b.createSpan({ cls: "uraeda-filter-count", text: String(count) });
+      b.addEventListener("click", () => this.choose(value));
+    }
   }
 
   renderLane(lane) {
@@ -729,7 +830,7 @@ class BoardView extends (BasesView ?? class {}) {
       this.queryController?.currentFile?.path || this.app.workspace.getActiveFile()?.path || "";
     const project = base.match(/^(projects\/[^/]+)\//);
     if (project) return project[1] + "/proposals";
-    const first = this.lanes.flatMap((l) => l.cards)[0];
+    const first = (this.cards || [])[0];
     return first ? first.path.replace(/\/[^/]*$/, "") : null;
   }
 
@@ -746,9 +847,12 @@ class BoardView extends (BasesView ?? class {}) {
     for (let n = 2; this.app.vault.getAbstractFileByPath(path); n++)
       path = `${dir}/${title} ${n}.md`;
     const fresh = {};
-    const rank = placeAt(lane.cards, fresh, 0).get(fresh);
+    const rank = placeAt(lane.all, fresh, 0).get(fresh);
+    // A board that shows one app gives the new card that app.
+    const app =
+      this.filter && this.filter !== NO_APP ? `app: ${JSON.stringify(this.filter)}\n` : "";
     try {
-      await this.app.vault.create(path, `---\nstatus: ${lane.status}\nrank: ${rank}\n---\n`);
+      await this.app.vault.create(path, `---\nstatus: ${lane.status}\nrank: ${rank}\n${app}---\n`);
     } catch (e) {
       new Notice("Uraeda: the proposal was not added: " + (e && e.message ? e.message : e), 8000);
     }
@@ -762,8 +866,11 @@ class BoardView extends (BasesView ?? class {}) {
     // A card with a branch or a Done button has a head line for them; one without has none, and its
     // menu button floats beside the title, so the card is only as tall as its title.
     const started = lane.status === "started";
-    const head = card.branch || started ? el.createDiv("uraeda-card-head") : null;
+    // With every app shown, a card says its own.
+    const apps = this.filter ? [] : card.apps;
+    const head = card.branch || started || apps.length ? el.createDiv("uraeda-card-head") : null;
     if (head) {
+      for (const name of apps) chip(head, "layers", name, "is-app");
       if (card.branch) chip(head, "git-branch", card.branch, "is-branch");
       head.createSpan("uraeda-spacer");
     }
@@ -833,6 +940,13 @@ class BoardView extends (BasesView ?? class {}) {
     menu.addSeparator();
     menu.addItem((i) =>
       i
+        .setTitle("App…")
+        .setIcon("layers")
+        .onClick(() => new AppModal(this, card).open()),
+    );
+    menu.addSeparator();
+    menu.addItem((i) =>
+      i
         .setTitle("Copy Obsidian vault URL")
         .setIcon("link")
         .onClick(() => this.copy(this.noteUrl(card), "the Obsidian URL")),
@@ -849,6 +963,23 @@ class BoardView extends (BasesView ?? class {}) {
         ),
     );
     return menu;
+  }
+
+  /** Changes a card's frontmatter with `change`, and says so when it could not. */
+  async edit(card, change) {
+    try {
+      await this.app.fileManager.processFrontMatter(card.file, change);
+    } catch (e) {
+      new Notice("Uraeda: the card was not saved: " + (e && e.message ? e.message : e), 8000);
+    }
+  }
+
+  /** A card's apps: none, one written as a word, or a list. */
+  setApps(card, apps) {
+    return this.edit(card, (fm) => {
+      if (!apps.length) delete fm.app;
+      else fm.app = apps.length === 1 ? apps[0] : apps;
+    });
   }
 
   /** The `obsidian://` link that opens a card's note in this vault. */
@@ -888,11 +1019,19 @@ class BoardView extends (BasesView ?? class {}) {
     return this.place(card, status, where === "top" ? 0 : column.length);
   }
 
-  /** Puts a card at `index` of a column, its note and the ranks that change written. */
+  /**
+   * Puts a card at `index` of a column as drawn, its note and the ranks that change written. Its
+   * rank is chosen against every card of the column, the hidden ones too, between the drawn cards
+   * of its group around the place.
+   */
   async place(card, status, index) {
     const lane = this.lanes.find((l) => l.status === status);
-    const column = lane.cards.filter((c) => c !== card);
-    const ranks = placeAt(column, card, index);
+    const drawn = lane.cards.filter((c) => c !== card);
+    const group = this.group(card);
+    const mates = drawn.filter((c) => this.group(c) === group);
+    const k = drawn.slice(0, index).filter((c) => this.group(c) === group).length;
+    const all = lane.all.filter((c) => c !== card);
+    const ranks = placeAt(all, card, rankIndex(all, mates[k - 1], mates[k]));
     const now = Date.now();
     for (const [c, rank] of ranks)
       this.pending.set(c.path, { status: c === card ? status : c.status, rank, at: now });
@@ -1135,6 +1274,51 @@ class BoardView extends (BasesView ?? class {}) {
       );
     }
     new Notice(`Uraeda: “${from.title}” merged into “${into.title}”.`);
+  }
+}
+
+/**
+ * Sets a card's apps from a list: the board's apps, each added or removed by a tap, "No app", and
+ * a new app's name, typed.
+ */
+class AppModal extends SuggestModal {
+  constructor(board, card) {
+    super(board.app);
+    this.board = board;
+    this.card = card;
+    this.setPlaceholder("An app to add or remove, or a new one's name");
+  }
+
+  getSuggestions(query) {
+    const q = query.trim();
+    const has = this.card.apps;
+    const items = this.board.apps
+      .filter((name) => name.toLowerCase().includes(q.toLowerCase()))
+      .map((name) => ({ name, has: has.includes(name) }));
+    if (q && !this.board.apps.some((name) => name.toLowerCase() === q.toLowerCase()))
+      items.push({ name: q, fresh: true });
+    if (!q && has.length) items.push({ none: true });
+    return items;
+  }
+
+  renderSuggestion(item, el) {
+    el.addClass("uraeda-suggestion");
+    setIcon(
+      el.createSpan("uraeda-suggestion-icon"),
+      item.none ? "x" : item.fresh ? "plus" : item.has ? "check" : "layers",
+    );
+    el.createSpan({
+      text: item.none ? "No app" : item.fresh ? `New app “${item.name}”` : item.name,
+    });
+  }
+
+  onChooseSuggestion(item) {
+    const has = this.card.apps;
+    if (item.none) return this.board.setApps(this.card, []);
+    const apps = has.includes(item.name)
+      ? has.filter((name) => name !== item.name)
+      : [...has, item.name];
+    this.board.setApps(this.card, apps);
   }
 }
 

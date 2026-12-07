@@ -225,11 +225,71 @@ body.uraeda-bg-tree:not(.is-mobile) .workspace-split.mod-root {
 
 /* ---- The board ---- */
 
+.uraeda-board-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* The chips above the columns: one app's cards, and the cards that wait for their day. */
+.uraeda-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px 0;
+}
+
+.uraeda-filters.is-empty {
+  display: none;
+}
+
+button.uraeda-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--u-edge);
+  border-radius: 999px;
+  box-shadow: none;
+  background: var(--u-lane);
+  color: var(--u-ink);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  transition:
+    background 0.15s var(--u-ease),
+    color 0.15s var(--u-ease),
+    border-color 0.15s var(--u-ease);
+}
+
+button.uraeda-filter:hover {
+  background: var(--u-card-hover);
+}
+
+button.uraeda-filter.is-active {
+  border-color: var(--u-accent);
+  background: color-mix(in srgb, var(--u-accent) 22%, transparent);
+  color: var(--u-ink);
+  font-weight: 600;
+}
+
+.uraeda-filter-count {
+  color: var(--u-muted);
+  font-weight: 500;
+}
+
+.uraeda-filter .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
 .uraeda-board {
   display: flex;
   align-items: stretch;
   gap: 12px;
-  height: 100%;
+  flex: 1;
   min-height: 320px;
   padding: 14px;
   overflow: auto;
@@ -433,6 +493,23 @@ body.is-mobile .uraeda-add {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.uraeda-chip.is-app {
+  color: var(--u-ink);
+  background: color-mix(in srgb, var(--u-accent) 16%, transparent);
+}
+
+/* The card menu's pickers: an icon before each choice. */
+.uraeda-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.uraeda-suggestion-icon {
+  display: inline-flex;
+  color: var(--text-muted);
 }
 
 /* The board draws its own columns and order: a base's sort, group, and property controls do nothing here. */
@@ -770,6 +847,16 @@ li[data-status="next"] {
 
 /* ---- The phone ---- */
 
+body.is-mobile .uraeda-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 10px 10px 0;
+  scrollbar-width: none;
+}
+body.is-mobile button.uraeda-filter {
+  flex: none;
+  height: 34px;
+}
 body.is-mobile .uraeda-board {
   padding: 10px 10px 110px;
   gap: 10px;
