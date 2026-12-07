@@ -175,10 +175,17 @@ mod tests {
             "[[wiki/apps/todoist]] [[apps/todoist]] [[shot.png]]\n",
         );
         std::fs::write(dir.path().join("inbox/shot.png"), b"").unwrap();
+        // A proposal's `blocked_by` holds wikilinks in its frontmatter, which Obsidian keeps up to
+        // date as notes are renamed: they are checked as the text's are.
+        w(
+            "projects/moyo/proposals/upload-queue.md",
+            "---\nblocked_by:\n  - \"[[todoist]]\"\n  - \"[[New key]]\"\n  - NSH 0.9.0 release\n---\n",
+        );
         let problems: Vec<String> = check(&vault).iter().map(ToString::to_string).collect();
         assert_eq!(
             problems,
             [
+                "projects/moyo/proposals/upload-queue.md:4: [[New key]] is no note of the vault",
                 "wiki/apps/todoist.md:4: [[gone]] is no note of the vault",
                 "wiki/libraries/date-fns.md: a wiki note says its description in its frontmatter",
             ]

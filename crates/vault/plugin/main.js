@@ -5,13 +5,17 @@
 //
 // Beside the sync, it draws what the notes need on both devices: the board of a project's proposals
 // (a Bases view, `uraeda-board`: cards drag into their rank or onto another card to merge with it,
-// and a started one is marked done in a tap) and the home, which shows the active projects and replaces a new tab. Its `styles.css` is
-// the vault's look: a mossy background, and frosted panes above it.
+// a started one is marked done in a tap, and chips show one tag's cards) and the home, which shows
+// the active projects and replaces a new tab. A proposal's `tags`, `remind`, and `blocked_by` are
+// the human's: the board shows the cards of one tag, hides a card until its reminder's day, and draws it
+// grey at the bottom while it waits for something. Its `styles.css` is the vault's look: a mossy
+// background, and frosted panes above it.
 //
 // Its settings, `data.json`, are each device's own and never synced: `url`, the address of
 // `ura serve`, `token`, the token it sends with every request of the sync, `sync`, false on the
 // desktop, where the vault is `ura`'s own and the pages open in a browser that signs in, and
-// `homeInNewTab`, whether a new tab opens the home, and `background`, `moss` or `tree`.
+// `homeInNewTab`, whether a new tab opens the home, `background`, `moss` or `tree`, and `boards`,
+// the tag each board shows on this device, by the board's path.
 
 const {
   Plugin,
@@ -21,6 +25,7 @@ const {
   requestUrl,
   MarkdownView,
   Modal,
+  SuggestModal,
   ItemView,
   BasesView,
   Menu,
@@ -75,6 +80,7 @@ module.exports = class Uraeda extends Plugin {
         sync: false,
         homeInNewTab: true,
         background: "moss",
+        boards: {},
         base: {},
         hashes: {},
         last: "",
@@ -136,7 +142,7 @@ module.exports = class Uraeda extends Plugin {
       ? this.registerBasesView(BOARD_TYPE, {
           name: "Board",
           icon: "lucide-kanban",
-          factory: (controller, containerEl) => new BoardView(controller, containerEl),
+          factory: (controller, containerEl) => new BoardView(controller, containerEl, this),
         })
       : false;
     if (!board)
@@ -501,7 +507,107 @@ function proposal(app, file, pending) {
     status,
     rank,
     branch: fm.branch ? String(fm.branch) : "",
+    tags: asTags(fm.tags),
+    remind: asDay(fm.remind),
+    // A done proposal waits for nothing.
+    ...blockers(app, file, status === "done" ? [] : asList(fm.blocked_by)),
+    blockedBy: asList(fm.blocked_by).length > 0,
   };
+}
+
+const WIKILINK = /^\[\[([^\]|#^]+)[^\]|]*(?:\|([^\]]*))?\]\]$/;
+
+/**
+ * What a card waits for, from its `blocked_by`: `blockedBy`, whether it has any entry, and `waits`,
+ * the entries that still block it, as the board says them. A wikilink to a proposal blocks while
+ * that proposal is not done, and one to no note still blocks; plain words block until removed.
+ */
+function blockers(app, file, entries) {
+  const waits = [];
+  for (const entry of entries) {
+    const link = entry.match(WIKILINK);
+    if (!link) {
+      waits.push(entry);
+      continue;
+    }
+    const target = app.metadataCache.getFirstLinkpathDest(link[1].trim(), file.path);
+    const status = target && app.metadataCache.getFileCache(target)?.frontmatter?.status;
+    if (
+      String(status ?? "")
+        .trim()
+        .toLowerCase() === "done"
+    )
+      continue;
+    waits.push((link[2] || target?.basename || link[1]).trim());
+  }
+  return { blockedBy: entries.length > 0, waits };
+}
+
+/** A day as a note writes it, `2026-12-14`, from a field: an empty text when it holds none. */
+function asDay(value) {
+  const two = (n) => String(n).padStart(2, "0");
+  if (value instanceof Date && !isNaN(value))
+    return `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`;
+  const m = String(value ?? "").match(/^\s*(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/);
+  if (!m) return "";
+  // A day that no calendar has, `2026-02-31`, is none: it would show as one day and be due another.
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  if (d.getMonth() !== +m[2] - 1 || d.getDate() !== +m[3]) return "";
+  return `${m[1]}-${two(m[2])}-${two(m[3])}`;
+}
+
+/** A day on this device, `days` after today, as a note writes it. */
+function dayFrom(days = 0, months = 0) {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  const date = d.getDate();
+  d.setMonth(d.getMonth() + months, 1);
+  // A month later than the 31st is the last day of that month.
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(date, last) + days);
+  const two = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** A day as the board shows it: `Dec 14`, with its year when it is not this one's. */
+function shortDay(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  const year = y === new Date().getFullYear() ? undefined : "numeric";
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year });
+}
+
+/** Whether a card waits for its reminder's day, which hides it from the board until then. */
+function waiting(card, today) {
+  return Boolean(card.remind) && card.remind > today;
+}
+
+/** Whether a card's reminder is due: it shows at the top of its column until cleared. */
+function due(card, today) {
+  return Boolean(card.remind) && card.remind <= today;
+}
+
+/**
+ * A field that holds one value or a list, as its texts: `tags: files` and `tags: [chat, files]`. A
+ * wikilink written without quotes, `- [[New key]]`, reaches the cache as a list in a list, and is
+ * read back as the link.
+ */
+function asList(value) {
+  const items = Array.isArray(value) ? value : value == null ? [] : [value];
+  return items
+    .map((item) => (Array.isArray(item) ? `[[${item.flat().join("")}]]` : String(item ?? "")))
+    .map((item) => item.trim())
+    .filter((item) => item && item !== "[[]]");
+}
+
+/**
+ * A note's tags, as Obsidian's `tags` property holds them: one or a list, each without its `#`, and
+ * a space, which no tag holds, as a dash.
+ */
+function asTags(value) {
+  return asList(value)
+    .map((tag) => tag.replace(/^#+/, "").trim().replace(/\s+/g, "-"))
+    .filter((tag, i, all) => tag && all.indexOf(tag) === i);
 }
 
 /** Lowest rank first; a card without a rank comes after the ranked ones, by name. */
@@ -509,6 +615,17 @@ function byRank(a, b) {
   const x = a.rank ?? Infinity;
   const y = b.rank ?? Infinity;
   return x === y ? a.title.localeCompare(b.title) : x < y ? -1 : 1;
+}
+
+/**
+ * Where a card lands in `all`, every card of its column by rank without it, when it is dropped
+ * between the drawn cards `before` and `after`: right after `before`, else right before `after`,
+ * else at the top. A card the board hides keeps its place among the shown ones.
+ */
+function rankIndex(all, before, after) {
+  if (before) return all.indexOf(before) + 1;
+  if (after) return all.indexOf(after);
+  return 0;
 }
 
 /**
@@ -616,21 +733,29 @@ function chip(parent, icon, text, cls) {
   return el;
 }
 
+/** The board's choice of the cards without a tag, beside the tags. */
+const NO_TAG = "\u0000none";
+
 /**
  * A project's board, a Bases view: a column per status, and the cards in their rank. A card drags
  * to where it belongs, in its column or into another, with a mouse or a finger held on it; the rank
- * is written in its note and never shown. A started card has a button that marks it done.
+ * is written in its note and never shown. A started card has a button that marks it done. Chips
+ * above the columns show one tag's cards, a choice each device keeps for each board.
  */
 class BoardView extends (BasesView ?? class {}) {
-  constructor(controller, containerEl) {
+  constructor(controller, containerEl, plugin) {
     super(controller);
     this.type = BOARD_TYPE;
+    this.plugin = plugin;
     this.pending = new Map();
     this.lanes = [];
+    this.showWaiting = false;
     this.drag = null;
     this.hold = null;
     this.suppress = false;
-    this.rootEl = containerEl.createDiv("uraeda-board");
+    const wrap = containerEl.createDiv("uraeda-board-wrap");
+    this.filtersEl = wrap.createDiv("uraeda-filters");
+    this.rootEl = wrap.createDiv("uraeda-board");
     // A finger that has held a card moves it, and the board stays where it is.
     this.registerDomEvent(
       this.rootEl,
@@ -639,6 +764,12 @@ class BoardView extends (BasesView ?? class {}) {
         if (this.drag) e.preventDefault();
       },
       { passive: false },
+    );
+    // A reminder whose day comes while the board is open brings its card back.
+    this.registerInterval(
+      window.setInterval(() => {
+        if (dayFrom() !== this.today) this.onDataUpdated();
+      }, 60 * 1000),
     );
   }
 
@@ -654,25 +785,123 @@ class BoardView extends (BasesView ?? class {}) {
 
   render() {
     this.stale = false;
+    this.today = dayFrom();
     const entries = this.data?.data ?? [];
     const cards = entries
       .filter((e) => e.file && e.file.extension === "md")
       .map((e) => proposal(this.app, e.file, this.pending));
-    const known = new Set(COLUMNS.map(([status]) => status));
-    this.lanes = COLUMNS.map(([status, label]) => ({
+    this.cards = cards;
+    this.tags = [...new Set(cards.flatMap((c) => c.tags))].sort((a, b) => a.localeCompare(b));
+    const chosen = this.chosen();
+    const bare = this.tags.length && cards.some((c) => !c.tags.length);
+    this.filter = (chosen === NO_TAG && bare) || this.tags.includes(chosen) ? chosen : "";
+    const shown = (c) => this.inFilter(c);
+    const lane = (status, label, droppable, all) => ({
       status,
       label,
-      droppable: true,
-      cards: cards.filter((c) => c.status === status).sort(byRank),
-    }));
+      droppable,
+      all,
+      cards: all.filter(shown).sort((a, b) => this.group(a) - this.group(b) || this.order(a, b)),
+    });
+    const known = new Set(COLUMNS.map(([status]) => status));
+    this.lanes = COLUMNS.map(([status, label]) =>
+      lane(status, label, true, cards.filter((c) => c.status === status).sort(byRank)),
+    );
     const other = cards.filter((c) => !known.has(c.status)).sort(byRank);
-    if (other.length)
-      this.lanes.push({ status: "", label: "No status", droppable: false, cards: other });
+    if (other.length) this.lanes.push(lane("", "No status", false, other));
+    this.renderFilters();
     const { scrollLeft, scrollTop } = this.rootEl;
     this.rootEl.empty();
-    for (const lane of this.lanes) this.renderLane(lane);
+    for (const l of this.lanes) this.renderLane(l);
     this.rootEl.scrollLeft = scrollLeft;
     this.rootEl.scrollTop = scrollTop;
+  }
+
+  /**
+   * Whether the board shows a card: of the chosen tag, or of none when "No tag" is chosen, and not
+   * waiting for its reminder's day, unless the waiting cards are shown.
+   */
+  inFilter(card) {
+    if (waiting(card, this.today) && !this.showWaiting) return false;
+    return this.inTag(card);
+  }
+
+  inTag(card) {
+    if (!this.filter) return true;
+    if (this.filter === NO_TAG) return !card.tags.length;
+    return card.tags.includes(this.filter);
+  }
+
+  /**
+   * Where a shown card sits in its column, a group before another: a due reminder first, blocked or
+   * not, then the cards that wait for their day, when shown, then the rest, and the blocked cards
+   * last.
+   */
+  group(card) {
+    if (due(card, this.today)) return 0;
+    if (waiting(card, this.today)) return 1;
+    return card.waits.length ? 3 : 2;
+  }
+
+  /** The order within a group: the waiting cards by their day, the others by rank. */
+  order(a, b) {
+    if (this.group(a) === 1 && a.remind !== b.remind) return a.remind < b.remind ? -1 : 1;
+    return byRank(a, b);
+  }
+
+  /** This board's key in this device's settings: its file, or its folder of proposals. */
+  boardKey() {
+    return this.queryController?.currentFile?.path || this.proposalsDir() || "";
+  }
+
+  chosen() {
+    return this.plugin?.data.boards?.[this.boardKey()] || "";
+  }
+
+  async choose(filter) {
+    const data = this.plugin.data;
+    data.boards = Object.assign({}, data.boards, { [this.boardKey()]: filter });
+    if (!filter) delete data.boards[this.boardKey()];
+    this.render();
+    await this.plugin.saveData(data);
+  }
+
+  /** The chips above the columns: every tag, with its cards not done, when a card has one. */
+  renderFilters() {
+    const el = this.filtersEl;
+    el.empty();
+    const open = (cards) => cards.filter((c) => c.status !== "done").length;
+    const chips = [];
+    if (this.tags.length) {
+      chips.push(["", "All", null]);
+      for (const name of this.tags)
+        chips.push([name, `#${name}`, open(this.cards.filter((c) => c.tags.includes(name)))]);
+      const none = this.cards.filter((c) => !c.tags.length);
+      if (none.length) chips.push([NO_TAG, "No tag", open(none)]);
+    }
+    const later = this.cards.filter((c) => waiting(c, this.today) && this.inTag(c)).length;
+    el.toggleClass("is-empty", !chips.length && !later);
+    for (const [value, label, count] of chips) {
+      const b = el.createEl("button", {
+        cls: "uraeda-filter" + (value === this.filter ? " is-active" : ""),
+        attr: { "aria-pressed": String(value === this.filter) },
+      });
+      b.createSpan({ cls: "uraeda-filter-name", text: label });
+      if (count !== null) b.createSpan({ cls: "uraeda-filter-count", text: String(count) });
+      b.addEventListener("click", () => this.choose(value));
+    }
+    // With no card waiting, the next reminder set hides its card again.
+    if (!later) return (this.showWaiting = false);
+    const b = el.createEl("button", {
+      cls: "uraeda-filter is-waiting" + (this.showWaiting ? " is-active" : ""),
+      attr: { "aria-pressed": String(this.showWaiting) },
+    });
+    setIcon(b.createSpan("uraeda-filter-icon"), "calendar-clock");
+    b.createSpan({ cls: "uraeda-filter-name", text: `${later} waiting` });
+    b.addEventListener("click", () => {
+      this.showWaiting = !this.showWaiting;
+      this.render();
+    });
   }
 
   renderLane(lane) {
@@ -729,7 +958,7 @@ class BoardView extends (BasesView ?? class {}) {
       this.queryController?.currentFile?.path || this.app.workspace.getActiveFile()?.path || "";
     const project = base.match(/^(projects\/[^/]+)\//);
     if (project) return project[1] + "/proposals";
-    const first = this.lanes.flatMap((l) => l.cards)[0];
+    const first = (this.cards || [])[0];
     return first ? first.path.replace(/\/[^/]*$/, "") : null;
   }
 
@@ -746,26 +975,47 @@ class BoardView extends (BasesView ?? class {}) {
     for (let n = 2; this.app.vault.getAbstractFileByPath(path); n++)
       path = `${dir}/${title} ${n}.md`;
     const fresh = {};
-    const rank = placeAt(lane.cards, fresh, 0).get(fresh);
+    const rank = placeAt(lane.all, fresh, 0).get(fresh);
+    // A board that shows one tag gives the new card that tag.
+    const tags =
+      this.filter && this.filter !== NO_TAG ? `tags:\n  - ${JSON.stringify(this.filter)}\n` : "";
     try {
-      await this.app.vault.create(path, `---\nstatus: ${lane.status}\nrank: ${rank}\n---\n`);
+      await this.app.vault.create(path, `---\nstatus: ${lane.status}\nrank: ${rank}\n${tags}---\n`);
     } catch (e) {
       new Notice("Uraeda: the proposal was not added: " + (e && e.message ? e.message : e), 8000);
     }
   }
 
   renderCard(lane, card) {
+    const group = this.group(card);
     const el = lane.listEl.createDiv({
-      cls: "uraeda-card",
+      cls:
+        "uraeda-card" +
+        (group === 0 ? " is-due" : group === 1 ? " is-waiting" : "") +
+        (card.waits.length ? " is-blocked" : ""),
       attr: { tabindex: "0", role: "button", "data-path": card.path },
     });
     // A card with a branch or a Done button has a head line for them; one without has none, and its
     // menu button floats beside the title, so the card is only as tall as its title.
     const started = lane.status === "started";
-    const head = card.branch || started ? el.createDiv("uraeda-card-head") : null;
+    // With every tag shown, a card says its own.
+    const tags = this.filter ? [] : card.tags;
+    const head =
+      card.branch || started || tags.length || card.remind
+        ? el.createDiv("uraeda-card-head")
+        : null;
     if (head) {
-      if (card.branch) chip(head, "git-branch", card.branch, "is-branch");
-      head.createSpan("uraeda-spacer");
+      // The chips wrap within their box, and the buttons stay beside it.
+      const chips = head.createDiv("uraeda-card-chips");
+      if (card.remind)
+        chip(
+          chips,
+          group === 0 ? "bell-ring" : "calendar-clock",
+          shortDay(card.remind),
+          group === 0 ? "is-due" : "is-day",
+        );
+      for (const name of tags) chip(chips, "tag", name, "is-tag");
+      if (card.branch) chip(chips, "git-branch", card.branch, "is-branch");
     }
     const title = el.createDiv("uraeda-card-title");
     const button = (parent, cls, icon, label, text) => {
@@ -788,6 +1038,11 @@ class BoardView extends (BasesView ?? class {}) {
       this.menu(card).showAtMouseEvent(e);
     });
     title.appendText(card.title);
+    if (card.waits.length) {
+      const waits = el.createDiv("uraeda-card-waits");
+      setIcon(waits.createSpan("uraeda-card-waits-icon"), "lock");
+      waits.createSpan({ text: "Waits for " + card.waits.join(", ") });
+    }
     el.addEventListener("pointerdown", (e) => this.press(e, card, el, lane));
     el.addEventListener("click", (e) => {
       if (!this.suppress) this.app.workspace.openLinkText(card.path, "", Keymap.isModEvent(e));
@@ -833,6 +1088,39 @@ class BoardView extends (BasesView ?? class {}) {
     menu.addSeparator();
     menu.addItem((i) =>
       i
+        .setTitle("Tags…")
+        .setIcon("tag")
+        .onClick(() => new TagModal(this, card).open()),
+    );
+    menu.addItem((i) =>
+      i
+        .setTitle("Remind me…")
+        .setIcon("bell")
+        .onClick(() => new RemindModal(this, card).open()),
+    );
+    if (card.remind)
+      menu.addItem((i) =>
+        i
+          .setTitle("Clear reminder")
+          .setIcon("bell-off")
+          .onClick(() => this.setRemind(card, "")),
+      );
+    menu.addItem((i) =>
+      i
+        .setTitle("Blocked by…")
+        .setIcon("lock")
+        .onClick(() => new BlockerModal(this, card).open()),
+    );
+    if (card.blockedBy)
+      menu.addItem((i) =>
+        i
+          .setTitle("Unblock")
+          .setIcon("lock-open")
+          .onClick(() => this.edit(card, (fm) => delete fm.blocked_by)),
+      );
+    menu.addSeparator();
+    menu.addItem((i) =>
+      i
         .setTitle("Copy Obsidian vault URL")
         .setIcon("link")
         .onClick(() => this.copy(this.noteUrl(card), "the Obsidian URL")),
@@ -849,6 +1137,44 @@ class BoardView extends (BasesView ?? class {}) {
         ),
     );
     return menu;
+  }
+
+  /** Changes a card's frontmatter with `change`, and says so when it could not. */
+  async edit(card, change) {
+    try {
+      await this.app.fileManager.processFrontMatter(card.file, change);
+    } catch (e) {
+      new Notice("Uraeda: the card was not saved: " + (e && e.message ? e.message : e), 8000);
+    }
+  }
+
+  /**
+   * A card's tags, from `change` of the note's tags as they are when written, so an edit synced
+   * since the menu opened is kept: none, or a list, as Obsidian writes them.
+   */
+  setTags(card, change) {
+    return this.edit(card, (fm) => {
+      const tags = change(asTags(fm.tags));
+      if (!tags.length) delete fm.tags;
+      else fm.tags = tags;
+    });
+  }
+
+  /** A card's reminder: a day, or none. */
+  setRemind(card, day) {
+    return this.edit(card, (fm) => {
+      if (day) fm.remind = day;
+      else delete fm.remind;
+    });
+  }
+
+  /** Adds an entry to a card's `blocked_by`: a wikilink to a proposal, or plain words. */
+  addBlocker(card, entry) {
+    return this.edit(card, (fm) => {
+      const list = asList(fm.blocked_by);
+      if (!list.includes(entry)) list.push(entry);
+      fm.blocked_by = list;
+    });
   }
 
   /** The `obsidian://` link that opens a card's note in this vault. */
@@ -881,18 +1207,46 @@ class BoardView extends (BasesView ?? class {}) {
     this.moveTo(card, "done", "top");
   }
 
+  /**
+   * Moves a card to the top or the end of a column, among all its cards, the hidden ones too: a
+   * card marked done while one tag is shown is still the latest done when every tag is.
+   */
   moveTo(card, status, where) {
     const lane = this.lanes.find((l) => l.status === status);
     if (!lane) return;
-    const column = lane.cards.filter((c) => c !== card);
-    return this.place(card, status, where === "top" ? 0 : column.length);
+    const all = lane.all.filter((c) => c !== card);
+    return this.write(card, status, placeAt(all, card, where === "top" ? 0 : all.length));
   }
 
-  /** Puts a card at `index` of a column, its note and the ranks that change written. */
-  async place(card, status, index) {
+  /**
+   * The cards drawn next to a card's place that order it: those of its group, and for a card that
+   * waits for its day, of the same day, since a group is ordered by day before rank.
+   */
+  band(card) {
+    const group = this.group(card);
+    return group === 1 ? `1 ${card.remind}` : String(group);
+  }
+
+  /**
+   * Puts a card at `index` of a column as drawn. Its rank is chosen against every card of the
+   * column, the hidden ones too, between the drawn cards of its band around the place: a card lands
+   * within its band wherever it is dropped.
+   */
+  place(card, status, index) {
     const lane = this.lanes.find((l) => l.status === status);
-    const column = lane.cards.filter((c) => c !== card);
-    const ranks = placeAt(column, card, index);
+    const drawn = lane.cards.filter((c) => c !== card);
+    const band = this.band(card);
+    const mates = drawn.filter((c) => this.band(c) === band);
+    const k = drawn.slice(0, index).filter((c) => this.band(c) === band).length;
+    // Without a card of its band on a side, the drawn card there orders it.
+    const before = mates[k - 1] ?? (mates[k] ? null : drawn[index - 1]);
+    const after = mates[k] ?? (mates[k - 1] ? null : drawn[index]);
+    const all = lane.all.filter((c) => c !== card);
+    return this.write(card, status, placeAt(all, card, rankIndex(all, before, after)));
+  }
+
+  /** Writes a card's status and the ranks that change, drawn at once, before the notes' cache. */
+  async write(card, status, ranks) {
     const now = Date.now();
     for (const [c, rank] of ranks)
       this.pending.set(c.path, { status: c === card ? status : c.status, rank, at: now });
@@ -1138,6 +1492,145 @@ class BoardView extends (BasesView ?? class {}) {
   }
 }
 
+/**
+ * Sets a card's tags from a list: the board's tags, each added or removed by a tap, "No tag", and
+ * a new tag, typed.
+ */
+class TagModal extends SuggestModal {
+  constructor(board, card) {
+    super(board.app);
+    this.board = board;
+    this.card = card;
+    this.setPlaceholder("A tag to add or remove, or a new one");
+  }
+
+  getSuggestions(query) {
+    const q = asTags(query)[0] || "";
+    const has = this.card.tags;
+    const items = this.board.tags
+      .filter((name) => name.toLowerCase().includes(q.toLowerCase()))
+      .map((name) => ({ name, has: has.includes(name) }));
+    if (q && !this.board.tags.some((name) => name.toLowerCase() === q.toLowerCase()))
+      items.push({ name: q, fresh: true });
+    if (!q && has.length) items.push({ none: true });
+    return items;
+  }
+
+  renderSuggestion(item, el) {
+    el.addClass("uraeda-suggestion");
+    setIcon(
+      el.createSpan("uraeda-suggestion-icon"),
+      item.none ? "x" : item.fresh ? "plus" : item.has ? "check" : "tag",
+    );
+    el.createSpan({
+      text: item.none ? "No tag" : item.fresh ? `New tag #${item.name}` : `#${item.name}`,
+    });
+  }
+
+  onChooseSuggestion(item) {
+    if (item.none) return this.board.setTags(this.card, () => []);
+    this.board.setTags(this.card, (has) =>
+      has.includes(item.name) ? has.filter((name) => name !== item.name) : [...has, item.name],
+    );
+  }
+}
+
+/**
+ * What a card waits for: a proposal of the board that is not done, or the words typed, for
+ * something outside it.
+ */
+class BlockerModal extends SuggestModal {
+  constructor(board, card) {
+    super(board.app);
+    this.board = board;
+    this.card = card;
+    this.setPlaceholder("A proposal, or words for what it waits for");
+  }
+
+  getSuggestions(query) {
+    const q = query.trim();
+    const items = this.board.cards
+      .filter((c) => c.path !== this.card.path && c.status !== "done")
+      .filter((c) => c.title.toLowerCase().includes(q.toLowerCase()))
+      .sort((a, b) => a.title.localeCompare(b.title))
+      .map((c) => ({ card: c }));
+    if (q) items.push({ words: q });
+    return items;
+  }
+
+  renderSuggestion(item, el) {
+    el.addClass("uraeda-suggestion");
+    setIcon(
+      el.createSpan("uraeda-suggestion-icon"),
+      item.words ? "text-cursor-input" : "file-text",
+    );
+    el.createSpan({ text: item.words ? `Waits for “${item.words}”` : item.card.title });
+  }
+
+  onChooseSuggestion(item) {
+    const link = (c) => this.app.metadataCache.fileToLinktext(c.file, this.card.path, true);
+    this.board.addBlocker(this.card, item.words || `[[${link(item.card)}]]`);
+  }
+}
+
+/** The days a card's reminder takes: a button each, a day to pick, and the reminder cleared. */
+class RemindModal extends Modal {
+  constructor(board, card) {
+    super(board.app);
+    this.board = board;
+    this.card = card;
+  }
+
+  onOpen() {
+    const { contentEl, card, board } = this;
+    this.titleEl.setText("Remind me");
+    contentEl.addClass("uraeda-remind");
+    contentEl.createEl("p", {
+      cls: "uraeda-remind-what",
+      text: card.remind
+        ? `“${card.title}” comes back on ${shortDay(card.remind)}.`
+        : `“${card.title}” leaves the board until the day you choose.`,
+    });
+    const set = (day) => {
+      this.close();
+      board.setRemind(card, day);
+    };
+    const grid = contentEl.createDiv("uraeda-remind-days");
+    const choices = [
+      ["Tomorrow", dayFrom(1)],
+      ["In 3 days", dayFrom(3)],
+      ["In a week", dayFrom(7)],
+      ["In 2 weeks", dayFrom(14)],
+      ["In a month", dayFrom(0, 1)],
+    ];
+    for (const [label, day] of choices) {
+      const b = grid.createEl("button", { cls: "uraeda-remind-day" });
+      b.createSpan({ cls: "uraeda-remind-label", text: label });
+      b.createSpan({ cls: "uraeda-remind-date", text: shortDay(day) });
+      b.addEventListener("click", () => set(day));
+    }
+    const pick = contentEl.createDiv("uraeda-remind-pick");
+    pick.createEl("label", { text: "Another day", attr: { for: "uraeda-remind-input" } });
+    const input = pick.createEl("input", {
+      type: "date",
+      attr: { id: "uraeda-remind-input", min: dayFrom(1) },
+    });
+    input.value = card.remind || "";
+    const ok = pick.createEl("button", { cls: "mod-cta", text: "Set" });
+    ok.addEventListener("click", () => asDay(input.value) && set(asDay(input.value)));
+    if (card.remind) {
+      const clear = contentEl.createEl("button", { cls: "uraeda-remind-clear" });
+      setIcon(clear.createSpan(), "bell-off");
+      clear.createSpan({ text: "Clear reminder" });
+      clear.addEventListener("click", () => set(""));
+    }
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
 /** A project's folder name as a title: `go-coach` is `Go coach`. */
 function projectTitle(name) {
   const text = name.replace(/[-_]+/g, " ");
@@ -1197,8 +1690,13 @@ class HomeView extends ItemView {
     return this.contentEl.isShown();
   }
 
-  /** Projects with a proposal that is started, now, or next, by when a note of theirs last changed. */
+  /**
+   * Projects with a proposal that is started, now, or next, or whose reminder is due, by when a
+   * note of theirs last changed. A proposal that waits for its reminder's day is left out, and a
+   * due one comes first.
+   */
   projects() {
+    const today = dayFrom();
     const byName = new Map();
     for (const file of this.app.vault.getMarkdownFiles()) {
       const m = file.path.match(/^projects\/([^/]+)\/(.+)$/);
@@ -1208,13 +1706,12 @@ class HomeView extends ItemView {
       project.touched = Math.max(project.touched, file.stat.mtime);
       if (/^proposals\/[^/]+\.md$/.test(m[2])) project.proposals.push(proposal(this.app, file));
     }
-    const order = (c) => ACTIVE.indexOf(c.status);
+    const order = (c) => (due(c, today) ? -1 : ACTIVE.indexOf(c.status));
+    const active = (c) => due(c, today) || (order(c) >= 0 && !waiting(c, today));
     return [...byName.values()]
       .map((p) => ({
         ...p,
-        active: p.proposals
-          .filter((c) => order(c) >= 0)
-          .sort((a, b) => order(a) - order(b) || byRank(a, b)),
+        active: p.proposals.filter(active).sort((a, b) => order(a) - order(b) || byRank(a, b)),
       }))
       .filter((p) => p.active.length)
       .sort((a, b) => b.touched - a.touched);
@@ -1238,17 +1735,17 @@ class HomeView extends ItemView {
         : "Nothing is active",
     });
     if (this.plugin.base()) {
-      const waiting = head.createEl("button", { cls: "uraeda-home-waiting" });
-      setIcon(waiting.createSpan(), "inbox");
-      waiting.createSpan({ text: "What waits on you" });
-      waiting.addEventListener("click", () => this.plugin.open(""));
+      const asks = head.createEl("button", { cls: "uraeda-home-waiting" });
+      setIcon(asks.createSpan(), "inbox");
+      asks.createSpan({ text: "What waits on you" });
+      asks.addEventListener("click", () => this.plugin.open(""));
     }
     const grid = page.createDiv("uraeda-projects");
     projects.forEach((p, i) => this.renderProject(grid, p, i));
     if (!count)
       grid.createDiv({
         cls: "uraeda-home-empty",
-        text: "A project shows here when one of its proposals is now, next, or started.",
+        text: "A project shows here when one of its proposals is now, next, or started, or its reminder is due.",
       });
     contentEl.scrollTop = top;
   }
@@ -1260,8 +1757,15 @@ class HomeView extends ItemView {
     head.createSpan({ cls: "uraeda-project-name", text: projectTitle(project.name) });
     head.createSpan({ cls: "uraeda-project-time", text: ago(project.touched) });
     const counts = el.createDiv("uraeda-project-counts");
+    const reminders = project.active.filter((c) => c.remind).length;
+    if (reminders)
+      counts.createSpan({
+        cls: "uraeda-pill",
+        text: `${reminders} reminder${reminders === 1 ? "" : "s"}`,
+        attr: { "data-status": "due" },
+      });
     for (const status of ACTIVE) {
-      const n = project.active.filter((c) => c.status === status).length;
+      const n = project.active.filter((c) => c.status === status && !c.remind).length;
       if (n)
         counts.createSpan({
           cls: "uraeda-pill",
@@ -1271,8 +1775,13 @@ class HomeView extends ItemView {
     }
     const list = el.createEl("ul", "uraeda-project-list");
     for (const card of project.active.slice(0, 4)) {
-      const item = list.createEl("li", { attr: { "data-status": card.status } });
-      item.createSpan("uraeda-dot");
+      const reminded = Boolean(card.remind);
+      const item = list.createEl("li", {
+        cls: card.waits.length && !reminded ? "is-blocked" : "",
+        attr: { "data-status": reminded ? "due" : card.status },
+      });
+      if (reminded) setIcon(item.createSpan("uraeda-bell"), "bell-ring");
+      else item.createSpan("uraeda-dot");
       item.createSpan({ cls: "uraeda-project-item", text: card.title });
       item.addEventListener("click", (e) => {
         e.stopPropagation();

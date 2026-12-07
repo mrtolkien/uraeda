@@ -25,3 +25,9 @@ The findings behind each question, with their sources, are in git:
 - **Also in the wiki**: [Optional: each note this round wrote or changed that no line above links:
   [[wiki-note]]]
 - **Could not check**: [Optional: what was searched for and could not be found or reached]
+
+## Where it stopped
+
+[Only for a postponed feature, which its new proposal links: what is still open or unverified, and
+where the earlier work lives: the branch, its last commit before closing, and the paths of its
+rounds, spec, and rulings, read with `git show <commit>:<path>`.]

@@ -2,6 +2,8 @@
 discovery: medium
 status: next
 rank: 1
+blocked_by:
+  - "[[recurring-tasks]]"
 ---
 
 # Due date reminders

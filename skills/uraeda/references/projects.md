@@ -54,7 +54,9 @@ exist, whatever their status.
 
 Only when the human asks: "start the keyboard shortcuts proposal". The proposal is the one they
 name, in their notes, or the text they give in the session. The default branch gets no commit: the
-feature lives on its branch until it merges.
+feature lives on its branch until it merges. A note whose `remind` is still ahead, or that is
+blocked, as [proposals and priorities](notes.md#proposals-and-priorities) says, is named in one
+sentence first, with the day or what it waits for, and started if the human still asks.
 
 1. **Name it**: today's date and a slug of two words at most, `YYYY-MM-DD-<slug>`, like
    `2026-10-06-recurring-tasks`. Propose a slug from the proposal's title, and take the human's when
@@ -101,16 +103,20 @@ written so the next start does not begin from nothing.
    the old one with `-postponed` added, or the text in your last message without notes. It keeps the
    proposal's `discovery` level, its title, a **What** and a **Why**, and the human's words wherever
    they still hold. What their answers, notes, and reviews settled becomes part of the request, said
-   as they decided it, never as a question or an option. It ends with what is still open or
-   unverified, and where the earlier work lives: the branch, its last commit before the closing one,
-   and the paths of its rounds, spec, and rulings, read with `git show <commit>:<path>`. Its
-   `status` is the one the human names, `later` when they name none.
-2. **Mark the old note** `status: postponed`, in its frontmatter only.
-3. **Close the branch**: remove its dated folder and commit, `chore(<slug>): close for postponing`.
+   as they decided it, never as a question or an option. Its `status` is the one the human names,
+   `later` when they name none, and it keeps the old note's `tags`.
+2. **Write what was found apart**, as [proposals and priorities](notes.md#proposals-and-priorities)
+   says: a section **Where it stopped** in the feature's research recap, or a research note named
+   after the new proposal when the feature has no recap. It holds what is still open or unverified,
+   and where the earlier work lives: the branch, its last commit before the closing one, and the
+   paths of its rounds, spec, and rulings, read with `git show <commit>:<path>`. The new proposal
+   links it in one line. Without notes, it goes in your last message, after the proposal.
+3. **Mark the old note** `status: postponed`, in its frontmatter only.
+4. **Close the branch**: remove its dated folder and commit, `chore(<slug>): close for postponing`.
    A branch without its folder is no longer a feature, so no step resumes it in place of the new
    proposal. Its previous commit keeps every file. The branch is never merged: its code and its
    edits to the decisions never reach the default branch.
-4. **Remove the worktree**, never forced, and keep the branch. A session host's worktree is removed
+5. **Remove the worktree**, never forced, and keep the branch. A session host's worktree is removed
    through the host's command for that when it has one, and with git otherwise. The worktree you are
    in stays: give the human `git worktree remove <path>`.
 

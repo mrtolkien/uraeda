@@ -35,6 +35,7 @@ body.theme-dark {
   --u-idea: #cba6f7;
   --u-postponed: #9399b2;
   --u-done: #6f9d68;
+  --u-due: #fab387;
 }
 
 body.theme-light {
@@ -61,6 +62,7 @@ body.theme-light {
   --u-idea: #7b3fc2;
   --u-postponed: #6a6f85;
   --u-done: #5a8a52;
+  --u-due: #b8501b;
 }
 
 body.theme-dark,
@@ -225,11 +227,85 @@ body.uraeda-bg-tree:not(.is-mobile) .workspace-split.mod-root {
 
 /* ---- The board ---- */
 
+.uraeda-board-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* The chips above the columns: one tag's cards, and the cards that wait for their day. */
+.uraeda-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px 0;
+}
+
+.uraeda-filters.is-empty {
+  display: none;
+}
+
+button.uraeda-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--u-edge);
+  border-radius: 999px;
+  box-shadow: none;
+  background: var(--u-lane);
+  color: var(--u-ink);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  transition:
+    background 0.15s var(--u-ease),
+    color 0.15s var(--u-ease),
+    border-color 0.15s var(--u-ease);
+}
+
+button.uraeda-filter:hover {
+  background: var(--u-card-hover);
+}
+
+button.uraeda-filter.is-active {
+  border-color: var(--u-accent);
+  background: color-mix(in srgb, var(--u-accent) 22%, transparent);
+  color: var(--u-ink);
+  font-weight: 600;
+}
+
+button.uraeda-filter.is-waiting {
+  margin-left: auto;
+  color: var(--u-muted);
+}
+
+button.uraeda-filter.is-waiting.is-active {
+  color: var(--u-ink);
+}
+
+.uraeda-filter-icon {
+  display: inline-flex;
+}
+
+.uraeda-filter-count {
+  color: var(--u-muted);
+  font-weight: 500;
+}
+
+.uraeda-filter .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
 .uraeda-board {
   display: flex;
-  align-items: stretch;
+  /* A column as tall as the board, or taller with its cards: the board then scrolls down. */
+  align-items: flex-start;
   gap: 12px;
-  height: 100%;
+  flex: 1;
   min-height: 320px;
   padding: 14px;
   overflow: auto;
@@ -240,6 +316,10 @@ body.uraeda-bg-tree:not(.is-mobile) .workspace-split.mod-root {
 
 .uraeda-lane {
   flex: 0 0 272px;
+  /* A card's chips shrink to the column's width, rather than widening it. */
+  min-width: 0;
+  min-height: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -405,8 +485,13 @@ body.is-mobile .uraeda-add {
   margin-bottom: -2px;
 }
 
-.uraeda-spacer {
+.uraeda-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   flex: 1;
+  min-width: 0;
 }
 
 .uraeda-chip {
@@ -435,6 +520,144 @@ body.is-mobile .uraeda-add {
   white-space: nowrap;
 }
 
+.uraeda-chip.is-due {
+  font-weight: 600;
+  color: var(--u-ink);
+  background: color-mix(in srgb, var(--u-due) 30%, transparent);
+}
+
+.uraeda-chip.is-due .svg-icon {
+  color: var(--u-due);
+}
+
+/* A card that waits for its reminder's day, shown only when its chip is pressed. */
+.uraeda-card.is-waiting {
+  opacity: 0.62;
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+/* A card that waits for something: grey, at the bottom of its column, saying what it waits for. */
+.uraeda-card.is-blocked:not(.is-due) {
+  border-left-color: var(--u-postponed);
+  background: color-mix(in srgb, var(--u-card) 55%, transparent);
+  filter: grayscale(0.85);
+  opacity: 0.72;
+}
+
+.uraeda-card-waits {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.35;
+  color: var(--u-muted);
+  overflow-wrap: anywhere;
+}
+
+.uraeda-card-waits-icon {
+  display: inline-flex;
+  margin-top: 1px;
+}
+
+.uraeda-card-waits-icon .svg-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.uraeda-card.is-due {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 0 0 1px color-mix(in srgb, var(--u-due) 45%, transparent);
+}
+
+.uraeda-chip.is-tag {
+  flex: none;
+  color: var(--u-ink);
+  background: color-mix(in srgb, var(--u-accent) 16%, transparent);
+}
+
+/* The reminder's dialog: a button for each day, large enough for a finger. */
+.uraeda-remind-what {
+  margin-top: 0;
+  color: var(--text-muted);
+}
+
+.uraeda-remind-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+button.uraeda-remind-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  height: auto;
+  min-height: 52px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.uraeda-remind-label {
+  font-weight: 600;
+}
+
+.uraeda-remind-date {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.uraeda-remind-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.uraeda-remind-pick label {
+  flex-basis: 100%;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.uraeda-remind-pick input[type="date"] {
+  flex: 1;
+  min-width: 150px;
+  min-height: 40px;
+}
+
+.uraeda-remind-pick button {
+  min-height: 40px;
+}
+
+button.uraeda-remind-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  min-height: 40px;
+}
+
+button.uraeda-remind-clear .svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* The card menu's pickers: an icon before each choice. */
+.uraeda-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.uraeda-suggestion-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
 /* The board draws its own columns and order: a base's sort, group, and property controls do nothing here. */
 .workspace-leaf-content:has(.uraeda-board)
   :is(
@@ -447,6 +670,7 @@ body.is-mobile .uraeda-add {
 }
 
 button.uraeda-card-btn {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -707,6 +931,22 @@ li[data-status="now"] {
 li[data-status="next"] {
   --pill: var(--u-next);
 }
+.uraeda-pill[data-status="due"],
+li[data-status="due"] {
+  --pill: var(--u-due);
+}
+
+.uraeda-bell {
+  flex: none;
+  display: inline-flex;
+  /* As wide as a status's dot, so the titles line up. */
+  margin: 2px -3px 0;
+  color: var(--pill);
+}
+.uraeda-bell .svg-icon {
+  width: 14px;
+  height: 14px;
+}
 
 .uraeda-project-list {
   margin: 0;
@@ -737,6 +977,9 @@ li[data-status="next"] {
   margin-top: 7px;
   border-radius: 50%;
   background: var(--pill);
+}
+.uraeda-project-list li.is-blocked {
+  opacity: 0.6;
 }
 .uraeda-project-item {
   min-width: 0;
@@ -770,6 +1013,16 @@ li[data-status="next"] {
 
 /* ---- The phone ---- */
 
+body.is-mobile .uraeda-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 10px 10px 0;
+  scrollbar-width: none;
+}
+body.is-mobile button.uraeda-filter {
+  flex: none;
+  height: 40px;
+}
 body.is-mobile .uraeda-board {
   padding: 10px 10px 110px;
   gap: 10px;

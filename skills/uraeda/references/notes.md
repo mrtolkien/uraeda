@@ -61,22 +61,42 @@ A proposal is one note of `projects/<repository>/proposals/`, free form, from
 [the template](../assets/templates/notes/proposal.md): its title, a **What**, a **Why**, optional
 **Notes**, and the images it links beside it, in a folder of its own. Its frontmatter is the board:
 
-| Field       | Values                                 | Set by                                               |
-| ----------- | -------------------------------------- | ---------------------------------------------------- |
-| `discovery` | `low`, `medium`, `high`                | the human: how far the research goes                 |
-| `status`    | `idea`, `later`, `next`, `now`         | the human                                            |
-| `status`    | `started`, `postponed`, `done`         | the agent that starts, postpones, or finds it merged |
-| `rank`      | a number, lowest first within a status | the human                                            |
-| `branch`    | the feature's branch, once started     | the agent that starts it                             |
+| Field        | Values                                 | Set by                                               |
+| ------------ | -------------------------------------- | ---------------------------------------------------- |
+| `discovery`  | `low`, `medium`, `high`                | the human: how far the research goes                 |
+| `status`     | `idea`, `later`, `next`, `now`         | the human                                            |
+| `status`     | `started`, `postponed`, `done`         | the agent that starts, postpones, or finds it merged |
+| `rank`       | a number, lowest first within a status | the human                                            |
+| `branch`     | the feature's branch, once started     | the agent that starts it                             |
+| `tags`       | any tags, Obsidian's own property      | the human: `tags: [chat, files]`                     |
+| `remind`     | a day, `2026-12-14`                    | the human: it leaves the board until that day        |
+| `blocked_by` | a list of wikilinks and plain words    | the human: `["[[New key]]", NSH 0.9.0 release]`      |
 
 A notes app shows them as a board: an Obsidian base with a column per `status`, cards ordered by
 `rank`, which the human sets by dragging and never reads. No file lists the priorities: the
-proposals' fields are the list.
+proposals' fields are the list. Any `tags` filter the board, which shows all the cards or one tag's.
+A proposal with a `remind` in the future waits off the board until that day, then comes back at the
+top of its column. A proposal is blocked while an entry of `blocked_by` links a proposal that is not
+`done`, links no note, or is plain words, for something outside the notes: it sits grey at the
+bottom of its column.
+
+Asked what is next, an agent names proposals of `now`, then `next`, by `rank`, and none that waits
+for its reminder's day or that is blocked. Asked to start one of those, it says so first, in one
+sentence, with the day or what it waits for, and starts it if the human still asks.
 
 An agent edits only a proposal note's frontmatter, in three cases only: `status: started` and
 `branch` when it [starts](projects.md#starting-a-feature) the feature, `status: postponed` when it
 [postpones](projects.md#postponing-or-dropping-a-feature) it, and `status: done` when it finds the
 feature's record on the default branch and the note still `started`. The human's words never change.
+
+**A proposal says what to build, not what an agent found.** A proposal an agent writes for the
+human, a postponed feature's note, a follow-up, or one item split out of another, says what a person
+can do and why, and keeps the human's own words. What the agent found goes to a note of
+`projects/<repository>/research/`, which the proposal links in one line: what exists in the code,
+the questions still open, measures, and where the earlier work lives. That note is the feature's
+[recap](#the-research-recap) when it has one, or a note named after the proposal, and the proposals
+of one area may share one. A finding written into a proposal hides the few lines that say what to
+build, and outlives the branch it points to.
 
 ## The inbox
 
@@ -263,4 +283,7 @@ holds the detail.
 - **Every note the round wrote or changed is linked**, as a wikilink, where the recap says what was
   learned from it. A note that fits no sentence is listed in its round's section.
 - **Readable alone**, by someone who has not read the proposal that day: no term the wiki's notes
-  coined, no file path beyond the discovery file's.
+  coined, no file path beyond the discovery file's, save **Where it stopped**.
+- **A postponed feature's recap ends with Where it stopped**: what is still open or unverified, and
+  where the earlier work lives, as [postponing](projects.md#postponing-or-dropping-a-feature) says.
+  Its proposal links the recap, and holds none of it.
