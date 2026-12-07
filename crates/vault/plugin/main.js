@@ -509,7 +509,36 @@ function proposal(app, file, pending) {
     branch: fm.branch ? String(fm.branch) : "",
     apps: asList(fm.app),
     remind: asDay(fm.remind),
+    ...blockers(app, file, asList(fm.blocked_by)),
   };
+}
+
+const WIKILINK = /^\[\[([^\]|#^]+)[^\]|]*(?:\|([^\]]*))?\]\]$/;
+
+/**
+ * What a card waits for, from its `blocked_by`: `blockedBy`, whether it has any entry, and `waits`,
+ * the entries that still block it, as the board says them. A wikilink to a proposal blocks while
+ * that proposal is not done, and one to no note still blocks; plain words block until removed.
+ */
+function blockers(app, file, entries) {
+  const waits = [];
+  for (const entry of entries) {
+    const link = entry.match(WIKILINK);
+    if (!link) {
+      waits.push(entry);
+      continue;
+    }
+    const target = app.metadataCache.getFirstLinkpathDest(link[1].trim(), file.path);
+    const status = target && app.metadataCache.getFileCache(target)?.frontmatter?.status;
+    if (
+      String(status ?? "")
+        .trim()
+        .toLowerCase() === "done"
+    )
+      continue;
+    waits.push((link[2] || target?.basename || link[1]).trim());
+  }
+  return { blockedBy: entries.length > 0, waits };
 }
 
 /** A day as a note writes it, `2026-12-14`, from a field: an empty text when it holds none. */
@@ -784,13 +813,14 @@ class BoardView extends (BasesView ?? class {}) {
   }
 
   /**
-   * Where a shown card sits in its column, a group before another: a due reminder first, then the
-   * cards that wait for their day, when shown, then the rest.
+   * Where a shown card sits in its column, a group before another: a due reminder first, blocked or
+   * not, then the cards that wait for their day, when shown, then the rest, and the blocked cards
+   * last.
    */
   group(card) {
     if (due(card, this.today)) return 0;
     if (waiting(card, this.today)) return 1;
-    return 2;
+    return card.waits.length ? 3 : 2;
   }
 
   /** The order within a group: the waiting cards by their day, the others by rank. */
@@ -938,7 +968,10 @@ class BoardView extends (BasesView ?? class {}) {
   renderCard(lane, card) {
     const group = this.group(card);
     const el = lane.listEl.createDiv({
-      cls: "uraeda-card" + (group === 0 ? " is-due" : group === 1 ? " is-waiting" : ""),
+      cls:
+        "uraeda-card" +
+        (group === 0 ? " is-due" : group === 1 ? " is-waiting" : "") +
+        (card.waits.length ? " is-blocked" : ""),
       attr: { tabindex: "0", role: "button", "data-path": card.path },
     });
     // A card with a branch or a Done button has a head line for them; one without has none, and its
@@ -983,6 +1016,11 @@ class BoardView extends (BasesView ?? class {}) {
       this.menu(card).showAtMouseEvent(e);
     });
     title.appendText(card.title);
+    if (card.waits.length) {
+      const waits = el.createDiv("uraeda-card-waits");
+      setIcon(waits.createSpan("uraeda-card-waits-icon"), "lock");
+      waits.createSpan({ text: "Waits for " + card.waits.join(", ") });
+    }
     el.addEventListener("pointerdown", (e) => this.press(e, card, el, lane));
     el.addEventListener("click", (e) => {
       if (!this.suppress) this.app.workspace.openLinkText(card.path, "", Keymap.isModEvent(e));
@@ -1045,6 +1083,19 @@ class BoardView extends (BasesView ?? class {}) {
           .setIcon("bell-off")
           .onClick(() => this.setRemind(card, "")),
       );
+    menu.addItem((i) =>
+      i
+        .setTitle("Blocked by…")
+        .setIcon("lock")
+        .onClick(() => new BlockerModal(this, card).open()),
+    );
+    if (card.blockedBy)
+      menu.addItem((i) =>
+        i
+          .setTitle("Unblock")
+          .setIcon("lock-open")
+          .onClick(() => this.edit(card, (fm) => delete fm.blocked_by)),
+      );
     menu.addSeparator();
     menu.addItem((i) =>
       i
@@ -1088,6 +1139,15 @@ class BoardView extends (BasesView ?? class {}) {
     return this.edit(card, (fm) => {
       if (day) fm.remind = day;
       else delete fm.remind;
+    });
+  }
+
+  /** Adds an entry to a card's `blocked_by`: a wikilink to a proposal, or plain words. */
+  addBlocker(card, entry) {
+    return this.edit(card, (fm) => {
+      const list = asList(fm.blocked_by);
+      if (!list.includes(entry)) list.push(entry);
+      fm.blocked_by = list;
     });
   }
 
@@ -1431,6 +1491,45 @@ class AppModal extends SuggestModal {
   }
 }
 
+/**
+ * What a card waits for: a proposal of the board that is not done, or the words typed, for
+ * something outside it.
+ */
+class BlockerModal extends SuggestModal {
+  constructor(board, card) {
+    super(board.app);
+    this.board = board;
+    this.card = card;
+    this.setPlaceholder("A proposal, or words for what it waits for");
+  }
+
+  getSuggestions(query) {
+    const q = query.trim();
+    const items = this.board.cards
+      .filter((c) => c.path !== this.card.path && c.status !== "done")
+      .filter((c) => c.title.toLowerCase().includes(q.toLowerCase()))
+      .sort((a, b) => a.title.localeCompare(b.title))
+      .map((c) => ({ card: c }));
+    if (q && !items.some((i) => i.card.title.toLowerCase() === q.toLowerCase()))
+      items.push({ words: q });
+    return items;
+  }
+
+  renderSuggestion(item, el) {
+    el.addClass("uraeda-suggestion");
+    setIcon(
+      el.createSpan("uraeda-suggestion-icon"),
+      item.words ? "text-cursor-input" : "file-text",
+    );
+    el.createSpan({ text: item.words ? `Waits for “${item.words}”` : item.card.title });
+  }
+
+  onChooseSuggestion(item) {
+    const link = (c) => this.app.metadataCache.fileToLinktext(c.file, this.card.path, true);
+    this.board.addBlocker(this.card, item.words || `[[${link(item.card)}]]`);
+  }
+}
+
 /** The days a card's reminder takes: a button each, a day to pick, and the reminder cleared. */
 class RemindModal extends Modal {
   constructor(board, card) {
@@ -1636,6 +1735,7 @@ class HomeView extends ItemView {
     for (const card of project.active.slice(0, 4)) {
       const reminded = Boolean(card.remind);
       const item = list.createEl("li", {
+        cls: card.waits.length && !reminded ? "is-blocked" : "",
         attr: { "data-status": reminded ? "due" : card.status },
       });
       if (reminded) setIcon(item.createSpan("uraeda-bell"), "bell-ring");

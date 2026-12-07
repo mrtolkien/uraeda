@@ -527,6 +527,34 @@ body.is-mobile .uraeda-add {
   border-left-style: solid;
 }
 
+/* A card that waits for something: grey, at the bottom of its column, saying what it waits for. */
+.uraeda-card.is-blocked:not(.is-due) {
+  border-left-color: var(--u-postponed);
+  background: color-mix(in srgb, var(--u-card) 55%, transparent);
+  filter: grayscale(0.85);
+  opacity: 0.72;
+}
+
+.uraeda-card-waits {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.35;
+  color: var(--u-muted);
+  overflow-wrap: anywhere;
+}
+
+.uraeda-card-waits-icon {
+  display: inline-flex;
+  margin-top: 1px;
+}
+
+.uraeda-card-waits-icon .svg-icon {
+  width: 12px;
+  height: 12px;
+}
+
 .uraeda-card.is-due {
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.18),
@@ -937,6 +965,9 @@ li[data-status="due"] {
   margin-top: 7px;
   border-radius: 50%;
   background: var(--pill);
+}
+.uraeda-project-list li.is-blocked {
+  opacity: 0.6;
 }
 .uraeda-project-item {
   min-width: 0;
