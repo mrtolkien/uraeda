@@ -31,18 +31,19 @@ explained in the bodies of the commits that make them. None binds future work: t
 ## R3: Where the waiting cards show, and what the chips count
 
 - **Decision**: a press on "N waiting" shows the waiting cards below the due ones at the top of
-  their columns, dimmed, the soonest day first. The press is not kept: the board opens with them
-  hidden. An app's chip counts its cards that are not done, the waiting and blocked ones included,
-  and "N waiting" counts those of the chosen app.
+  their columns, dimmed, the soonest day first, and a drag orders only the cards of the same day.
+  The press is not kept: the board opens with them hidden, and it is let go when no card waits. An
+  app's chip counts its cards that are not done, the waiting and blocked ones included, and "N
+  waiting" counts those of the chosen app.
 - **Rationale**: the top is where a waiting card comes back on its day. The proposal asks the app's
   count to be "its cards that are not done".
 - **Where**: `group`, `order`, and `renderFilters` in [`main.js`](/crates/vault/plugin/main.js).
 
 ## R4: The home's reminders and blockers
 
-- **Decision**: the home lists a due reminder first, with a bell and a "1 reminder" pill, and the
-  status pills count the other cards. It leaves out a card that waits for its day, and dims a
-  blocked one.
+- **Decision**: the home lists a due reminder first, with a bell and a "1 reminder" pill, done
+  cards' too, and the status pills count the other cards. It leaves out a card that waits for its
+  day, and dims a blocked one.
 - **Rationale**: the proposal says a due reminder makes a project active and names its card. A card
   hidden from the board until its day is hidden from the home too.
 - **Where**: `HomeView.projects` in [`main.js`](/crates/vault/plugin/main.js).
@@ -53,3 +54,15 @@ explained in the bodies of the commits that make them. None binds future work: t
   light one, a colour no column uses.
 - **Rationale**: the green of "Now" would read as a column's colour, not as a call to look.
 - **Where**: `--u-due` in [`styles.css`](/crates/vault/plugin/styles.css).
+
+## R6: A done card waits for nothing, and a card lands within its own group
+
+- **Decision**: a done card's `blocked_by` is ignored: it is never grey or at the bottom of Done,
+  though "Unblock" still clears the list. Its reminder still works, as a follow-up. A card dragged
+  among cards of another group, a blocked card among ready ones, lands at the edge of its own group
+  nearest the drop. "Move to" and "Mark done" place a card at the end or the top of the whole
+  column, hidden cards included.
+- **Rationale**: the column's order is due, then waiting, then ready, then blocked, so a rank chosen
+  against another group's cards would not show where it was dropped. A card marked done while one
+  app is shown must still be the latest done with every app shown.
+- **Where**: `proposal`, `band`, `place`, and `moveTo` in [`main.js`](/crates/vault/plugin/main.js).

@@ -482,8 +482,13 @@ body.is-mobile .uraeda-add {
   margin-bottom: -2px;
 }
 
-.uraeda-spacer {
+.uraeda-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   flex: 1;
+  min-width: 0;
 }
 
 .uraeda-chip {
@@ -1013,7 +1018,7 @@ body.is-mobile .uraeda-filters {
 }
 body.is-mobile button.uraeda-filter {
   flex: none;
-  height: 34px;
+  height: 40px;
 }
 body.is-mobile .uraeda-board {
   padding: 10px 10px 110px;

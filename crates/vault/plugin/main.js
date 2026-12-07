@@ -509,7 +509,9 @@ function proposal(app, file, pending) {
     branch: fm.branch ? String(fm.branch) : "",
     apps: asList(fm.app),
     remind: asDay(fm.remind),
-    ...blockers(app, file, asList(fm.blocked_by)),
+    // A done proposal waits for nothing.
+    ...blockers(app, file, status === "done" ? [] : asList(fm.blocked_by)),
+    blockedBy: asList(fm.blocked_by).length > 0,
   };
 }
 
@@ -543,8 +545,15 @@ function blockers(app, file, entries) {
 
 /** A day as a note writes it, `2026-12-14`, from a field: an empty text when it holds none. */
 function asDay(value) {
-  const m = String(value ?? "").match(/^\s*(\d{4}-\d{2}-\d{2})/);
-  return m ? m[1] : "";
+  const two = (n) => String(n).padStart(2, "0");
+  if (value instanceof Date && !isNaN(value))
+    return `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`;
+  const m = String(value ?? "").match(/^\s*(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/);
+  if (!m) return "";
+  // A day that no calendar has, `2026-02-31`, is none: it would show as one day and be due another.
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  if (d.getMonth() !== +m[2] - 1 || d.getDate() !== +m[3]) return "";
+  return `${m[1]}-${two(m[2])}-${two(m[3])}`;
 }
 
 /** A day on this device, `days` after today, as a note writes it. */
@@ -774,7 +783,8 @@ class BoardView extends (BasesView ?? class {}) {
     this.cards = cards;
     this.apps = [...new Set(cards.flatMap((c) => c.apps))].sort((a, b) => a.localeCompare(b));
     const chosen = this.chosen();
-    this.filter = chosen === NO_APP || this.apps.includes(chosen) ? chosen : "";
+    const bare = this.apps.length && cards.some((c) => !c.apps.length);
+    this.filter = (chosen === NO_APP && bare) || this.apps.includes(chosen) ? chosen : "";
     const shown = (c) => this.inFilter(c);
     const lane = (status, label, droppable, all) => ({
       status,
@@ -870,7 +880,8 @@ class BoardView extends (BasesView ?? class {}) {
       if (count !== null) b.createSpan({ cls: "uraeda-filter-count", text: String(count) });
       b.addEventListener("click", () => this.choose(value));
     }
-    if (!later) return;
+    // With no card waiting, the next reminder set hides its card again.
+    if (!later) return (this.showWaiting = false);
     const b = el.createEl("button", {
       cls: "uraeda-filter is-waiting" + (this.showWaiting ? " is-active" : ""),
       attr: { "aria-pressed": String(this.showWaiting) },
@@ -984,16 +995,17 @@ class BoardView extends (BasesView ?? class {}) {
         ? el.createDiv("uraeda-card-head")
         : null;
     if (head) {
+      // The chips wrap within their box, and the buttons stay beside it.
+      const chips = head.createDiv("uraeda-card-chips");
       if (card.remind)
         chip(
-          head,
+          chips,
           group === 0 ? "bell-ring" : "calendar-clock",
           shortDay(card.remind),
           group === 0 ? "is-due" : "is-day",
         );
-      for (const name of apps) chip(head, "layers", name, "is-app");
-      if (card.branch) chip(head, "git-branch", card.branch, "is-branch");
-      head.createSpan("uraeda-spacer");
+      for (const name of apps) chip(chips, "layers", name, "is-app");
+      if (card.branch) chip(chips, "git-branch", card.branch, "is-branch");
     }
     const title = el.createDiv("uraeda-card-title");
     const button = (parent, cls, icon, label, text) => {
@@ -1126,9 +1138,13 @@ class BoardView extends (BasesView ?? class {}) {
     }
   }
 
-  /** A card's apps: none, one written as a word, or a list. */
-  setApps(card, apps) {
+  /**
+   * A card's apps, from `change` of the note's apps as they are when written, so an edit synced
+   * since the menu opened is kept: none, one written as a word, or a list.
+   */
+  setApps(card, change) {
     return this.edit(card, (fm) => {
+      const apps = change(asList(fm.app));
       if (!apps.length) delete fm.app;
       else fm.app = apps.length === 1 ? apps[0] : apps;
     });
@@ -1181,26 +1197,46 @@ class BoardView extends (BasesView ?? class {}) {
     this.moveTo(card, "done", "top");
   }
 
+  /**
+   * Moves a card to the top or the end of a column, among all its cards, the hidden ones too: a
+   * card marked done while one app is shown is still the latest done when every app is.
+   */
   moveTo(card, status, where) {
     const lane = this.lanes.find((l) => l.status === status);
     if (!lane) return;
-    const column = lane.cards.filter((c) => c !== card);
-    return this.place(card, status, where === "top" ? 0 : column.length);
+    const all = lane.all.filter((c) => c !== card);
+    return this.write(card, status, placeAt(all, card, where === "top" ? 0 : all.length));
   }
 
   /**
-   * Puts a card at `index` of a column as drawn, its note and the ranks that change written. Its
-   * rank is chosen against every card of the column, the hidden ones too, between the drawn cards
-   * of its group around the place.
+   * The cards drawn next to a card's place that order it: those of its group, and for a card that
+   * waits for its day, of the same day, since a group is ordered by day before rank.
    */
-  async place(card, status, index) {
+  band(card) {
+    const group = this.group(card);
+    return group === 1 ? `1 ${card.remind}` : String(group);
+  }
+
+  /**
+   * Puts a card at `index` of a column as drawn. Its rank is chosen against every card of the
+   * column, the hidden ones too, between the drawn cards of its band around the place: a card lands
+   * within its band wherever it is dropped.
+   */
+  place(card, status, index) {
     const lane = this.lanes.find((l) => l.status === status);
     const drawn = lane.cards.filter((c) => c !== card);
-    const group = this.group(card);
-    const mates = drawn.filter((c) => this.group(c) === group);
-    const k = drawn.slice(0, index).filter((c) => this.group(c) === group).length;
+    const band = this.band(card);
+    const mates = drawn.filter((c) => this.band(c) === band);
+    const k = drawn.slice(0, index).filter((c) => this.band(c) === band).length;
+    // Without a card of its band on a side, the drawn card there orders it.
+    const before = mates[k - 1] ?? (mates[k] ? null : drawn[index - 1]);
+    const after = mates[k] ?? (mates[k - 1] ? null : drawn[index]);
     const all = lane.all.filter((c) => c !== card);
-    const ranks = placeAt(all, card, rankIndex(all, mates[k - 1], mates[k]));
+    return this.write(card, status, placeAt(all, card, rankIndex(all, before, after)));
+  }
+
+  /** Writes a card's status and the ranks that change, drawn at once, before the notes' cache. */
+  async write(card, status, ranks) {
     const now = Date.now();
     for (const [c, rank] of ranks)
       this.pending.set(c.path, { status: c === card ? status : c.status, rank, at: now });
@@ -1482,12 +1518,10 @@ class AppModal extends SuggestModal {
   }
 
   onChooseSuggestion(item) {
-    const has = this.card.apps;
-    if (item.none) return this.board.setApps(this.card, []);
-    const apps = has.includes(item.name)
-      ? has.filter((name) => name !== item.name)
-      : [...has, item.name];
-    this.board.setApps(this.card, apps);
+    if (item.none) return this.board.setApps(this.card, () => []);
+    this.board.setApps(this.card, (has) =>
+      has.includes(item.name) ? has.filter((name) => name !== item.name) : [...has, item.name],
+    );
   }
 }
 
@@ -1510,8 +1544,7 @@ class BlockerModal extends SuggestModal {
       .filter((c) => c.title.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => a.title.localeCompare(b.title))
       .map((c) => ({ card: c }));
-    if (q && !items.some((i) => i.card.title.toLowerCase() === q.toLowerCase()))
-      items.push({ words: q });
+    if (q) items.push({ words: q });
     return items;
   }
 
@@ -1664,8 +1697,7 @@ class HomeView extends ItemView {
       if (/^proposals\/[^/]+\.md$/.test(m[2])) project.proposals.push(proposal(this.app, file));
     }
     const order = (c) => (due(c, today) ? -1 : ACTIVE.indexOf(c.status));
-    const active = (c) =>
-      c.status !== "done" && (due(c, today) || (order(c) >= 0 && !waiting(c, today)));
+    const active = (c) => due(c, today) || (order(c) >= 0 && !waiting(c, today));
     return [...byName.values()]
       .map((p) => ({
         ...p,
@@ -1693,10 +1725,10 @@ class HomeView extends ItemView {
         : "Nothing is active",
     });
     if (this.plugin.base()) {
-      const waiting = head.createEl("button", { cls: "uraeda-home-waiting" });
-      setIcon(waiting.createSpan(), "inbox");
-      waiting.createSpan({ text: "What waits on you" });
-      waiting.addEventListener("click", () => this.plugin.open(""));
+      const asks = head.createEl("button", { cls: "uraeda-home-waiting" });
+      setIcon(asks.createSpan(), "inbox");
+      asks.createSpan({ text: "What waits on you" });
+      asks.addEventListener("click", () => this.plugin.open(""));
     }
     const grid = page.createDiv("uraeda-projects");
     projects.forEach((p, i) => this.renderProject(grid, p, i));

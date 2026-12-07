@@ -77,8 +77,8 @@ A notes app shows them as a board: an Obsidian base with a column per `status`, 
 proposals' fields are the list. A project of several apps names them in `app`, and the board shows
 one app's cards at a time. A proposal with a `remind` in the future waits off the board until that
 day, then comes back at the top of its column. A proposal is blocked while an entry of `blocked_by`
-links a proposal that is not `done`, or is plain words, for something outside the notes: it sits
-grey at the bottom of its column.
+links a proposal that is not `done`, links no note, or is plain words, for something outside the
+notes: it sits grey at the bottom of its column.
 
 Asked what is next, an agent names proposals of `now`, then `next`, by `rank`, and none that waits
 for its reminder's day or that is blocked. Asked to start one of those, it says so first, in one
