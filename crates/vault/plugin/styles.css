@@ -302,7 +302,8 @@ button.uraeda-filter.is-waiting.is-active {
 
 .uraeda-board {
   display: flex;
-  align-items: stretch;
+  /* A column as tall as the board, or taller with its cards: the board then scrolls down. */
+  align-items: flex-start;
   gap: 12px;
   flex: 1;
   min-height: 320px;
@@ -317,6 +318,8 @@ button.uraeda-filter.is-waiting.is-active {
   flex: 0 0 272px;
   /* A card's chips shrink to the column's width, rather than widening it. */
   min-width: 0;
+  min-height: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 8px;
