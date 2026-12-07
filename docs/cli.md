@@ -175,10 +175,24 @@ in progress in its worktrees, to read: `ura serve` makes those links again as wo
   on the middle of another merges them: after a confirmation, the dropped note's name is added as a
   heading of the first level at the end of the other note, its content below, and the dropped note
   goes to the trash. Its frontmatter is not carried over. A started card has a **Done** button, and
-  every card a **⋯** menu to open it or move it to a column.
+  every card a **⋯** menu to open it, move it to a column, or set the three fields below.
+- **Apps**: a project of several apps names a proposal's in `app: files`, or `app: [chat, files]`.
+  Chips above the columns show all the cards, one app's with its count of cards not done, or those
+  with no app. Each device keeps its choice for each board. With one app chosen, the **+** of a
+  column gives the new note that app. **App…** in a card's menu adds or removes one.
+- **Reminders**: `remind: 2026-12-14` takes a card off the board until that day. The chip "3
+  waiting" shows the cards that wait, dimmed, each with its day. From that day, the card is back at
+  the top of its column with a bell, until you clear the reminder. **Remind me…** offers tomorrow,
+  in 3 days, in a week, in 2 weeks, in a month, or a day to pick.
+- **Blockers**: `blocked_by` lists what a card waits for: a link to another proposal,
+  `"[[New key]]"`, or words, `NSH 0.9.0 release`. A blocked card is grey at the bottom of its
+  column, and says what it waits for. It is free again once every linked proposal is done and no
+  words are left. **Blocked by…** picks a proposal or takes words, and **Unblock** clears the list.
+  A blocked card whose reminder is due shows at the top.
 - **The home**: a new tab opens the home, which lists the projects with a proposal that is started,
-  now, or next, the latest touched first. A project opens its board. The plugin's settings turn it
-  off ("Home in new tabs"), and the command "Uraeda: Open home" opens it anywhere.
+  now, or next, or whose reminder is due, the latest touched first. A due reminder comes first, with
+  a bell, and a card that waits for its day is left out. A project opens its board. The plugin's
+  settings turn it off ("Home in new tabs"), and the command "Uraeda: Open home" opens it anywhere.
 - **The look**: the plugin carries the vault's look, a mossy background with frosted panes, to every
   device, over any Obsidian theme.
 - **What travels**: every file of the vault, both ways, but hidden ones: each device keeps its own

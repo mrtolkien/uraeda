@@ -204,7 +204,8 @@ not started yet with their priority, and what agents write: a wiki, and a one-pa
 per feature. Any notes app that keeps plain Markdown files works. The skill's
 [Notes](../skills/uraeda/references/notes.md) lays out an Obsidian vault: `inbox/`, a `wiki/` the
 agents write, and `projects/<repository>/` with its `proposals/` and `research/`. A proposal's
-frontmatter, `status` and `rank`, makes a board of them.
+frontmatter, `status` and `rank`, makes a board of them. `app` says which app of the project it
+belongs to, `remind` takes it off the board until a day, and `blocked_by` says what it waits for.
 
 A feature enters git when it starts: the agent copies its proposal, unchanged, as the first commit
 of its branch, and sets the note `started`. With `ura`, the vault is one folder for every
