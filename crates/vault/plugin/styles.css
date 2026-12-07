@@ -315,6 +315,8 @@ button.uraeda-filter.is-waiting.is-active {
 
 .uraeda-lane {
   flex: 0 0 272px;
+  /* A card's chips shrink to the column's width, rather than widening it. */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -562,6 +564,7 @@ body.is-mobile .uraeda-add {
 }
 
 .uraeda-chip.is-app {
+  flex: none;
   color: var(--u-ink);
   background: color-mix(in srgb, var(--u-accent) 16%, transparent);
 }
@@ -659,6 +662,7 @@ button.uraeda-remind-clear .svg-icon {
 }
 
 button.uraeda-card-btn {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
