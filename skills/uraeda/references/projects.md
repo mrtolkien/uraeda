@@ -104,7 +104,7 @@ written so the next start does not begin from nothing.
    proposal's `discovery` level, its title, a **What** and a **Why**, and the human's words wherever
    they still hold. What their answers, notes, and reviews settled becomes part of the request, said
    as they decided it, never as a question or an option. Its `status` is the one the human names,
-   `later` when they name none, and it keeps the old note's `app`.
+   `later` when they name none, and it keeps the old note's `tags`.
 2. **Write what was found apart**, as [proposals and priorities](notes.md#proposals-and-priorities)
    says: a section **Where it stopped** in the feature's research recap, or a research note named
    after the new proposal when the feature has no recap. It holds what is still open or unverified,

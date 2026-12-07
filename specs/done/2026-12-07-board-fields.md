@@ -4,7 +4,7 @@ finished: 2026-12-07
 pull-request: https://github.com/mrtolkien/uraeda/pull/132
 ---
 
-# Record: The board knows apps, reminders, and blockers
+# Record: The board knows tags, reminders, and blockers
 
 > [!NOTE]
 >
@@ -25,15 +25,15 @@ planning session from those words, and approved with the change.
 
 ## Behaviour
 
-- **`app`**: a proposal names its app, `app: files`, or a list, `app: [chat, files]`. Chips above
-  the columns choose "All", one app, with its count of cards not done, or "No app", shown while a
-  card has none. Each device keeps its choice for each board, in the plugin's `data.json` under
-  `boards`, keyed by the board's path, never in `Board.base`. A choice that matches nothing falls
-  back to "All". With "All", a card shows its apps as chips; with one app, the `+` of a column gives
-  the new note that app. "App…" in a card's menu adds or removes an app, or a new one typed, against
-  the note as it is when written.
+- **`tags`**: a proposal takes any tags in Obsidian's own property, `tags: [chat, files]`, each read
+  without its `#`. Chips above the columns choose "All", one tag, with its count of cards not done,
+  or "No tag", shown while a card has none. Each device keeps its choice for each board, in the
+  plugin's `data.json` under `boards`, keyed by the board's path, never in `Board.base`. A choice
+  that matches nothing falls back to "All". With "All", a card shows its tags as chips; with one
+  tag, the `+` of a column gives the new note that tag. "Tags…" in a card's menu adds or removes a
+  tag, or a new one typed, a space written as a dash, against the note as it is when written.
 - **`remind`**: `remind: 2026-12-14` hides a card until that day, a day of this device. "N waiting"
-  counts the waiting cards of the chosen app, and a press shows them, dimmed, under the due ones,
+  counts the waiting cards of the chosen tag, and a press shows them, dimmed, under the due ones,
   the soonest day first; the press is not kept, and is let go when no card waits. From its day, a
   card is at the top of its column with a bell and its day, until the human clears or moves the
   reminder. "Remind me…" offers tomorrow, in 3 days, in a week, in 2 weeks, in a month (the last day
@@ -67,12 +67,12 @@ planning session from those words, and approved with the change.
 
 Everything is in the Obsidian plugin, [`main.js`](/crates/vault/plugin/main.js) and
 [`styles.css`](/crates/vault/plugin/styles.css), which `ura` embeds. `proposal` reads a note's
-fields with `asList`, `asDay`, and `blockers`; `waiting` and `due` compare days as text from
-`dayFrom`. `BoardView.render` builds each lane with `all`, every card of its status by rank, and
-`cards`, the drawn ones, sorted by `group` and `order`. `place` maps a drop to a rank through `band`
-and `rankIndex`, then `placeAt`; `moveTo` uses `placeAt` on `all` directly; both end in `write`. The
-pickers are `AppModal` and `BlockerModal`, Obsidian `SuggestModal`s, and `RemindModal`, a `Modal`.
-`ura vault check` already read a frontmatter wikilink as the text's, line by line:
+fields with `asList`, `asTags`, `asDay`, and `blockers`; `waiting` and `due` compare days as text
+from `dayFrom`. `BoardView.render` builds each lane with `all`, every card of its status by rank,
+and `cards`, the drawn ones, sorted by `group` and `order`. `place` maps a drop to a rank through
+`band` and `rankIndex`, then `placeAt`; `moveTo` uses `placeAt` on `all` directly; both end in
+`write`. The pickers are `TagModal` and `BlockerModal`, Obsidian `SuggestModal`s, and `RemindModal`,
+a `Modal`. `ura vault check` already read a frontmatter wikilink as the text's, line by line:
 [its test](/crates/vault/src/check.rs) now holds one. The proposal and research templates and the
 example's vault, with a postponed feature, show the fields and the split of findings.
 
@@ -84,7 +84,7 @@ example's vault, with a postponed feature, show the fields and the split of find
   1400 by 800 and in Obsidian's mobile emulation at 390 by 844. Obsidian keeps a Bases view's
   instance across a plugin reload: the window must reload to run new code.
 - **A column's least width was its widest card's chips.** A flex item's automatic minimum is its
-  content's, so a started card with an app and a branch widened a phone's 330-pixel column to 411.
+  content's, so a started card with a tag and a branch widened a phone's 330-pixel column to 411.
   Columns now have `min-width: 0`, and a card's chips wrap in a box of their own.
 - **A column stretched to the board's height and no further**, so its last cards overflowed with
   nothing to scroll. Columns now align to the top with `min-height: 100%`.
@@ -93,8 +93,10 @@ example's vault, with a postponed feature, show the fields and the split of find
 
 ## Changes after approval
 
+- The human replaced the planned `app` field with tags: any tags, in Obsidian's `tags` property,
+  filter the board, since a project's cards sort in more ways than by app.
 - A link to no note still blocks, so a merged or deleted blocker never frees a card unseen.
 - A done card ignores its blockers, and its due reminder still counts on the home.
 - A due reminder has a colour of its own, peach in the dark theme and rust in the light one.
 - The review moved "Mark done" and "Move to" to the whole column, ordered a drop within its band,
-  made "App…" toggle against the note as written, and wrapped a card's chips on the phone.
+  made "Tags…" toggle against the note as written, and wrapped a card's chips on the phone.

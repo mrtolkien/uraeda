@@ -2,7 +2,7 @@
 discovery: high # low, medium, or high: how far the agent researches before asking
 status: idea # idea, later, next, or now; an agent sets started or postponed
 rank: 1 # lowest first, within a status
-# app: files # optional: the app it belongs to, or a list, [chat, files]
+# tags: [chat, files] # optional: any tags, which filter the board
 # remind: 2026-12-14 # optional: off the board until that day
 # blocked_by: ["[[Other proposal]]", NSH 0.9.0 release] # optional: what it waits for
 ---

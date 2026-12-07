@@ -176,10 +176,10 @@ in progress in its worktrees, to read: `ura serve` makes those links again as wo
   heading of the first level at the end of the other note, its content below, and the dropped note
   goes to the trash. Its frontmatter is not carried over. A started card has a **Done** button, and
   every card a **⋯** menu to open it, move it to a column, or set the three fields below.
-- **Apps**: a project of several apps names a proposal's in `app: files`, or `app: [chat, files]`.
-  Chips above the columns show all the cards, one app's with its count of cards not done, or those
-  with no app. Each device keeps its choice for each board. With one app chosen, the **+** of a
-  column gives the new note that app. **App…** in a card's menu adds or removes one.
+- **Tags**: a proposal takes any tags in Obsidian's own `tags` property, `tags: [chat, files]`.
+  Chips above the columns show all the cards, one tag's with its count of cards not done, or those
+  with no tag. Each device keeps its choice for each board. With one tag chosen, the **+** of a
+  column gives the new note that tag. **Tags…** in a card's menu adds or removes one.
 - **Reminders**: `remind: 2026-12-14` takes a card off the board until that day. The chip "3
   waiting" shows the cards that wait, dimmed, each with its day. From that day, the card is back at
   the top of its column with a bell, until you clear the reminder. **Remind me…** offers tomorrow,

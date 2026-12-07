@@ -234,7 +234,7 @@ body.uraeda-bg-tree:not(.is-mobile) .workspace-split.mod-root {
   min-height: 0;
 }
 
-/* The chips above the columns: one app's cards, and the cards that wait for their day. */
+/* The chips above the columns: one tag's cards, and the cards that wait for their day. */
 .uraeda-filters {
   display: flex;
   flex-wrap: wrap;
@@ -571,7 +571,7 @@ body.is-mobile .uraeda-add {
     0 0 0 1px color-mix(in srgb, var(--u-due) 45%, transparent);
 }
 
-.uraeda-chip.is-app {
+.uraeda-chip.is-tag {
   flex: none;
   color: var(--u-ink);
   background: color-mix(in srgb, var(--u-accent) 16%, transparent);

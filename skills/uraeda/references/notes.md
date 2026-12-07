@@ -68,17 +68,17 @@ A proposal is one note of `projects/<repository>/proposals/`, free form, from
 | `status`     | `started`, `postponed`, `done`         | the agent that starts, postpones, or finds it merged |
 | `rank`       | a number, lowest first within a status | the human                                            |
 | `branch`     | the feature's branch, once started     | the agent that starts it                             |
-| `app`        | the app it belongs to, or a list       | the human: `app: files`, `app: [chat, files]`        |
+| `tags`       | any tags, Obsidian's own property      | the human: `tags: [chat, files]`                     |
 | `remind`     | a day, `2026-12-14`                    | the human: it leaves the board until that day        |
 | `blocked_by` | a list of wikilinks and plain words    | the human: `["[[New key]]", NSH 0.9.0 release]`      |
 
 A notes app shows them as a board: an Obsidian base with a column per `status`, cards ordered by
 `rank`, which the human sets by dragging and never reads. No file lists the priorities: the
-proposals' fields are the list. A project of several apps names them in `app`, and the board shows
-one app's cards at a time. A proposal with a `remind` in the future waits off the board until that
-day, then comes back at the top of its column. A proposal is blocked while an entry of `blocked_by`
-links a proposal that is not `done`, links no note, or is plain words, for something outside the
-notes: it sits grey at the bottom of its column.
+proposals' fields are the list. Any `tags` filter the board, which shows all the cards or one tag's.
+A proposal with a `remind` in the future waits off the board until that day, then comes back at the
+top of its column. A proposal is blocked while an entry of `blocked_by` links a proposal that is not
+`done`, links no note, or is plain words, for something outside the notes: it sits grey at the
+bottom of its column.
 
 Asked what is next, an agent names proposals of `now`, then `next`, by `rank`, and none that waits
 for its reminder's day or that is blocked. Asked to start one of those, it says so first, in one
