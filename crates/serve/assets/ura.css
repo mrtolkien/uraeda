@@ -781,6 +781,15 @@ section.q h2 {
   padding: 4px 12px 10px;
   margin: 10px 0;
 }
+/* The block under the title takes a comment too, but keeps its callout's own frame. */
+.point.block {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.point.block .comment {
+  margin-top: 0;
+}
 .point .comment {
   margin-top: 12px;
 }

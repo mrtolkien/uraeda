@@ -41,8 +41,19 @@ pub fn main(text: &str, round: &Round, page: &Page<'_>, draw: &dyn Fn(&str) -> S
         name = escape(page.name),
         number = page.number,
     );
+    let notes = clarifications::round_notes(text);
     if let Some(block) = round.block {
-        out.push_str(&part(block));
+        match (clarifications::block_subject(text), &notes) {
+            (Some(subject), Some(_)) => point(
+                &mut out,
+                &subject,
+                notes.as_ref(),
+                "point block",
+                &part(block),
+                page.waiting,
+            ),
+            _ => out.push_str(&part(block)),
+        }
     }
     if let Some(context) = round.context {
         let _ = write!(
@@ -52,7 +63,6 @@ pub fn main(text: &str, round: &Round, page: &Page<'_>, draw: &dyn Fn(&str) -> S
             part(context)
         );
     }
-    let notes = clarifications::round_notes(text);
     if !round.settled.is_empty() {
         settled(&mut out, round, notes.as_ref(), &part, page.waiting);
     }
@@ -169,38 +179,57 @@ fn settled(
         "<section class=\"settled\" id=\"settled\"><h2>Settled without you</h2>\
          <p class=\"muted small\">Nothing to answer here. Click a point to comment on it.</p>",
     );
-    for point in &round.settled {
-        let comment = notes.and_then(|notes| {
-            notes
-                .comments
-                .iter()
-                .position(|(subject, _)| subject.trim() == point.subject)
-                .map(|index| (index + 1, notes.comments[index].1.as_str()))
-        });
-        let (number, text) = comment.unwrap_or((0, ""));
-        let _ = write!(
+    for item in &round.settled {
+        point(
             out,
-            "<div class=\"point\" data-subject=\"{subject}\" data-number=\"{number}\" \
-             data-comment=\"{previous}\">{body}",
-            subject = escape(&point.subject),
-            previous = escape(text),
-            body = part(point.lines),
+            &item.subject,
+            notes,
+            "point",
+            &part(item.lines),
+            waiting,
         );
-        if waiting || !text.is_empty() {
-            let _ = write!(
-                out,
-                "<div class=\"comment\"{hidden}>\
-                 <textarea rows=\"2\" aria-label=\"Your comment on {subject}\"{disabled}>{text}\
-                 </textarea><p class=\"saved small muted\" aria-live=\"polite\"></p></div>",
-                hidden = if text.is_empty() { " hidden" } else { "" },
-                subject = escape(&point.subject),
-                disabled = if waiting { "" } else { " disabled" },
-                text = escape(text),
-            );
-        }
-        out.push_str("</div>");
     }
     out.push_str("</section>");
+}
+
+/// A part of the round that takes a comment: its drawn `body`, and the human's comment on
+/// `subject`, when there is one, with a field for it that a click opens.
+fn point(
+    out: &mut String,
+    subject: &str,
+    notes: Option<&RoundNotes>,
+    class: &str,
+    body: &str,
+    waiting: bool,
+) {
+    let comment = notes.and_then(|notes| {
+        notes
+            .comments
+            .iter()
+            .position(|(known, _)| known.trim() == subject)
+            .map(|index| (index + 1, notes.comments[index].1.as_str()))
+    });
+    let (number, text) = comment.unwrap_or((0, ""));
+    let _ = write!(
+        out,
+        "<div class=\"{class}\" data-subject=\"{subject}\" data-number=\"{number}\" \
+         data-comment=\"{previous}\">{body}",
+        subject = escape(subject),
+        previous = escape(text),
+    );
+    if waiting || !text.is_empty() {
+        let _ = write!(
+            out,
+            "<div class=\"comment\"{hidden}>\
+             <textarea rows=\"2\" aria-label=\"Your comment on {subject}\"{disabled}>{text}\
+             </textarea><p class=\"saved small muted\" aria-live=\"polite\"></p></div>",
+            hidden = if text.is_empty() { " hidden" } else { "" },
+            subject = escape(subject),
+            disabled = if waiting { "" } else { " disabled" },
+            text = escape(text),
+        );
+    }
+    out.push_str("</div>");
 }
 
 /// A question's card: its title, its parts, its options, and the human's words.

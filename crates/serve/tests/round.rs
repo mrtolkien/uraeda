@@ -157,6 +157,37 @@ fn a_comment_on_a_settled_point_goes_in_the_notes() {
 }
 
 #[test]
+fn a_comment_on_the_block_under_the_title_goes_in_the_notes() {
+    let f = fixture(&[("clarifications-01.md", waiting_round())]);
+    let server = Server::with(settings(&f));
+    let page = server
+        .get(&format!("{}/round", base()))
+        .into_body()
+        .read_to_string()
+        .unwrap();
+    assert!(
+        page.contains("class=\"point block\" data-subject=\"Note\""),
+        "{page}"
+    );
+    let answer = server.write(
+        &format!("{}/settled", base()),
+        r#"{"subject":"Note","number":0,"text":"Too long.","previous":""}"#,
+    );
+    assert_eq!(answer.status(), 200);
+    assert!(
+        on_disk(&f).contains("- **Note**: Too long."),
+        "{}",
+        on_disk(&f)
+    );
+    let page = server
+        .get(&format!("{}/round", base()))
+        .into_body()
+        .read_to_string()
+        .unwrap();
+    assert!(page.contains("Too long.</textarea>"), "{page}");
+}
+
+#[test]
 fn the_round_page_frames_its_boxes_and_lists_its_questions_beside() {
     let f = fixture(&[("clarifications-01.md", waiting_round())]);
     let server = Server::with(settings(&f));

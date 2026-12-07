@@ -175,8 +175,10 @@ goes into that answer's option instead.
 
 Under `**Notes:**`, the human writes what no question asked. A comment on a settled point is a
 bullet starting with that point's bold subject:
-`- **Undoing a completion**: Keep the undo, but say what it restored.` Notes are read like answers:
-they often carry a requirement, and a spec that misses one is sent back.
+`- **Undoing a completion**: Keep the undo, but say what it restored.` A comment on the block under
+the title, `> [!IMPORTANT]` or `> [!NOTE]`, starts with `- **Important**` or `- **Note**` the same
+way. Notes are read like answers: they often carry a requirement, and a spec that misses one is sent
+back.
 
 ## A spec
 

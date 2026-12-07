@@ -135,14 +135,48 @@ pub struct RoundNotes {
     pub subjects: Vec<String>,
 }
 
+/// The subject a comment on the round's `> [!IMPORTANT]` or `> [!NOTE]` block under its title is
+/// written with: the callout's kind, as a word, `Important` or `Note`. A block after the first `##`
+/// heading, or in a code block, is none.
+pub fn block_subject(text: &str) -> Option<String> {
+    let mut in_code = false;
+    for line in text.lines() {
+        let fence = crate::files::is_fence(line);
+        in_code ^= fence;
+        if in_code || fence {
+            continue;
+        }
+        if line.starts_with("## ") {
+            return None;
+        }
+        if let Some(kind) = line
+            .strip_prefix("> [!")
+            .and_then(|rest| rest.split_once(']'))
+            .map(|(kind, _)| kind.trim().to_lowercase())
+            .filter(|kind| !kind.is_empty())
+        {
+            let mut letters = kind.chars();
+            let first = letters.next()?.to_uppercase();
+            return Some(format!("{first}{}", letters.as_str()));
+        }
+    }
+    None
+}
+
 /// The notes of a round, split, when the file has a `**Notes:**` line.
 pub fn round_notes(text: &str) -> Option<RoundNotes> {
     let (line, notes) = notes(text)?;
     let document = crate::files::document::parse(text, "");
-    let subjects: Vec<String> = crate::files::items::settled_points(&document, line)
+    let mut subjects: Vec<String> = crate::files::items::settled_points(&document, line)
         .into_iter()
         .map(|point| point.subject)
         .collect();
+    // The block's own subject, unless a settled point already has it.
+    if let Some(subject) = block_subject(text)
+        && !subjects.contains(&subject)
+    {
+        subjects.push(subject);
+    }
     let (free, comments) = split_notes(&notes, &subjects);
     Some(RoundNotes {
         line,
@@ -229,6 +263,24 @@ mod tests {
                 "{joined:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_block_under_the_title_takes_a_comment_under_its_kind() {
+        let round =
+            "# Round\n\n> [!IMPORTANT]\n>\n> 2 questions.\n\n## Context\n\nText.\n\n**Notes:**\n";
+        assert_eq!(super::block_subject(round).as_deref(), Some("Important"));
+        let note = round.replace("IMPORTANT", "NOTE");
+        assert_eq!(super::block_subject(&note).as_deref(), Some("Note"));
+        // A callout after the first section, or in code, is no round block.
+        let late = "# Round\n\n## Context\n\n> [!NOTE]\n\n**Notes:**\n";
+        assert_eq!(super::block_subject(late), None);
+        let code = "# Round\n\n```\n> [!NOTE]\n```\n\n**Notes:**\n";
+        assert_eq!(super::block_subject(code), None);
+        let written = set_notes(round, "", &owned(&[("Important", "Too long.")])).unwrap();
+        let read = round_notes(&written).unwrap();
+        assert_eq!(read.comments, owned(&[("Important", "Too long.")]));
+        assert_eq!(read.free, "");
     }
 
     /// Free notes and comments written, then the free notes and comments they read back as.
