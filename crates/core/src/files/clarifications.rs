@@ -5,7 +5,8 @@ mod notes;
 
 pub use letters::{compose_answer, letters, split_answer};
 pub use notes::{
-    RoundNotes, block_subject, join_notes, notes, round_notes, set_notes, split_notes,
+    RoundNotes, block_bullets, block_subject, join_notes, notes, round_notes, set_notes,
+    split_notes,
 };
 
 const ANSWER: &str = "**Answer:**";

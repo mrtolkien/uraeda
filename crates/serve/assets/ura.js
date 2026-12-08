@@ -881,13 +881,15 @@
       field.addEventListener("blur", () => save.now());
     }
     for (const point of $$(".point", main)) {
-      const field = $("textarea", point);
-      if (!field) continue;
-      const line = $(".saved", point);
-      const box = $(".comment", point);
+      // A part's own field: a bullet of the block is a part inside the block's.
+      const box = point.querySelector(":scope > .comment");
+      if (!box) continue;
+      const field = $("textarea", box);
+      const line = $(".saved", box);
       if (!field.disabled)
         point.addEventListener("click", (event) => {
           if (
+            event.target.closest(".point") !== point ||
             event.target.closest("a, button, textarea, iframe, .frame") ||
             String(getSelection()).trim()
           )

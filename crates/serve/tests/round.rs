@@ -188,6 +188,42 @@ fn a_comment_on_the_block_under_the_title_goes_in_the_notes() {
 }
 
 #[test]
+fn a_comment_on_a_bullet_of_the_block_goes_in_the_notes() {
+    let f = fixture(&[("clarifications-01.md", waiting_round())]);
+    let server = Server::with(settings(&f));
+    let page = server
+        .get(&format!("{}/round", base()))
+        .into_body()
+        .read_to_string()
+        .unwrap();
+    // Each bullet is a part of its own, inside the block's, and keeps its bullet.
+    assert!(
+        page.contains("<li class=\"point item\" data-subject=\"Verdict\""),
+        "{page}"
+    );
+    assert!(
+        page.contains("data-subject=\"Three points are settled without you\""),
+        "{page}"
+    );
+    let answer = server.write(
+        &format!("{}/settled", base()),
+        r#"{"subject":"Verdict","number":0,"text":"Why changes?","previous":""}"#,
+    );
+    assert_eq!(answer.status(), 200);
+    assert!(
+        on_disk(&f).contains("- **Verdict**: Why changes?"),
+        "{}",
+        on_disk(&f)
+    );
+    let page = server
+        .get(&format!("{}/round", base()))
+        .into_body()
+        .read_to_string()
+        .unwrap();
+    assert!(page.contains("Why changes?</textarea>"), "{page}");
+}
+
+#[test]
 fn the_round_page_frames_its_boxes_and_lists_its_questions_beside() {
     let f = fixture(&[("clarifications-01.md", waiting_round())]);
     let server = Server::with(settings(&f));

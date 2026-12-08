@@ -133,6 +133,9 @@ pub struct RoundNotes {
     pub free: String,
     pub comments: Vec<(String, String)>,
     pub subjects: Vec<String>,
+    /// The subjects of the top-level bullets of the block under the title, in order, which take
+    /// comments too: empty for a bullet with no words.
+    pub bullets: Vec<String>,
 }
 
 /// The subject a comment on the round's `> [!IMPORTANT]` or `> [!NOTE]` block under its title is
@@ -163,6 +166,90 @@ pub fn block_subject(text: &str) -> Option<String> {
     None
 }
 
+/// What a bullet's first line says, without its markdown: links keep their text, and emphasis and
+/// code marks go.
+fn plain_line(line: &str) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some(c) = rest.chars().next() {
+        if c == ']'
+            && let Some(target) = rest.strip_prefix("](")
+            && let Some((_, after)) = target.split_once(')')
+        {
+            rest = after;
+            continue;
+        }
+        rest = &rest[c.len_utf8()..];
+        if !matches!(c, '*' | '`' | '[' | ']' | '_') {
+            out.push(c);
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The subject a comment on a bullet is written with: its words before the first `:` when they
+/// are few, else its first five words.
+fn bullet_subject(first_line: &str) -> String {
+    let text = plain_line(first_line);
+    let head = text.split_once(':').map_or("", |(head, _)| head.trim());
+    let words = if (1..=6).contains(&head.split_whitespace().count()) {
+        head.to_string()
+    } else {
+        text.split_whitespace()
+            .take(5)
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    words
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .chars()
+        .take(48)
+        .collect()
+}
+
+/// The subjects of the top-level bullets of the round's `> [!IMPORTANT]` or `> [!NOTE]` block, in
+/// order, each a comment on one bullet is written with. A subject that is in `taken`, or that an
+/// earlier bullet has, gets a number after it, and a bullet without words has none, so a subject
+/// names one part of the round.
+pub fn block_bullets(text: &str, taken: &[String]) -> Vec<String> {
+    let mut in_code = false;
+    let mut in_block = false;
+    let mut subjects: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let fence = crate::files::is_fence(line);
+        in_code ^= fence;
+        if in_code || fence {
+            continue;
+        }
+        if line.starts_with("## ") {
+            break;
+        }
+        if !in_block {
+            in_block = line.starts_with("> [!");
+            continue;
+        }
+        let Some(inner) = line.strip_prefix('>') else {
+            break;
+        };
+        let Some(first) = inner.strip_prefix(" - ") else {
+            continue;
+        };
+        let base = bullet_subject(first);
+        if base.is_empty() {
+            subjects.push(String::new());
+            continue;
+        }
+        let mut subject = base.clone();
+        let mut number = 1;
+        while taken.contains(&subject) || subjects.contains(&subject) {
+            number += 1;
+            subject = format!("{base} {number}");
+        }
+        subjects.push(subject);
+    }
+    subjects
+}
+
 /// The notes of a round, split, when the file has a `**Notes:**` line.
 pub fn round_notes(text: &str) -> Option<RoundNotes> {
     let (line, notes) = notes(text)?;
@@ -177,12 +264,15 @@ pub fn round_notes(text: &str) -> Option<RoundNotes> {
     {
         subjects.push(subject);
     }
+    let bullets = block_bullets(text, &subjects);
+    subjects.extend(bullets.iter().filter(|b| !b.is_empty()).cloned());
     let (free, comments) = split_notes(&notes, &subjects);
     Some(RoundNotes {
         line,
         free,
         comments,
         subjects,
+        bullets,
     })
 }
 
@@ -281,6 +371,33 @@ mod tests {
         let read = round_notes(&written).unwrap();
         assert_eq!(read.comments, owned(&[("Important", "Too long.")]));
         assert_eq!(read.free, "");
+    }
+
+    #[test]
+    fn each_bullet_of_the_block_takes_a_comment_under_its_first_words() {
+        let round = "# Round\n\n> [!IMPORTANT]\n>\n> 2 questions.\n>\n\
+            > - Verdict: worth building,\n>   with changes.\n\
+            > - Open the [five mockups](mockups/compare.html) before the questions.\n\
+            > - **Verdict**: again.\n> - Three answers last beyond this feature, and more.\n\
+            \n## Context\n\nText.\n\n**Notes:**\n";
+        let taken = owned_subjects(&["Important"]);
+        assert_eq!(
+            super::block_bullets(round, &taken),
+            owned_subjects(&[
+                "Verdict",
+                "Open the five mockups before",
+                "Verdict 2",
+                "Three answers last beyond this"
+            ])
+        );
+        let written = set_notes(round, "", &owned(&[("Verdict 2", "Same.")])).unwrap();
+        let read = round_notes(&written).unwrap();
+        assert_eq!(read.comments, owned(&[("Verdict 2", "Same.")]));
+        assert_eq!(read.free, "");
+    }
+
+    fn owned_subjects(subjects: &[&str]) -> Vec<String> {
+        subjects.iter().map(ToString::to_string).collect()
     }
 
     /// Free notes and comments written, then the free notes and comments they read back as.

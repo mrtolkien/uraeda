@@ -177,8 +177,10 @@ Under `**Notes:**`, the human writes what no question asked. A comment on a sett
 bullet starting with that point's bold subject:
 `- **Undoing a completion**: Keep the undo, but say what it restored.` A comment on the block under
 the title, `> [!IMPORTANT]` or `> [!NOTE]`, starts with `- **Important**` or `- **Note**` the same
-way. Notes are read like answers: they often carry a requirement, and a spec that misses one is sent
-back.
+way. So does a comment on one bullet of that block: its subject is the bullet's words before the
+first colon when they are six or fewer, else its first five words (`- **Verdict**: Why changes?`),
+with a number after it when another bullet or point has the same subject. Notes are read like
+answers: they often carry a requirement, and a spec that misses one is sent back.
 
 ## A spec
 

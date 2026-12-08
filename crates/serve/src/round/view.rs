@@ -49,7 +49,7 @@ pub fn main(text: &str, round: &Round, page: &Page<'_>, draw: &dyn Fn(&str) -> S
                 &subject,
                 notes.as_ref(),
                 "point block",
-                &part(block),
+                &bulleted(&part(block), notes.as_ref(), page.waiting),
                 page.waiting,
             ),
             _ => out.push_str(&part(block)),
@@ -192,6 +192,46 @@ fn settled(
     out.push_str("</section>");
 }
 
+/// The human's comment on `subject`, with its number among the comments, counted from 1 (0 for
+/// none), and its text.
+fn comment_on<'a>(notes: Option<&'a RoundNotes>, subject: &str) -> (usize, &'a str) {
+    notes
+        .and_then(|notes| {
+            notes
+                .comments
+                .iter()
+                .position(|(known, _)| known.trim() == subject)
+                .map(|index| (index + 1, notes.comments[index].1.as_str()))
+        })
+        .unwrap_or((0, ""))
+}
+
+/// The attributes the script reads on a part that takes a comment.
+fn point_attributes(subject: &str, number: usize, text: &str) -> String {
+    format!(
+        "data-subject=\"{subject}\" data-number=\"{number}\" data-comment=\"{previous}\"",
+        subject = escape(subject),
+        previous = escape(text),
+    )
+}
+
+/// The field of a comment on `subject`, hidden until a click opens it: none for an answered round
+/// that has no comment on it.
+fn comment_field(subject: &str, text: &str, waiting: bool) -> String {
+    if !waiting && text.is_empty() {
+        return String::new();
+    }
+    format!(
+        "<div class=\"comment\"{hidden}>\
+         <textarea rows=\"2\" aria-label=\"Your comment on {subject}\"{disabled}>{text}\
+         </textarea><p class=\"saved small muted\" aria-live=\"polite\"></p></div>",
+        hidden = if text.is_empty() { " hidden" } else { "" },
+        subject = escape(subject),
+        disabled = if waiting { "" } else { " disabled" },
+        text = escape(text),
+    )
+}
+
 /// A part of the round that takes a comment: its drawn `body`, and the human's comment on
 /// `subject`, when there is one, with a field for it that a click opens.
 fn point(
@@ -202,34 +242,74 @@ fn point(
     body: &str,
     waiting: bool,
 ) {
-    let comment = notes.and_then(|notes| {
-        notes
-            .comments
-            .iter()
-            .position(|(known, _)| known.trim() == subject)
-            .map(|index| (index + 1, notes.comments[index].1.as_str()))
-    });
-    let (number, text) = comment.unwrap_or((0, ""));
+    let (number, text) = comment_on(notes, subject);
     let _ = write!(
         out,
-        "<div class=\"{class}\" data-subject=\"{subject}\" data-number=\"{number}\" \
-         data-comment=\"{previous}\">{body}",
-        subject = escape(subject),
-        previous = escape(text),
+        "<div class=\"{class}\" {attributes}>{body}{field}</div>",
+        attributes = point_attributes(subject, number, text),
+        field = comment_field(subject, text, waiting),
     );
-    if waiting || !text.is_empty() {
-        let _ = write!(
-            out,
-            "<div class=\"comment\"{hidden}>\
-             <textarea rows=\"2\" aria-label=\"Your comment on {subject}\"{disabled}>{text}\
-             </textarea><p class=\"saved small muted\" aria-live=\"polite\"></p></div>",
-            hidden = if text.is_empty() { " hidden" } else { "" },
-            subject = escape(subject),
-            disabled = if waiting { "" } else { " disabled" },
-            text = escape(text),
-        );
+}
+
+/// The drawn block with each of its top-level bullets a part that takes a comment on its own: the
+/// bullet's `<li>` gets the comment's attributes and its field. A block whose bullets are not the
+/// ones `notes` lists in number, or have a class of their own, is returned as drawn.
+fn bulleted(html: &str, notes: Option<&RoundNotes>, waiting: bool) -> String {
+    let Some(notes) = notes.filter(|notes| !notes.bullets.is_empty()) else {
+        return html.to_string();
+    };
+    // The top-level `<li>`: where its tag starts and ends, and where its `</li>` is.
+    let mut found: Vec<(usize, usize, usize)> = Vec::new();
+    let (mut depth, mut open, mut at) = (0_usize, (0, 0), 0);
+    while let Some(next) = html[at..].find('<') {
+        let tag = at + next;
+        let rest = &html[tag..];
+        if rest.starts_with("<li>") || rest.starts_with("<li ") {
+            if depth == 0 {
+                let Some(end) = rest.find('>').map(|end| tag + end + 1) else {
+                    return html.to_string();
+                };
+                if html[tag..end].contains("class=") {
+                    return html.to_string();
+                }
+                open = (tag, end);
+            }
+            depth += 1;
+        } else if rest.starts_with("</li>") {
+            if depth == 0 {
+                return html.to_string();
+            }
+            depth -= 1;
+            if depth == 0 {
+                found.push((open.0, open.1, tag));
+            }
+        }
+        at = tag + 1;
     }
-    out.push_str("</div>");
+    if found.len() != notes.bullets.len() {
+        return html.to_string();
+    }
+    let mut out = String::with_capacity(html.len() * 2);
+    let mut taken = 0;
+    for ((open, end, close), subject) in found.into_iter().zip(&notes.bullets) {
+        out.push_str(&html[taken..open]);
+        if subject.is_empty() {
+            out.push_str(&html[open..close]);
+        } else {
+            let (number, text) = comment_on(Some(notes), subject);
+            let _ = write!(
+                out,
+                "<li class=\"point item\" {attributes}{rest}{inside}{field}",
+                attributes = point_attributes(subject, number, text),
+                rest = &html[open + "<li".len()..end],
+                inside = &html[end..close],
+                field = comment_field(subject, text, waiting),
+            );
+        }
+        taken = close;
+    }
+    out.push_str(&html[taken..]);
+    out
 }
 
 /// A question's card: its title, its parts, its options, and the human's words.
