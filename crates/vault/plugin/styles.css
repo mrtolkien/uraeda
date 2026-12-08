@@ -315,7 +315,7 @@ button.uraeda-filter.is-waiting.is-active {
 }
 
 .uraeda-lane {
-  flex: 0 0 272px;
+  flex: 0 0 304px;
   /* A card's chips shrink to the column's width, rather than widening it. */
   min-width: 0;
   min-height: 100%;

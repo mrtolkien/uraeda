@@ -175,7 +175,8 @@ in progress in its worktrees, to read: `ura serve` makes those links again as wo
   on the middle of another merges them: after a confirmation, the dropped note's name is added as a
   heading of the first level at the end of the other note, its content below, and the dropped note
   goes to the trash. Its frontmatter is not carried over. A started card has a **Done** button, and
-  every card a **⋯** menu to open it, move it to a column, or set the three fields below.
+  every card a **⋯** menu to open it, move it to a column, set the three fields below, or delete its
+  file.
 - **Tags**: a proposal takes any tags in Obsidian's own `tags` property, `tags: [chat, files]`.
   Chips above the columns show all the cards, one tag's with its count of cards not done, or those
   with no tag. Each device keeps its choice for each board. With one tag chosen, the **+** of a

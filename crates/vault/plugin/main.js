@@ -765,6 +765,14 @@ class BoardView extends (BasesView ?? class {}) {
       },
       { passive: false },
     );
+    // Opening a card and coming back builds the board again: where it was scrolled is kept in the
+    // plugin, per board, and put back with the first cards drawn.
+    this.placed = false;
+    this.registerDomEvent(this.rootEl, "scroll", () => {
+      if (!this.placed) return;
+      const spots = (this.plugin.spots ??= new Map());
+      spots.set(this.boardKey(), { left: this.rootEl.scrollLeft, top: this.rootEl.scrollTop });
+    });
     // A reminder whose day comes while the board is open brings its card back.
     this.registerInterval(
       window.setInterval(() => {
@@ -810,11 +818,22 @@ class BoardView extends (BasesView ?? class {}) {
     const other = cards.filter((c) => !known.has(c.status)).sort(byRank);
     if (other.length) this.lanes.push(lane("", "No status", false, other));
     this.renderFilters();
-    const { scrollLeft, scrollTop } = this.rootEl;
+    let { scrollLeft, scrollTop } = this.rootEl;
+    // The first drawing with cards puts the board back where it was left.
+    const spot = !this.placed && cards.length ? this.plugin.spots?.get(this.boardKey()) : null;
+    if (spot) ({ left: scrollLeft, top: scrollTop } = spot);
     this.rootEl.empty();
     for (const l of this.lanes) this.renderLane(l);
     this.rootEl.scrollLeft = scrollLeft;
     this.rootEl.scrollTop = scrollTop;
+    if (!this.placed && cards.length) {
+      // The scroll events of this placing are not the reader's: they are kept from the record.
+      window.requestAnimationFrame(() => {
+        this.rootEl.scrollLeft = scrollLeft;
+        this.rootEl.scrollTop = scrollTop;
+        window.setTimeout(() => (this.placed = true), 50);
+      });
+    }
   }
 
   /**
@@ -1136,7 +1155,26 @@ class BoardView extends (BasesView ?? class {}) {
           ),
         ),
     );
+    menu.addSeparator();
+    menu.addItem((i) =>
+      i
+        .setTitle("Delete file")
+        .setIcon("trash-2")
+        .setWarning(true)
+        .onClick(() => this.deleteNote(card)),
+    );
     return menu;
+  }
+
+  /** Deletes a card's note the way Obsidian's own file menu does: asking when its settings say so. */
+  async deleteNote(card) {
+    try {
+      const files = this.app.fileManager;
+      if (files.promptForDeletion) await files.promptForDeletion(card.file);
+      else await files.trashFile(card.file);
+    } catch (e) {
+      new Notice("Uraeda: the note was not deleted: " + (e && e.message ? e.message : e), 8000);
+    }
   }
 
   /** Changes a card's frontmatter with `change`, and says so when it could not. */
