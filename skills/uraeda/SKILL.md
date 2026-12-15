@@ -227,6 +227,17 @@ build, an answer given in the session, doubt about a detail the spec lets you se
 Stop before a gate only for what a step's file names: a choice only the human can make, or an action
 that cannot be undone. Then say why in your last message, in a sentence.
 
+**A question stops only the work that depends on its answer.** The human is often asleep, and a turn
+that ends with work left waits for nothing, for hours. So:
+
+- Write the question as a round file, commit it, and keep building every task, review, measure, and
+  check that does not depend on the answer. End the turn only when nothing else is left.
+- Never ask with a dialog during a run nobody watches: it blocks the session until the human wakes.
+- Never ask whether to shrink, split, or ship early what an approved spec or plan already settles,
+  however many hours are left. Time and effort are never a question.
+- A target the spec states, missed while building, is work: profile it and fix it. Ask only when
+  every way to meet it would change behaviour the spec states.
+
 ### Going back to the human with new questions
 
 Any step can find something only the human can decide: an answer that raised a new unknown, a review

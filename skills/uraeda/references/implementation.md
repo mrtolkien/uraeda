@@ -165,13 +165,16 @@ Stop, and start a new round of questions, when a task needs:
 - something the spec, the decisions, or the constitution do not allow, or a new decision;
 - a limit, a refusal, or a removal users would notice, that the spec does not state;
 - a plan so broken that every way forward is a guess;
-- a failed check of outside behaviour the spec marked unverified, or a measured target missed by the
-  first task;
+- a failed check of outside behaviour the spec marked unverified, when no way within the spec makes
+  it pass (a measured target missed is work first: profile and fix it);
 - an irreversible or destructive operation, a security-sensitive action, or a side effect outside
   the branch: deleting real data, pushing to another branch, publishing.
 
 Never work around it. Commit what the current task has finished and proved, and leave the rest
-unchecked. Once the human answers, the spec is amended and approved, and the plan revised.
+unchecked. "Stop" stops only that task and the tasks that depend on it: commit the round, then build
+every other task, and run the reviews and checks they need, before the turn ends
+([a question stops only the work that depends on it](../SKILL.md#what-is-not-a-gate)). Once the
+human answers, the spec is amended and approved, and the plan revised.
 
 The human may answer such a round to continue, which adds `resumes: implementation` to it. Then the
 spec and the plan stay as approved: carry the answers out in the unchecked tasks, each as a ruling.
