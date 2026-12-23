@@ -197,7 +197,7 @@ they are.
   `server/store.ts`: `changeInbox(paseo, agentId, next)` beside `changeProgress` and
   `changeSubagents`, all in one queue per session
 
-- [ ] **Tests**
+- [x] **Tests**
 
 - `two messages sent at once are both kept`: two tool calls started together. Catches a write
   outside the queue.
@@ -215,7 +215,7 @@ they are.
 - `a feature that goes on in a new session keeps its steps`, but not the first message.
 - `a file goes to the step that writes it`, and to the last one before when that step is not named.
 
-- [ ] **Implement**, then **validate and commit**
+- [x] **Implement**, then **validate and commit**
 
 - Run: `just paseo`; take the queue away once, and see the first test fail
 - Commit: `feat(paseo-plugin): one definition of what a session stores`

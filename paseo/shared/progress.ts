@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listOf, type Metadata, readFields } from "./stored.ts";
 
 /** What an agent says of its session, kept on the agent, so every device reads the same. */
 export const PROGRESS = "uraeda.progress";
@@ -108,8 +109,9 @@ const artifactSchema = artifactInput.extend({
 export type Artifact = z.output<typeof artifactSchema>;
 
 const progressSchema = progressInput.extend({
-  parts: z.array(partSchema).optional(),
-  artifacts: z.array(artifactSchema).optional(),
+  parts: listOf(partSchema).optional(),
+  artifacts: listOf(artifactSchema).optional(),
+  notes: listOf(noteInput).optional(),
   /** The last `now` of each stage: what came out of it, once it is over. */
   said: z.record(z.string(), z.string()).optional(),
   /** When each stage started, written by the plugin. */
@@ -119,8 +121,47 @@ const progressSchema = progressInput.extend({
 });
 export type Progress = z.output<typeof progressSchema>;
 
-export function readProgress(metadata: Readonly<Record<string, unknown>>): Progress {
-  return progressSchema.safeParse(metadata[PROGRESS]).data ?? {};
+export const readProgress = (metadata: Metadata): Progress =>
+  readFields(progressSchema, metadata[PROGRESS]);
+
+type Input = z.output<typeof progressInput>;
+
+/** The current stage is always one of the list, whatever the agent wrote: the overview goes by it. */
+function withStage(before: Progress, input: Omit<Input, "parts" | "artifacts">) {
+  const { stage } = input;
+  const stages = input.stages ?? before.stages ?? [];
+  if (!stage || !stages.length || stages.includes(stage)) return { input };
+  const same = stages.find((name) => name.toLowerCase() === stage.toLowerCase());
+  if (same) return { input: { ...input, stage: same } };
+  const after = before.stage ? stages.indexOf(before.stage) + 1 : stages.length;
+  return { input: { ...input, stages: stages.toSpliced(after, 0, stage) }, added: stage };
+}
+
+/** The progress with what the agent just said, and the stage that its list lacked. */
+export function withSaid(
+  before: Progress,
+  { parts, artifacts, ...said }: Input,
+  at: string,
+): { progress: Progress; added?: string } {
+  const { input, added } = withStage(before, said);
+  const stage = input.stage ?? before.stage;
+  const since = { ...before.since };
+  if (stage && !since[stage]) since[stage] = at;
+  // A new stage has its own tasks: the last one's would be wrong there.
+  const moved = stage !== before.stage && !input.tasks;
+  const made = artifacts?.map((one) => ({ ...one, ...(stage ? { stage } : {}) })) ?? [];
+  const again = new Set(made.map(({ target }) => target));
+  const others = (before.artifacts ?? []).filter(({ target }) => !again.has(target));
+  const progress = {
+    ...before,
+    ...(moved ? { tasks: [], done: 0 } : {}),
+    ...input,
+    ...(parts ? { parts: mergeParts(before.parts ?? [], parts, at) } : {}),
+    ...(made.length ? { artifacts: [...others, ...made] } : {}),
+    ...(stage && input.now ? { said: { ...before.said, [stage]: input.now } } : {}),
+    since,
+  };
+  return added ? { progress, added } : { progress };
 }
 
 /** The parts with their news: each keeps its place, and the time that it started and ended. */

@@ -1,7 +1,6 @@
 import { readFeature } from "../shared/feature.ts";
 import { type Kind, type Part, readProgress } from "../shared/progress.ts";
-
-type Metadata = Readonly<Record<string, unknown>>;
+import type { Metadata } from "../shared/stored.ts";
 
 /** What sort of work a session is, said by its icon: colour is kept for its state. */
 export const KIND: Record<Kind, { icon: string; word: string }> = {

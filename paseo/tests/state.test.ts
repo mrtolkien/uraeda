@@ -1,7 +1,7 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type State, stateOf, unchecked } from "../client/state.ts";
+import { linesOf, rankOf, type State, stateOf, unchecked } from "../client/state.ts";
 import { INBOX, READ } from "../shared/inbox.ts";
 
 const session = (over: Partial<PluginAgentSnapshot> = {}) =>
@@ -72,4 +72,20 @@ test("a session glows until it is opened, and again with a later question", () =
   assert.equal(unchecked(opened("2026-12-01T12:00:00Z", question), around), false);
   const later = { ...question, id: "later", at: "2026-12-01T13:00:00Z" };
   assert.equal(unchecked(opened("2026-12-01T12:00:00Z", question, later), around), true);
+});
+
+test("what needs the human is above the rest, with its question", () => {
+  const states = ["quiet", "working", "ready", "failed", "needs"] as const;
+  const ranked = [...states].sort((a, b) => rankOf(a) - rankOf(b));
+  assert.deepEqual(ranked, ["needs", "failed", "ready", "working", "quiet"]);
+  const progress = { title: "Add recurring tasks", now: "Task 5", tasks: ["a", "b"], done: 1 };
+  const metadata = { "uraeda.progress": progress, [INBOX]: [question] } as never;
+  assert.deepEqual(linesOf(session({ status: "running", metadata }), false), {
+    state: "needs",
+    title: "Add recurring tasks",
+    now: question.question,
+    said: true,
+    done: 1,
+    total: 2,
+  });
 });

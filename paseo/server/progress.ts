@@ -1,5 +1,5 @@
 import { type AgentToolContext, defineAgentTool } from "@getpaseo/plugin/server";
-import { mergeParts, type Progress, progressInput, TOOL } from "../shared/progress.ts";
+import { progressInput, TOOL, withSaid } from "../shared/progress.ts";
 import { COMMAND } from "./script.ts";
 import { changeProgress } from "./store.ts";
 
@@ -16,57 +16,22 @@ async function askOf(ref: ReturnType<AgentToolContext["paseo"]["agents"]["ref"]>
   return undefined;
 }
 
-type Input = Pick<Progress, "now" | "stages" | "stage" | "tasks">;
-
-/** The current stage is always one of the list, whatever the agent wrote: the overview goes by it. */
-function withStage<T extends Input>(before: Progress, input: T): { input: T; isNew: boolean } {
-  const { stage } = input;
-  const stages = input.stages ?? before.stages ?? [];
-  if (!stage || !stages.length || stages.includes(stage)) return { input, isNew: false };
-  const same = stages.find((name) => name.toLowerCase() === stage.toLowerCase());
-  if (same) return { input: { ...input, stage: same }, isNew: false };
-  const after = before.stage ? stages.indexOf(before.stage) + 1 : stages.length;
-  return { input: { ...input, stages: stages.toSpliced(after, 0, stage) }, isNew: true };
-}
-
 export const progressTool = defineAgentTool({
   name: TOOL,
   title: "Set title and progress",
   description: "Tells the user what this session is for, and where it stands.",
   input: progressInput,
-  async execute({ parts, artifacts, ...said }, { agent, paseo }) {
-    let added = "";
+  async execute(input, { agent, paseo }) {
+    let missing: string | undefined;
     await changeProgress(paseo, agent.id, async (before) => {
       const ask = before.ask ?? (await askOf(paseo.agents.ref(agent.id)));
-      const at = new Date().toISOString();
-      const { input, isNew } = withStage(before, said);
-      if (isNew)
-        added = ` "${input.stage}" was in no stage of the list, so it was added to it: pass stages to correct them.`;
-      const stage = input.stage ?? before.stage;
-      const since = { ...before.since };
-      if (stage && !since[stage]) since[stage] = at;
-      // A new stage has its own tasks: the last one's would be wrong there.
-      const moved = stage !== before.stage && !input.tasks;
-      const made = artifacts?.map((one) => ({ ...one, ...(stage ? { stage } : {}) })) ?? [];
-      const again = new Set(made.map(({ target }) => target));
-      return {
-        ...before,
-        ...(moved ? { tasks: [], done: 0 } : {}),
-        ...input,
-        ...(parts ? { parts: mergeParts(before.parts ?? [], parts, at) } : {}),
-        ...(made.length
-          ? {
-              artifacts: [
-                ...(before.artifacts ?? []).filter(({ target }) => !again.has(target)),
-                ...made,
-              ],
-            }
-          : {}),
-        ...(stage && input.now ? { said: { ...before.said, [stage]: input.now } } : {}),
-        ...(ask ? { ask } : {}),
-        since,
-      };
+      const { progress, added } = withSaid(before, input, new Date().toISOString());
+      missing = added;
+      return ask ? { ...progress, ask } : progress;
     });
-    return { text: `Shown.${added}` };
+    const corrected = missing
+      ? ` "${missing}" was in no stage of the list, so it was added to it: pass stages to correct them.`
+      : "";
+    return { text: `Shown.${corrected}` };
   },
 });

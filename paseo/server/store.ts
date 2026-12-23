@@ -1,10 +1,11 @@
 import type { AgentToolContext } from "@getpaseo/plugin/server";
 import { readFeature } from "../shared/feature.ts";
 import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow.ts";
+import { INBOX, type Item, kept, openQuestions, readItems } from "../shared/inbox.ts";
 import { type Progress, PROGRESS, readProgress } from "../shared/progress.ts";
+import type { Metadata } from "../shared/stored.ts";
 
 export type Paseo = AgentToolContext["paseo"];
-type Metadata = Readonly<Record<string, unknown>>;
 
 let hold: (paseo: Paseo) => void = () => {};
 /** Paseo gives its client to a hook or a handler: work that starts elsewhere waits for the first one. */
@@ -15,7 +16,7 @@ export const holdPaseo = (paseo: Paseo) => hold(paseo);
 
 const queues = new Map<string, Promise<unknown>>();
 
-/** One change at a time for each session: the tool, a script, and the subagents write side by side. */
+/** One change at a time for each session: its tools, a script, and its subagents write side by side. */
 function inTurn<T>(agentId: string, act: () => Promise<T>): Promise<T> {
   const next = (queues.get(agentId) ?? Promise.resolve()).then(act, act);
   const settled = next.catch(() => {});
@@ -59,6 +60,15 @@ export const changeProgress = (
       [PROGRESS]: await next(readProgress(metadata)),
       ...(metadata === own ? {} : { [SUBAGENTS]: metadata[SUBAGENTS] as Subagent[] }),
     });
+  });
+
+export const changeInbox = (paseo: Paseo, agentId: string, next: (before: Item[]) => Item[]) =>
+  inTurn(agentId, async () => {
+    const ref = paseo.agents.ref(agentId);
+    await ref.refresh();
+    const metadata = ref.metadata ?? {};
+    const waiting = new Set(openQuestions(metadata).map(({ id }) => id));
+    await ref.setMetadata({ [INBOX]: kept(next(readItems(metadata)), waiting) });
   });
 
 const KEPT = 200;

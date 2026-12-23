@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listOf, type Metadata, readFields } from "./stored.ts";
 
 /** What the agent put in the session's inbox. Only the server side writes it. */
 export const INBOX = "uraeda.inbox";
@@ -54,7 +55,8 @@ export type Item = z.output<typeof itemSchema>;
 export type Message = Extract<Item, { kind: "message" }>;
 export type Question = Extract<Item, { kind: "question" }>;
 
-export const readSchema = z.object({
+const readSchema = z.object({
+  /** The ids of what was opened. */
   seen: z.array(z.string()),
   answers: z.record(z.string(), z.object({ answer: z.string(), at: z.string() })),
   /** When the session was last opened: what came before it no longer glows. */
@@ -63,12 +65,29 @@ export const readSchema = z.object({
   archived: z.array(z.string()).optional(),
 });
 export type Read = z.output<typeof readSchema>;
-type Metadata = Readonly<Record<string, unknown>>;
 
+const items = listOf(itemSchema);
 export const readItems = (metadata: Metadata): Item[] =>
-  z.array(itemSchema).safeParse(metadata[INBOX]).data ?? [];
-export const readRead = (metadata: Metadata): Read =>
-  readSchema.safeParse(metadata[READ]).data ?? { seen: [], answers: {} };
+  items.safeParse(metadata[INBOX]).data ?? [];
+export const readRead = (metadata: Metadata): Read => ({
+  seen: [],
+  answers: {},
+  ...readFields(readSchema, metadata[READ]),
+});
+
+const KEPT = 100;
+
+/** What the inbox keeps: the last hundred, and every question that waits, however old. */
+export function kept(list: readonly Item[], waiting: ReadonlySet<string>): Item[] {
+  const recent = new Set(list.slice(-KEPT).map(({ id }) => id));
+  return list.filter(({ id }) => recent.has(id) || waiting.has(id));
+}
+
+/** The agent takes a question back, in its own words of when it asked. */
+export const withClosed = (list: readonly Item[], question: string): Item[] =>
+  list.map((item) =>
+    item.kind === "question" && item.question === question ? { ...item, closed: true } : item,
+  );
 
 /** The questions that still wait for an answer, oldest first. */
 export function openQuestions(metadata: Metadata): Question[] {

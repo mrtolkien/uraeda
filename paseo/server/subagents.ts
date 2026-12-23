@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { open, stat } from "node:fs/promises";
-import { readSubagents, type Subagent } from "../shared/flow.ts";
+import { readSubagents, type Subagent, type SubagentNews, withNews } from "../shared/flow.ts";
 import { changeSubagents, heldPaseo, holdPaseo, type Paseo } from "./store.ts";
 
 interface Call {
@@ -23,13 +23,7 @@ const LOG = /output_file: (\/[^\s"\\]+\.output)/;
 const CLAUDE = new Set(["Agent", "Task"]);
 
 /** What an event of the chat says of a subagent, or null when it says nothing of one. */
-function newsOf({
-  type,
-  name,
-  callId: id,
-  status,
-  detail,
-}: Call): (Partial<Subagent> & { id: string }) | null {
+function newsOf({ type, name, callId: id, status, detail }: Call): SubagentNews | null {
   if (type !== "tool_call" || !detail || !id) return null;
   const card = detail.type === "sub_agent";
   if (!card && !(detail.type === "unknown" && name && CLAUDE.has(name))) return null;
@@ -42,34 +36,6 @@ function newsOf({
   if (!LAUNCHED.test(answer)) return { ...news, state: "done" };
   const log = LOG.exec(answer)?.[1];
   return { ...news, ...(log ? { state: "working", log } : { state: "apart" }) };
-}
-
-function withNews(
-  before: Subagent[],
-  { id, ...news }: Partial<Subagent> & { id: string },
-  at: string,
-  stage?: string,
-): Subagent[] {
-  const last = before.find((one) => one.id === id);
-  const over = news.state === "done" || news.state === "failed";
-  if (!last) {
-    const started = {
-      id,
-      task: "Subagent",
-      state: "working" as const,
-      ...(stage ? { stage } : {}),
-      at,
-    };
-    return [...before, { ...started, ...news, ...(over ? { to: at } : {}) }];
-  }
-  if (last.state !== "working") return before;
-  // The card of one that was started in the background is completed as soon as it is started.
-  if (last.log) return before;
-  const same = (Object.keys(news) as (keyof typeof news)[]).every((key) => news[key] === last[key]);
-  if (same) return before;
-  return before.map((one) =>
-    one === last ? { ...one, ...news, ...(over ? { to: at } : {}) } : one,
-  );
 }
 
 const TAIL = 256_000;

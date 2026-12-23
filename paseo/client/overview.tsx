@@ -22,7 +22,8 @@ import { PartBoard } from "./parts.tsx";
 import { MinutePart, ReportPart } from "./report.tsx";
 import { useMinute } from "./sidebar.tsx";
 import { runs, stateOf } from "./state.ts";
-import { ALONE, type Step, useSteps } from "./steps.ts";
+import { ALONE, type Step } from "./steps.ts";
+import { useSteps } from "./use-steps.ts";
 
 /** From this width on, the inbox is beside the session's card. */
 const BESIDE = 900;

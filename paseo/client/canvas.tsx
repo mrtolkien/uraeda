@@ -19,7 +19,8 @@ import {
 import { shapeOf } from "./picture.ts";
 import { Smooth } from "./smooth.tsx";
 import type { State } from "./state.ts";
-import { ALONE, type Made, type Mark, type Step, usePicture } from "./steps.ts";
+import { ALONE, type Made, type Mark, type Step } from "./steps.ts";
+import { usePicture } from "./use-steps.ts";
 import { Tasks } from "./tasks.tsx";
 import { reveal } from "./web.ts";
 

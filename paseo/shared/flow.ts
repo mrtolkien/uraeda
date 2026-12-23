@@ -1,5 +1,6 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
+import { listOf, type Metadata } from "./stored.ts";
 
 /** The subagents of a session, recorded by the server while it runs. */
 export const SUBAGENTS = "uraeda.subagents";
@@ -20,8 +21,41 @@ const subagentSchema = z.object({
 });
 export type Subagent = z.output<typeof subagentSchema>;
 
-export const readSubagents = (metadata: Readonly<Record<string, unknown>>): Subagent[] =>
-  z.array(subagentSchema).safeParse(metadata[SUBAGENTS]).data ?? [];
+const subagents = listOf(subagentSchema);
+export const readSubagents = (metadata: Metadata): Subagent[] =>
+  subagents.safeParse(metadata[SUBAGENTS]).data ?? [];
+
+/** What was heard of a subagent: its id, and what changed. */
+export type SubagentNews = Partial<Subagent> & { id: string };
+
+/** The subagents with the news of one: it ends once, and only what started it says its stage. */
+export function withNews(
+  before: Subagent[],
+  { id, ...news }: SubagentNews,
+  at: string,
+  stage?: string,
+): Subagent[] {
+  const last = before.find((one) => one.id === id);
+  const over = news.state === "done" || news.state === "failed";
+  if (!last) {
+    const started = {
+      id,
+      task: "Subagent",
+      state: "working" as const,
+      ...(stage ? { stage } : {}),
+      at,
+    };
+    return [...before, { ...started, ...news, ...(over ? { to: at } : {}) }];
+  }
+  if (last.state !== "working") return before;
+  // The card of one that was started in the background is completed as soon as it is started.
+  if (last.log) return before;
+  const same = (Object.keys(news) as (keyof typeof news)[]).every((key) => news[key] === last[key]);
+  if (same) return before;
+  return before.map((one) =>
+    one === last ? { ...one, ...news, ...(over ? { to: at } : {}) } : one,
+  );
+}
 
 /** The usual stages. A stage is named by the agent: its words say which one it is. */
 export const ROLES = {

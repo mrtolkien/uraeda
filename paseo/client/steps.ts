@@ -1,13 +1,4 @@
-import { useAgent, useRpc } from "@getpaseo/plugin/client";
-import { useQuery } from "@tanstack/react-query";
-import {
-  readFiles,
-  readPicture,
-  readSubagents,
-  type Role,
-  roleOf,
-  type Subagent,
-} from "../shared/flow.ts";
+import { type Role, roleOf, type Subagent } from "../shared/flow.ts";
 import type { Progress } from "../shared/progress.ts";
 import { lasted } from "./kinds.ts";
 
@@ -82,23 +73,19 @@ function stageFor(stages: readonly string[], role: string): string | undefined {
 /** The one step of a session that named no stage. */
 export const ALONE = "";
 
-/** The steps of a session, each with what it made and who worked on it. Null until the files are known. */
-export function useSteps(agentId: string, progress: Progress, now: number): Step[] | null {
-  const read = useRpc(readFiles);
-  const metadata = useAgent(agentId, (agent) => agent.metadata) ?? {};
-  const at = useAgent(agentId, (agent) => `${agent.status} ${agent.lastActivityAt.slice(0, 16)}`);
-  const { data: written, isPending } = useQuery({
-    queryKey: ["flow", agentId, at, progress.stage],
-    queryFn: () => read({ agentId }),
-    placeholderData: (last) => last,
-  });
-  if (isPending) return null;
+/** The steps of a session, each with what it made and who worked on it. */
+export function stepsOf(
+  progress: Progress,
+  written: readonly { path: string; role: string }[],
+  subagents: readonly Subagent[],
+  now: number,
+): Step[] {
   const { stage, since = {}, said = {}, artifacts = [] } = progress;
   const stages = progress.stages?.length ? progress.stages : [ALONE];
   const current = stage && stages.includes(stage) ? stage : stages[0]!;
   const place = (name: string | undefined) => (name && stages.includes(name) ? name : current);
   const made = new Map<string, { at: string; made: Made }>();
-  for (const { path, role } of written ?? [])
+  for (const { path, role } of written)
     made.set(path, { at: place(stageFor(stages, role)), made: madeOf(path) });
   // The agent's own words for a file win over its name, and its stage over the usual one.
   for (const { target, title, stage: from } of artifacts.toReversed())
@@ -107,7 +94,6 @@ export function useSteps(agentId: string, progress: Progress, now: number): Step
   const [first] = stages
     .filter((name) => since[name])
     .sort((a, b) => since[a]!.localeCompare(since[b]!));
-  const subagents = readSubagents(metadata);
   const index = stage ? stages.indexOf(stage) : stages[0] === ALONE ? 0 : -1;
   return stages.map((name, position) => {
     const mark: Mark = position < index ? "done" : position === index ? "now" : "next";
@@ -127,14 +113,4 @@ export function useSteps(agentId: string, progress: Progress, now: number): Step
       subagents: subagents.filter((one) => place(one.stage ?? first) === name),
     };
   });
-}
-
-/** A picture's `data:` address, once it is read. */
-export function usePicture(agentId: string, path: string) {
-  const read = useRpc(readPicture);
-  return useQuery({
-    queryKey: ["flow-picture", agentId, path],
-    queryFn: () => read({ agentId, path }),
-    staleTime: Infinity,
-  }).data;
 }
