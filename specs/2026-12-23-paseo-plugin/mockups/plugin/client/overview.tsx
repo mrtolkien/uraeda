@@ -11,16 +11,24 @@ import { Pressable, Text, View } from "react-native";
 import { type Progress, readProgress } from "../shared/progress";
 import { unmarked } from "./blocks";
 import { Dot } from "./dot";
+import { Heading } from "./heading";
 import { useInbox } from "./inbox";
-import { dotColor, inkColor, type Press, size, thin, type Theme } from "./look";
+import { Library } from "./library";
+import { dotColor, inkColor, type Press, thin, type Theme, type } from "./look";
 import { Marks } from "./marks";
-import { FoldedEntries } from "./messages";
+import { InboxPart } from "./messages";
 import { useMinute } from "./sidebar";
 import { Smooth } from "./smooth";
 import { linesOf, runs, stateOf, WORDS } from "./state";
 
 /** Where a session stands, for someone who comes back to it: what waits for them, then the stages. */
-export function Overview({ theme, layout, workspaceId, params }: PluginAgentPanelProps) {
+export function Overview({
+  theme,
+  layout,
+  workspaceId,
+  navigation,
+  params,
+}: PluginAgentPanelProps) {
   const { agentId } = params;
   const agent = useAgent(agentId, (item) => item);
   const place = useWorkspace(workspaceId, (workspace) => ({
@@ -33,96 +41,105 @@ export function Overview({ theme, layout, workspaceId, params }: PluginAgentPane
   const now = useMinute();
   if (!agent) return null;
   const { colors } = theme;
-  const { small, base } = size(theme);
+  const look = type(theme);
+  const compact = layout.compact;
   const asks = place?.asks ?? false;
   const state = stateOf(agent, asks);
   const lines = linesOf(agent, asks);
   const progress = readProgress(agent.metadata);
-  const pad = layout.compact ? 16 : 24;
-  const muted = { color: colors.foregroundMuted, fontSize: small + 1, lineHeight: 18 };
+  const ink = inkColor(theme, state);
+  const pad = compact ? 16 : 24;
+  const tasks = progress.tasks?.length ?? 0;
+  const props = { agentId, theme, compact };
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.surface0 }}
       contentContainerStyle={{ padding: pad, paddingBottom: pad * 2, alignItems: "center" }}
     >
-      <View style={{ width: "100%", maxWidth: 720, gap: 28 }}>
-        <View style={{ gap: 6 }}>
-          <Text
-            selectable
-            accessibilityRole="header"
-            style={{
-              color: colors.foreground,
-              fontSize: theme.fontSize?.xl ?? 20,
-              lineHeight: 28,
-              fontWeight: "600",
-            }}
+      <View style={{ width: "100%", maxWidth: 720, gap: 30 }}>
+        <View
+          style={{
+            gap: 12,
+            padding: compact ? 16 : 20,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: state === "quiet" ? colors.border : thin(dotColor(theme, state), 0.35),
+            backgroundColor:
+              state === "quiet" ? colors.surface1 : thin(dotColor(theme, state), 0.08),
+          }}
+        >
+          <View
+            style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14 }}
           >
-            {lines.title}
-          </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Dot state={state} theme={theme} />
-            <Text style={{ flex: 1, color: colors.foreground, fontSize: base, lineHeight: 20 }}>
-              <Text style={{ color: inkColor(theme, state), fontWeight: "600" }}>
-                {WORDS[state]}
+            {place?.project ? (
+              <Text style={{ ...look.meta, color: colors.accent, fontWeight: "600" }}>
+                {place.project}
               </Text>
-              {progress.now && runs(agent) ? `  ${unmarked(progress.now)}` : ""}
-            </Text>
-          </View>
-          {progress.tasks?.length ? (
-            <View style={{ paddingVertical: 6 }}>
-              <Bar
-                done={progress.done ?? 0}
-                total={progress.tasks.length}
-                live={runs(agent)}
-                theme={theme}
-              />
-            </View>
-          ) : null}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12 }}>
-            {place?.project ? <Text style={muted}>{place.project}</Text> : null}
-            {place?.branch ? <Text style={muted}>{place.branch}</Text> : null}
+            ) : null}
+            {place?.branch ? <Text style={look.fact}>{place.branch}</Text> : null}
             {place?.diff && place.diff.additions + place.diff.deletions > 0 ? (
-              <Text style={muted}>
+              <Text style={look.fact}>
                 <Text style={{ color: inkColor(theme, "ready") }}>+{place.diff.additions}</Text>{" "}
                 <Text style={{ color: inkColor(theme, "failed") }}>−{place.diff.deletions}</Text>
               </Text>
             ) : null}
           </View>
-        </View>
-        {inbox.length ? (
-          <Part title="Inbox" theme={theme}>
-            <FoldedEntries agentId={agentId} theme={theme} compact={layout.compact} />
-          </Part>
-        ) : null}
-        {progress.stages?.length || progress.tasks?.length ? (
-          <Part title="Where it stands" theme={theme}>
-            <Stages progress={progress} now={now} theme={theme} />
-          </Part>
-        ) : null}
-        {!inbox.length && !progress.stages?.length && !progress.tasks?.length ? (
-          <Text style={{ ...muted, fontSize: base }}>
-            The agent said nothing of its progress yet.
+          <Text selectable accessibilityRole="header" style={look.h1}>
+            {lines.title}
           </Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ paddingTop: 2 }}>
+              <Dot state={state} theme={theme} />
+            </View>
+            <Text style={{ ...look.body, flex: 1 }}>
+              <Text style={{ color: ink, fontWeight: "700" }}>{WORDS[state]}</Text>
+              {progress.now && runs(agent) ? (
+                <Text style={state === "working" ? null : { color: colors.foregroundMuted }}>
+                  {state === "working" ? "  " : ", and works on "}
+                  {unmarked(progress.now)}
+                </Text>
+              ) : null}
+            </Text>
+          </View>
+          {tasks ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Bar done={progress.done ?? 0} total={tasks} live={runs(agent)} theme={theme} />
+              </View>
+              <Text style={{ ...look.fact, color: colors.foreground }}>
+                {`${progress.done ?? 0}/${tasks}`}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        {inbox.length ? <InboxPart {...props} /> : null}
+        {progress.stages?.length || tasks ? (
+          <View style={{ gap: 14 }}>
+            <Heading icon="Route" title="Where it stands" theme={theme} />
+            <Stages progress={progress} now={now} theme={theme} />
+          </View>
+        ) : null}
+        <Library {...props} workspaceId={workspaceId} navigation={navigation} />
+        {!inbox.length && !progress.stages?.length && !tasks ? (
+          <Text style={look.quiet}>The agent said nothing of its progress yet.</Text>
         ) : null}
       </View>
     </ScrollView>
   );
 }
 
-function Part({ title, theme, children }: { title: string; theme: Theme; children: ReactNode }) {
-  const { colors } = theme;
-  return (
-    <View style={{ gap: 12 }}>
-      <Text
-        accessibilityRole="header"
-        style={{ color: colors.foregroundMuted, fontSize: size(theme).small + 1, lineHeight: 18 }}
-      >
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
+/** A stage is named by the agent: the usual ones have their own icon. */
+const STAGE_ICONS: readonly (readonly [RegExp, string])[] = [
+  [/propos|idea/i, "Lightbulb"],
+  [/question|discover|research/i, "CircleHelp"],
+  [/\bview|design|\bui\b/i, "LayoutTemplate"],
+  [/spec/i, "FileText"],
+  [/plan/i, "ListTodo"],
+  [/build|implement|code/i, "Hammer"],
+  [/\breview|check|test/i, "ScanEye"],
+  [/pull|merge|request|ship|release/i, "GitPullRequest"],
+];
+const iconOf = (stage: string) => STAGE_ICONS.find(([name]) => name.test(stage))?.[1] ?? "Flag";
 
 const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const HOUR = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -173,6 +190,8 @@ function Stages({ progress, now, theme }: { progress: Progress; now: number; the
   );
 }
 
+const MARK = 26;
+
 function Step({
   mark,
   last,
@@ -189,47 +208,39 @@ function Step({
   children?: ReactNode;
 }) {
   const { colors } = theme;
-  const { small, base } = size(theme);
+  const look = type(theme);
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
-      <View style={{ width: 18, alignItems: "center" }}>
-        <View style={{ height: 22, justifyContent: "center" }}>
-          <Marker mark={mark} theme={theme} />
-        </View>
+      <View style={{ width: MARK, alignItems: "center" }}>
+        <Marker mark={mark} icon={iconOf(title)} theme={theme} />
         {last ? null : (
           <View
             style={{
               flex: 1,
-              width: 1.5,
+              minHeight: 6,
+              width: 2,
+              marginVertical: 2,
               borderRadius: 1,
-              backgroundColor: thin(colors.foreground, mark === "done" ? 0.28 : 0.1),
+              backgroundColor:
+                mark === "done"
+                  ? thin(dotColor(theme, "ready"), 0.45)
+                  : thin(colors.foreground, 0.12),
             }}
           />
         )}
       </View>
-      <View style={{ flex: 1, paddingBottom: last ? 0 : 14, gap: 10 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flex: 1, paddingBottom: last ? 0 : mark === "now" ? 14 : 6, gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: MARK }}>
           <Text
             style={{
+              ...(mark === "now" ? look.h2 : look.body),
               flex: 1,
-              color: mark === "next" ? colors.foregroundMuted : colors.foreground,
-              fontSize: base,
-              lineHeight: 22,
-              fontWeight: mark === "now" ? "600" : "400",
+              ...(mark === "next" ? { color: colors.foregroundMuted } : {}),
             }}
           >
             {title}
           </Text>
-          <Text
-            style={{
-              color: colors.foregroundMuted,
-              fontSize: small,
-              lineHeight: 16,
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            {note}
-          </Text>
+          <Text style={look.fact}>{note}</Text>
         </View>
         {children}
       </View>
@@ -237,19 +248,40 @@ function Step({
   );
 }
 
-function Marker({ mark, theme }: { mark: Mark; theme: Theme }) {
-  if (mark === "now") return <Dot state="working" theme={theme} />;
-  if (mark === "done") return <Icon name="Check" size={14} color={inkColor(theme, "ready")} />;
+/** Green is done, blue is where the work is, and an empty ring is still to come. */
+function Marker({ mark, icon, theme }: { mark: Mark; icon: string; theme: Theme }) {
+  const { colors } = theme;
+  const done = dotColor(theme, "ready");
   return (
     <View
       style={{
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        borderWidth: 1.5,
-        borderColor: thin(theme.colors.foregroundMuted, 0.6),
+        width: MARK,
+        height: MARK,
+        borderRadius: MARK / 2,
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: mark === "next" ? 1.5 : 0,
+        borderColor: thin(colors.foreground, 0.16),
+        backgroundColor:
+          mark === "now"
+            ? dotColor(theme, "working")
+            : mark === "done"
+              ? thin(done, 0.18)
+              : "transparent",
       }}
-    />
+    >
+      <Icon
+        name={icon}
+        size={14}
+        color={
+          mark === "now"
+            ? colors.surface0
+            : mark === "done"
+              ? inkColor(theme, "ready")
+              : colors.foregroundMuted
+        }
+      />
+    </View>
   );
 }
 
@@ -257,7 +289,7 @@ function Marker({ mark, theme }: { mark: Mark; theme: Theme }) {
 function Tasks({ tasks, done, theme }: { tasks: readonly string[]; done: number; theme: Theme }) {
   const [open, setOpen] = useState(false);
   const { colors } = theme;
-  const { base, small } = size(theme);
+  const look = type(theme);
   const row = (title: string, index: number) => {
     const mark: Mark = index < done ? "done" : index === done ? "now" : "next";
     return (
@@ -266,21 +298,17 @@ function Tasks({ tasks, done, theme }: { tasks: readonly string[]; done: number;
           style={{
             width: 18,
             textAlign: "right",
-            color: mark === "now" ? inkColor(theme, "working") : colors.foregroundMuted,
-            fontSize: base,
-            lineHeight: 20,
-            fontVariant: ["tabular-nums"],
+            ...look.fact,
+            lineHeight: 21,
+            ...(mark === "now" ? { color: inkColor(theme, "working"), fontWeight: "700" } : {}),
           }}
         >
           {index + 1}
         </Text>
         <Text
           style={{
+            ...(mark === "now" ? look.h3 : look.quiet),
             flex: 1,
-            color: mark === "now" ? colors.foreground : colors.foregroundMuted,
-            fontSize: base,
-            lineHeight: 20,
-            fontWeight: mark === "now" ? "600" : "400",
           }}
         >
           <Marks text={title} theme={theme} />
@@ -326,7 +354,7 @@ function Tasks({ tasks, done, theme }: { tasks: readonly string[]; done: number;
                 color={colors.foregroundMuted}
               />
             </View>
-            <Text style={{ color: colors.foregroundMuted, fontSize: small + 1, lineHeight: 18 }}>
+            <Text style={look.meta}>
               {done === tasks.length ? `All ${done} tasks done` : `${done} of ${tasks.length} done`}
             </Text>
           </Pressable>
@@ -359,8 +387,8 @@ function Bar({
           key={index}
           style={{
             flex: 1,
-            height: 4,
-            borderRadius: 2,
+            height: 6,
+            borderRadius: 3,
             backgroundColor:
               index < done
                 ? ink

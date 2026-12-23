@@ -44,6 +44,7 @@ export function plain(passage: string): string {
   const first = passage.split("\n").find((line) => line.trim() && !FENCE.test(line)) ?? "";
   return first
     .replace(/^\s*(?:#+|>|\d+[.)]|[-*+])\s+/, "")
+    .replace(/!?\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/[`|]|\*\*/g, "")
     .trim();
 }

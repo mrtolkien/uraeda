@@ -1,11 +1,15 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { readMessage, sentSchema } from "./client/comments";
+import { CommentChips } from "./client/chips";
+import { readMessage } from "./client/comments";
+import { DiagramPanel, diagramParams } from "./client/diagram";
+import { FirstTab } from "./client/first-tab";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages";
 import { Overview, ProgressPill } from "./client/overview";
 import { PALETTES } from "./client/palettes";
-import { Reply, replySchema } from "./client/reply";
-import { SendPill, SentComments } from "./client/send";
+import { commentOnSelection, Reply, replySchema } from "./client/reply";
+import { SentComments } from "./client/sent";
 import { Sessions } from "./client/sidebar";
+import { comments, SENT, sentSchema } from "./shared/comment";
 import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox";
 import { TOOL } from "./shared/progress";
 
@@ -19,13 +23,28 @@ export default function contribute(client: PluginClientContext) {
     minWidth: 340,
     Component: Overview,
   });
+  client.addWorkspacePanel({
+    id: "diagram",
+    title: "Diagram",
+    icon: "Workflow",
+    params: diagramParams,
+    identity: ({ source }) => source,
+    Component: DiagramPanel,
+  });
   for (const { status: _, ...theme } of PALETTES) client.addTheme(theme);
 
   client.addTimelineTransformer({
     id: "reply",
     query: { itemType: "assistant_message" },
     transform: ({ item, phase }) => ({
-      items: [{ type: "plugin", kind: "reply", version: 1, data: { text: item.text, phase } }],
+      items: [
+        {
+          type: "plugin",
+          kind: "reply",
+          version: 1,
+          data: { text: item.text, phase, id: item.messageId ?? "" },
+        },
+      ],
     }),
   });
   client.addTimelineRenderer({ kind: "reply", version: 1, schema: replySchema, Component: Reply });
@@ -35,13 +54,11 @@ export default function contribute(client: PluginClientContext) {
     query: { itemType: "user_message" },
     transform({ item }) {
       const data = readMessage(item.text);
-      return data
-        ? { items: [{ type: "plugin", kind: "sent-comments", version: 1, data }] }
-        : undefined;
+      return data ? { items: [{ type: "plugin", kind: SENT, version: 1, data }] } : undefined;
     },
   });
   client.addTimelineRenderer({
-    kind: "sent-comments",
+    kind: SENT,
     version: 1,
     schema: sentSchema,
     Component: SentComments,
@@ -95,7 +112,16 @@ export default function contribute(client: PluginClientContext) {
   client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
   client.addComposerPillItem({ id: "progress", title: "Progress", Component: ProgressPill });
   client.addComposerPillItem({ id: "inbox", title: "Inbox", Component: InboxPill });
-
-  client.addComposerPillItem({ id: "send", title: "Send comments", Component: SendPill });
+  client.addAttachmentSource(comments);
+  client.addComposerPillItem({ id: "comments", title: "Your comment", Component: CommentChips });
+  client.addAction({
+    id: "comment",
+    title: "Comment on the selected words",
+    icon: "MessageSquarePlus",
+    context: "global",
+    run: () => void commentOnSelection(),
+  });
+  client.addKeybinding({ action: "comment", combo: "Mod+Shift+L" });
+  client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
   return () => {};
 }

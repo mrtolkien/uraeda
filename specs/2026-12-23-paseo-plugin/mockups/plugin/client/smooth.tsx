@@ -1,13 +1,17 @@
 import { type ReactNode, useRef, useState } from "react";
 import { Animated, Easing, type LayoutChangeEvent, View } from "react-native";
 
+/** What stands out of the content on each side, like the tint of a paragraph, is not cut. */
+const SIDE = 8;
+const EDGE = 4;
+
 /** Follows the height of its content, so the text below slides and never jumps. What is there at first stays still. */
 export function Smooth({ children }: { children: ReactNode }) {
   const [height] = useState(() => new Animated.Value(0));
   const last = useRef<number | null>(null);
   const [measured, setMeasured] = useState(false);
   const follow = (event: LayoutChangeEvent) => {
-    const next = event.nativeEvent.layout.height;
+    const next = event.nativeEvent.layout.height + 2 * EDGE;
     if (last.current === null) {
       height.setValue(next);
       setMeasured(true);
@@ -22,7 +26,16 @@ export function Smooth({ children }: { children: ReactNode }) {
     last.current = next;
   };
   return (
-    <Animated.View style={measured ? { height, overflow: "hidden" } : undefined}>
+    <Animated.View
+      pointerEvents="box-none"
+      style={{
+        marginHorizontal: -SIDE,
+        paddingHorizontal: SIDE,
+        marginVertical: -EDGE,
+        paddingVertical: EDGE,
+        ...(measured ? { height, overflow: "hidden" } : null),
+      }}
+    >
       <View onLayout={follow}>{children}</View>
     </Animated.View>
   );

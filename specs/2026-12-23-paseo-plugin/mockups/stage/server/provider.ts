@@ -358,6 +358,8 @@ async function promptSession(
     });
   // A finished session ends with its reply, and a running one goes on after it.
   if (scene?.end === "completed") fillInbox();
+  // A model takes a moment before its first word.
+  if (!scene) await new Promise((resolve) => setTimeout(resolve, 1200));
   const words = reply.split(/(?<= )/);
   for (let i = 12; i < words.length + 12; i += 12) {
     state.emit({

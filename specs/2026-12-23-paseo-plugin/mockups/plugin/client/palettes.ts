@@ -1,4 +1,4 @@
-/** The themes the plugin adds, each with the four colours of a session's state. */
+/** The themes the plugin adds, Catppuccin's, each with the four colours of a session's state. */
 export interface Palette {
   id: string;
   name: string;
@@ -68,50 +68,4 @@ export const LATTE: Palette = {
   },
 };
 
-export const ROSE: Palette = {
-  id: "rose-pine",
-  name: "Uraeda Rosé Pine",
-  appearance: "dark",
-  status: { needs: "#f6c177", ready: "#9ccfd8", working: "#3e8fb0", failed: "#eb6f92" },
-  colors: {
-    background: "#191724",
-    foreground: "#e0def4",
-    raised: "#1f1d2e",
-    control: "#26233a",
-    border: "#35324a",
-    accent: "#c4a7e7",
-    mutedForeground: "#908caa",
-    ring: "#6e6a86",
-    sidebar: "#14121e",
-    sidebarHover: "#21202e",
-    sidebarSelected: "#2a273f",
-    surface3: "#26233a",
-    surface4: "#524f67",
-    foregroundExtraMuted: "#817d9b",
-  },
-};
-
-export const DAWN: Palette = {
-  id: "rose-pine-dawn",
-  name: "Uraeda Rosé Pine Dawn",
-  appearance: "light",
-  status: { needs: "#ea9d34", ready: "#56949f", working: "#286983", failed: "#b4637a" },
-  colors: {
-    background: "#faf4ed",
-    foreground: "#575279",
-    raised: "#fffaf3",
-    control: "#f2e9e1",
-    border: "#dfdad9",
-    accent: "#907aa9",
-    mutedForeground: "#797593",
-    ring: "#9893a5",
-    sidebar: "#f4ede8",
-    sidebarHover: "#efe6df",
-    sidebarSelected: "#e4dcd8",
-    surface3: "#f2e9e1",
-    surface4: "#cecacd",
-    foregroundExtraMuted: "#8c889f",
-  },
-};
-
-export const PALETTES = [MOCHA, LATTE, ROSE, DAWN];
+export const PALETTES = [MOCHA, LATTE];

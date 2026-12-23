@@ -22,6 +22,21 @@ interface GrowingProps {
   press?(event: NativeSyntheticEvent<TextInputKeyPressEventData>): void;
 }
 
+/** ⌘↵ keeps the words, and esc leaves the field. */
+export const keys =
+  ({ keep, leave }: { keep(): void; leave(): void }) =>
+  (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
+    const { key, metaKey, ctrlKey } = event.nativeEvent as TextInputKeyPressEventData & {
+      metaKey?: boolean;
+      ctrlKey?: boolean;
+    };
+    if (key === "Escape") leave();
+    if (key === "Enter" && (metaKey || ctrlKey)) {
+      event.preventDefault();
+      keep();
+    }
+  };
+
 /** A text field that grows with its words and never scrolls. */
 export function Growing({
   theme,

@@ -6,20 +6,22 @@ import type {
 } from "@getpaseo/plugin/client";
 import { useAgent, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { ComposerPill, Icon, ScrollView } from "@getpaseo/plugin/client/ui";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Animated, AppState, Dimensions, Pressable, Text, View } from "react-native";
 import type { z } from "zod";
 import type { askInput, messageInput } from "../shared/inbox";
+import { plain } from "./blocks";
 import { useBreath } from "./breath";
-import { IconButton } from "./controls";
-import { Dot } from "./dot";
+import { Button, IconButton } from "./controls";
+import { Heading } from "./heading";
 import { type Entry, useInbox } from "./inbox";
-import { dotColor, type Press, size, thin, type Theme } from "./look";
+import { dotColor, inkColor, type Press, thin, type Theme, type } from "./look";
 import { Marks } from "./marks";
 import { Card, QuestionBody } from "./question";
 import { Paragraphs } from "./reply";
 import { Smooth } from "./smooth";
 import { age } from "./state";
+import { holdTop } from "./web";
 
 /** How long something is on screen before it counts as seen. */
 const READ_AFTER = 1500;
@@ -59,10 +61,11 @@ export function MessageCard({
   return (
     <View ref={card} style={{ marginVertical: 8 }}>
       <Card state={entry && !entry.seen ? "ready" : "quiet"} theme={theme}>
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: 10 }}>
           <Head
             theme={theme}
             kind="For you"
+            icon="MessageCircle"
             state={entry && !entry.seen ? "ready" : "quiet"}
             title={about}
             at={entry?.item.at ?? new Date(timestamp).toISOString()}
@@ -97,16 +100,19 @@ export function QuestionCard({
   return (
     <View ref={card} style={{ marginVertical: 8 }}>
       <Card state={entry?.waits ? "needs" : "quiet"} theme={theme}>
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: 18 }}>
           <Head
             theme={theme}
             kind={entry?.waits ? "Needs you" : "Question"}
+            icon="CircleHelp"
             state={entry?.waits ? "needs" : "quiet"}
             title={item.data.question}
             at={entry?.item.at ?? new Date(timestamp).toISOString()}
           />
           {atTheEnd ? (
-            <Text style={{ color: theme.colors.foregroundMuted, fontSize: size(theme).base }}>
+            <Text
+              style={{ color: theme.colors.foregroundMuted, fontSize: type(theme).body.fontSize }}
+            >
               It waits at the end of the chat.
             </Text>
           ) : (
@@ -134,59 +140,54 @@ const useTurnOver = (agentId: string) =>
  */
 export function StillWaits({ agentId, theme, layout }: PluginChatFooterItemProps) {
   const over = useTurnOver(agentId);
-  return over ? (
-    <FoldedEntries
-      agentId={agentId}
-      theme={theme}
-      compact={layout.compact}
-      only="waiting"
-      above={16}
-    />
-  ) : null;
+  return over ? <Waiting agentId={agentId} theme={theme} compact={layout.compact} /> : null;
 }
 
-export function Head({
+type Rank = "needs" | "ready" | "quiet";
+
+/** What it is, in the colour of what it asks, and since when. */
+function Eyebrow({
   theme,
   kind,
+  icon,
   state,
-  title,
   at,
 }: {
   theme: Theme;
   kind: string;
-  state: "needs" | "ready" | "quiet";
+  icon: string;
+  state: Rank;
+  at: string;
+}) {
+  const look = type(theme);
+  const ink = inkColor(theme, state);
+  return (
+    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <Icon name={icon} size={14} color={ink} />
+      <Text style={{ ...look.meta, flex: 1, color: ink, fontWeight: "600" }}>{kind}</Text>
+      <Text style={look.fact}>{age(at, Date.now())}</Text>
+    </View>
+  );
+}
+
+export function Head({
+  title,
+  ...rest
+}: {
+  theme: Theme;
+  kind: string;
+  icon: string;
+  state: Rank;
   title: string;
   at: string;
 }) {
-  const { small, base } = size(theme);
-  const note = { color: theme.colors.foregroundMuted, fontSize: small, lineHeight: 16 };
   return (
     <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <View
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            ...(state === "quiet"
-              ? { borderWidth: 1.5, borderColor: thin(theme.colors.foregroundMuted, 0.6) }
-              : { backgroundColor: dotColor(theme, state) }),
-          }}
-        />
-        <Text style={{ ...note, flex: 1 }}>{kind}</Text>
-        <Text style={note}>{age(at, Date.now())}</Text>
+      <View style={{ flexDirection: "row" }}>
+        <Eyebrow {...rest} />
       </View>
-      <Text
-        selectable
-        accessibilityRole="header"
-        style={{
-          color: theme.colors.foreground,
-          fontSize: base + 1,
-          lineHeight: 22,
-          fontWeight: "600",
-        }}
-      >
-        <Marks text={title} theme={theme} />
+      <Text selectable accessibilityRole="header" style={type(rest.theme).title}>
+        <Marks text={title} theme={rest.theme} />
       </Text>
     </View>
   );
@@ -241,7 +242,7 @@ export function InboxPill({ agentId, theme, openPopover }: PluginComposerPillIte
             bottom: 0,
             borderRadius: 20,
             opacity: light,
-            boxShadow: `inset 0 0 12px 1px ${thin(color, 0.65)}`,
+            boxShadow: `inset 0 0 5px ${thin(color, 0.8)}`,
           }}
         />
       ) : null}
@@ -253,16 +254,10 @@ const LIT = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="curren
 function Inbox({ agentId, workspaceId, theme, layout, close }: PluginComposerPillPopoverProps) {
   const layoutOf = useWorkspaceLayout(workspaceId);
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 10 }}>
-      {/* A phone's sheet has its own title, and the pill beside this one opens the overview. */}
-      {layout.compact ? null : (
-        <View style={{ flexDirection: "row", alignItems: "center", paddingBottom: 6 }}>
-          <Text
-            accessibilityRole="header"
-            style={{ flex: 1, color: theme.colors.foregroundMuted, fontSize: size(theme).small }}
-          >
-            Inbox
-          </Text>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, paddingTop: 8 }}>
+      <InboxPart agentId={agentId} theme={theme} compact={layout.compact} alone>
+        {/* On a phone, the pill beside this one opens the overview. */}
+        {layout.compact ? null : (
           <IconButton
             icon="PanelRightOpen"
             label="Open the overview beside the chat"
@@ -275,22 +270,23 @@ function Inbox({ agentId, workspaceId, theme, layout, close }: PluginComposerPil
               close();
             }}
           />
-        </View>
-      )}
-      <Entries agentId={agentId} theme={theme} compact={layout.compact} />
+        )}
+      </InboxPart>
     </ScrollView>
   );
 }
 
-const stateOfEntry = (entry: Entry) =>
+const rankOf = (entry: Entry): Rank =>
   entry.waits ? "needs" : entry.seen || entry.item.kind === "question" ? "quiet" : "ready";
-const ORDER = ["needs", "ready", "quiet"];
-/** Questions that wait, then what was not read yet, then the rest, each newest first. */
-const sorted = (inbox: readonly Entry[]) =>
+const titleOf = ({ item }: Entry) => (item.kind === "question" ? item.question : item.about);
+const kindOf = ({ waits, item }: Entry) =>
+  waits ? "Needs you" : item.kind === "question" ? "Question" : "For you";
+const iconOf = ({ item }: Entry) => (item.kind === "question" ? "CircleHelp" : "MessageCircle");
+/** A question comes before what is only to read, and then the newest. */
+const byNeed = (inbox: readonly Entry[]) =>
   inbox
     .toReversed()
-    .sort((a, b) => ORDER.indexOf(stateOfEntry(a)) - ORDER.indexOf(stateOfEntry(b)));
-const titleOf = ({ item }: Entry) => (item.kind === "question" ? item.question : item.about);
+    .sort((a, b) => Number(b.item.kind === "question") - Number(a.item.kind === "question"));
 
 interface EntriesProps {
   agentId: string;
@@ -311,123 +307,339 @@ function Body({
   );
 }
 
-/** The inbox, open from end to end. */
-function Entries(props: EntriesProps) {
-  const { inbox, markSeen, answer } = useInbox(props.agentId);
-  const key = inbox.flatMap((entry) => (entry.seen ? [] : entry.item.id)).join();
+/** What is open: a card stays one while it is open, though reading it means that it no longer waits. */
+type Opened = ReadonlyMap<string, "card" | "row">;
+
+function useOpened(start: () => Opened) {
+  const [opened, setOpened] = useState(start);
+  const turn = (id: string, as: "card" | "row") => {
+    const next = new Map(opened);
+    if (!next.delete(id)) next.set(id, as);
+    setOpened(next);
+  };
+  return { opened, turn };
+}
+
+/** What waits is a card. What was read is a line, and what was put away is folded under them. */
+export function InboxPart({
+  alone = false,
+  children,
+  ...props
+}: EntriesProps & {
+  /** In the popover, one thing that waits is open from the start. */
+  alone?: boolean;
+  children?: ReactNode;
+}) {
+  const { theme } = props;
+  const { inbox, archive, markSeen, answer } = useInbox(props.agentId);
+  const first = inbox.filter((entry) => rankOf(entry) !== "quiet");
+  const { opened, turn } = useOpened(() =>
+    alone && first.length === 1 ? new Map([[first[0]!.item.id, "card"]]) : new Map(),
+  );
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const only = alone && first.length === 1 && !first[0]!.seen ? first[0]!.item.id : null;
   useEffect(() => {
-    if (!key) return;
-    // They stay lit for a moment, so that the eye finds what is new.
+    if (!only || !opened.has(only)) return;
+    // It stays lit for a moment, so that the eye finds what is new.
     const timer = setTimeout(() => {
-      if (AppState.currentState === "active") void markSeen(key.split(","));
+      if (AppState.currentState === "active") void markSeen([only]);
     }, READ_AFTER);
     return () => clearTimeout(timer);
-  }, [key, markSeen]);
+  }, [markSeen, only, opened]);
+  const isCard = (entry: Entry) =>
+    rankOf(entry) !== "quiet" || opened.get(entry.item.id) === "card";
+  const kept = inbox.filter((entry) => !entry.archived);
+  const cards = byNeed(kept.filter(isCard));
+  const past = kept.filter((entry) => !isCard(entry)).toReversed();
+  const away = inbox.filter((entry) => entry.archived).toReversed();
+  const row = (entry: Entry) => (
+    <PastRow
+      key={entry.item.id}
+      entry={entry}
+      open={opened.has(entry.item.id)}
+      turn={() => turn(entry.item.id, "row")}
+      archive={() => void archive([entry.item.id], !entry.archived)}
+      answer={answer}
+      {...props}
+    />
+  );
+  // On a phone, the sheet that holds the popover has its own title.
+  const titled = !(alone && props.compact);
+  const archiveRead =
+    past.length > 1 ? (
+      <IconButton
+        icon="ArchiveX"
+        label="Archive all that was read"
+        theme={theme}
+        onPress={() =>
+          void archive(
+            past.map((entry) => entry.item.id),
+            true,
+          )
+        }
+      />
+    ) : null;
   return (
-    <View style={{ gap: 22 }}>
-      {sorted(inbox).map((entry) => (
-        <View key={entry.item.id} style={{ gap: 8 }}>
-          <Head
-            theme={props.theme}
-            state={stateOfEntry(entry)}
-            kind={
-              entry.waits ? "Needs you" : entry.item.kind === "question" ? "Question" : "For you"
-            }
-            title={titleOf(entry)}
-            at={entry.item.at}
-          />
-          <Body entry={entry} answer={answer} {...props} />
+    <View style={{ gap: 8 }}>
+      {titled ? (
+        <Heading icon="Inbox" title="Inbox" theme={theme}>
+          {archiveRead}
+          {children}
+        </Heading>
+      ) : null}
+      <Smooth>
+        <View style={{ gap: 8 }}>
+          {cards.map((entry) => (
+            <WaitingCard
+              key={entry.item.id}
+              entry={entry}
+              open={opened.has(entry.item.id)}
+              turn={() => {
+                if (!opened.has(entry.item.id) && !entry.seen) void markSeen([entry.item.id]);
+                turn(entry.item.id, "card");
+              }}
+              archive={() => void archive([entry.item.id], true)}
+              answer={answer}
+              {...props}
+            />
+          ))}
+          {past.length ? (
+            <View>
+              {titled || !archiveRead ? null : (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingLeft: 8,
+                    paddingRight: 6,
+                  }}
+                >
+                  <Text style={{ ...type(theme).meta, flex: 1 }}>Read</Text>
+                  {archiveRead}
+                </View>
+              )}
+              {past.map(row)}
+            </View>
+          ) : null}
+          {kept.length ? null : (
+            <Text style={{ ...type(theme).quiet, padding: 8 }}>Nothing waits here.</Text>
+          )}
         </View>
-      ))}
+      </Smooth>
+      {away.length ? (
+        <View>
+          <Pressable
+            accessibilityRole="button"
+            aria-expanded={archiveOpen}
+            onPress={() => setArchiveOpen(!archiveOpen)}
+            style={({ hovered }: Press) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              minHeight: props.compact ? 44 : 30,
+              paddingHorizontal: 8,
+              borderRadius: 7,
+              backgroundColor: hovered ? thin(theme.colors.foreground, 0.05) : "transparent",
+            })}
+          >
+            <Icon name="Archive" size={14} color={theme.colors.foregroundMuted} />
+            <Text style={{ ...type(theme).meta, flex: 1 }}>Archived</Text>
+            <Text style={type(theme).fact}>{away.length}</Text>
+            <Icon
+              name={archiveOpen ? "ChevronDown" : "ChevronRight"}
+              size={14}
+              color={theme.colors.foregroundMuted}
+            />
+          </Pressable>
+          <Smooth>
+            {archiveOpen ? <View style={{ paddingLeft: 22 }}>{away.map(row)}</View> : null}
+          </Smooth>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/** The same, a line each, for the overview: a press opens one, and then it counts as read. */
-export function FoldedEntries({
-  only,
-  above = 0,
-  ...props
-}: EntriesProps & { only?: "waiting"; above?: number }) {
-  const { inbox, markSeen, answer } = useInbox(props.agentId);
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  // What is open stays, though reading it means that it no longer waits.
-  const shown = only
-    ? inbox.filter((entry) => stateOfEntry(entry) !== "quiet" || open.has(entry.item.id))
-    : inbox;
-  if (!shown.length) return null;
+interface EntryProps extends EntriesProps {
+  entry: Entry;
+  open: boolean;
+  turn(): void;
+  archive(): void;
+  answer: ReturnType<typeof useInbox>["answer"];
+}
+
+function WaitingCard({ entry, open, turn, archive, answer, ...props }: EntryProps) {
   const { theme } = props;
   const { colors } = theme;
-  const { small, base } = size(theme);
+  const look = type(theme);
+  const state = rankOf(entry);
+  const { item } = entry;
+  const card = useRef<View>(null);
   return (
-    <View style={{ gap: 8, paddingTop: above }}>
-      {sorted(shown).map((entry) => {
-        const { id, at } = entry.item;
-        const on = open.has(id);
-        const state = stateOfEntry(entry);
-        return (
-          <View
-            key={id}
-            style={{
-              borderRadius: 10,
-              borderWidth: 1,
-              borderColor: state === "quiet" ? colors.border : thin(dotColor(theme, state), 0.5),
-              backgroundColor: colors.surface1,
-              overflow: "hidden",
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              aria-expanded={on}
-              onPress={() => {
-                const next = new Set(open);
-                if (on) next.delete(id);
-                else next.add(id);
-                setOpen(next);
-                if (!on && !entry.seen) void markSeen([id]);
-              }}
-              style={({ hovered }: Press) => ({
-                flexDirection: "row",
-                gap: 8,
-                padding: 12,
-                backgroundColor: hovered ? thin(colors.foreground, 0.04) : "transparent",
-              })}
-            >
-              <View style={{ paddingTop: 2 }}>
-                <Dot state={state} theme={theme} />
-              </View>
-              <Text
-                style={{
-                  flex: 1,
-                  color: colors.foreground,
-                  fontSize: base,
-                  lineHeight: 20,
-                  fontWeight: state === "quiet" ? "400" : "600",
-                }}
-              >
-                <Marks text={titleOf(entry)} theme={theme} />
-              </Text>
-              <Text style={{ color: colors.foregroundMuted, fontSize: small, lineHeight: 20 }}>
-                {age(at, Date.now())}
-              </Text>
-              <View style={{ paddingTop: 3 }}>
-                <Icon
-                  name={on ? "ChevronDown" : "ChevronRight"}
-                  size={14}
-                  color={colors.foregroundMuted}
-                />
-              </View>
-            </Pressable>
-            <Smooth>
-              {on ? (
-                <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 14 }}>
-                  <Body entry={entry} answer={answer} {...props} />
-                </View>
-              ) : null}
-            </Smooth>
+    <View
+      ref={card}
+      style={{
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: state === "quiet" ? colors.border : thin(dotColor(theme, state), 0.5),
+        backgroundColor: state === "quiet" ? colors.surface1 : thin(dotColor(theme, state), 0.06),
+        overflow: "hidden",
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={open}
+        accessibilityLabel={`${kindOf(entry)}: ${titleOf(entry)}`}
+        onPress={() => {
+          if (!open) holdTop(card.current);
+          turn();
+        }}
+        style={({ hovered }: Press) => ({
+          gap: 4,
+          padding: 14,
+          backgroundColor: hovered && !open ? thin(colors.foreground, 0.04) : "transparent",
+        })}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Eyebrow
+            theme={theme}
+            kind={kindOf(entry)}
+            icon={iconOf(entry)}
+            state={state}
+            at={item.at}
+          />
+          <Icon
+            name={open ? "ChevronDown" : "ChevronRight"}
+            size={15}
+            color={colors.foregroundMuted}
+          />
+        </View>
+        <Text style={open ? look.title : look.h3}>
+          <Marks text={titleOf(entry)} theme={theme} />
+        </Text>
+        {open ? null : (
+          <Text numberOfLines={2} style={look.quiet}>
+            {plain(item.kind === "question" ? item.why : item.message)}
+          </Text>
+        )}
+      </Pressable>
+      <Smooth>
+        {open ? (
+          <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 14 }}>
+            <Body entry={entry} answer={answer} {...props} />
           </View>
-        );
-      })}
+        ) : null}
+      </Smooth>
+      {open && !entry.waits ? (
+        <View
+          style={{ flexDirection: "row", justifyContent: "flex-end", padding: 8, paddingTop: 0 }}
+        >
+          <Button
+            icon="Archive"
+            label="Archive"
+            theme={theme}
+            tall={props.compact}
+            onPress={archive}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A line: it was read, and it is there to be found again. */
+function PastRow({ entry, open, turn, archive, answer, ...props }: EntryProps) {
+  const { theme, compact } = props;
+  const { colors } = theme;
+  const look = type(theme);
+  const [over, setOver] = useState(false);
+  const answered = entry.item.kind === "question" && entry.answer;
+  return (
+    <View onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}>
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={open}
+        onPress={turn}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          minHeight: compact ? 44 : 30,
+          paddingLeft: 8,
+          paddingRight: compact ? 48 : 8,
+          borderRadius: 7,
+          backgroundColor: over || open ? thin(colors.foreground, 0.05) : "transparent",
+        }}
+      >
+        <Icon
+          name={answered ? "CircleCheck" : iconOf(entry)}
+          size={14}
+          color={colors.foregroundMuted}
+        />
+        <Text
+          numberOfLines={open ? undefined : 1}
+          style={{
+            ...look.quiet,
+            flex: 1,
+            fontSize: look.quiet.fontSize - (compact ? 0 : 1),
+            color: open ? colors.foreground : colors.foregroundMuted,
+            fontWeight: open ? "600" : "400",
+            paddingVertical: open ? 5 : 0,
+          }}
+        >
+          <Marks text={titleOf(entry)} theme={theme} />
+        </Text>
+        <Text style={{ ...look.fact, opacity: over && !compact ? 0 : 1 }}>
+          {age(entry.item.at, Date.now())}
+        </Text>
+      </Pressable>
+      {over || compact ? (
+        <View style={{ position: "absolute", right: compact ? 6 : 3, top: compact ? 8 : 1 }}>
+          <IconButton
+            icon={entry.archived ? "ArchiveRestore" : "Archive"}
+            label={entry.archived ? `Take back ${titleOf(entry)}` : `Archive ${titleOf(entry)}`}
+            theme={theme}
+            onPress={archive}
+          />
+        </View>
+      ) : null}
+      <Smooth>
+        {open ? (
+          <View style={{ paddingLeft: compact ? 10 : 30, paddingRight: 10, paddingVertical: 10 }}>
+            <Body entry={entry} answer={answer} {...props} />
+          </View>
+        ) : null}
+      </Smooth>
+    </View>
+  );
+}
+
+/** Under the last reply of a turn: only what still waits. */
+function Waiting(props: EntriesProps) {
+  const { inbox, archive, markSeen, answer } = useInbox(props.agentId);
+  const { opened, turn } = useOpened(() => new Map());
+  const shown = byNeed(
+    inbox.filter(
+      (entry) => !entry.archived && (rankOf(entry) !== "quiet" || opened.has(entry.item.id)),
+    ),
+  );
+  if (!shown.length) return null;
+  return (
+    <View style={{ gap: 8, paddingTop: 16, paddingHorizontal: 8 }}>
+      {shown.map((entry) => (
+        <WaitingCard
+          key={entry.item.id}
+          entry={entry}
+          open={opened.has(entry.item.id)}
+          turn={() => {
+            if (!opened.has(entry.item.id) && !entry.seen) void markSeen([entry.item.id]);
+            turn(entry.item.id, "card");
+          }}
+          archive={() => void archive([entry.item.id], true)}
+          answer={answer}
+          {...props}
+        />
+      ))}
     </View>
   );
 }

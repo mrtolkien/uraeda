@@ -8,12 +8,13 @@ export function useInbox(agentId: string) {
   const items = useAgent(agentId, (agent) => agent.metadata[INBOX]);
   const read = useAgent(agentId, (agent) => agent.metadata[READ]);
   const inbox = useMemo(() => {
-    const { seen, answers } = readRead({ [READ]: read });
+    const { seen, answers, archived = [] } = readRead({ [READ]: read });
     return readItems({ [INBOX]: items }).map((item) => ({
       item,
       seen: seen.includes(item.id),
       answer: answers[item.id]?.answer ?? null,
       waits: item.kind === "question" && !item.closed && !answers[item.id],
+      archived: archived.includes(item.id),
     }));
   }, [items, read]);
   const write = useCallback(
@@ -22,15 +23,31 @@ export function useInbox(agentId: string) {
       await ref.refresh();
       const metadata = ref.metadata ?? {};
       const kept = readItems(metadata);
-      const { seen, ...rest } = next(readRead(metadata), kept);
-      const known = new Set(kept.map((item) => item.id));
-      await ref.setMetadata({ [READ]: { ...rest, seen: seen.filter((id) => known.has(id)) } });
+      const { seen, archived = [], ...rest } = next(readRead(metadata), kept);
+      const ids = new Set(kept.map((item) => item.id));
+      const known = (id: string) => ids.has(id);
+      await ref.setMetadata({
+        [READ]: { ...rest, seen: seen.filter(known), archived: archived.filter(known) },
+      });
     },
     [agentId, paseo],
   );
   const markSeen = useCallback(
     (ids: readonly string[]) =>
       write((last) => ({ ...last, seen: [...new Set([...last.seen, ...ids])] })),
+    [write],
+  );
+  /** Puts them away, read, or takes them back. */
+  const archive = useCallback(
+    (ids: readonly string[], away: boolean) =>
+      write((last) => ({
+        ...last,
+        seen: [...new Set([...last.seen, ...ids])],
+        archived: [
+          ...(last.archived ?? []).filter((id) => !ids.includes(id)),
+          ...(away ? ids : []),
+        ],
+      })),
     [write],
   );
   /** The answer goes with its question, which can be days old, and joins the running turn. */
@@ -48,7 +65,7 @@ export function useInbox(agentId: string) {
     },
     [agentId, paseo, write],
   );
-  return { inbox, markSeen, answer };
+  return { inbox, markSeen, archive, answer };
 }
 export type Entry = ReturnType<typeof useInbox>["inbox"][number];
 

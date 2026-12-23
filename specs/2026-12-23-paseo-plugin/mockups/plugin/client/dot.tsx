@@ -1,18 +1,27 @@
 import { View } from "react-native";
+import { Glow } from "./glow";
 import { dotColor, thin, type Theme } from "./look";
 import { WORDS, type State } from "./state";
 
 const BOX = 16;
 const DOT = 8;
 
-/** Its colour says what the user can do. It never moves: only what waits for the user does. */
-export function Dot({ state, theme }: { state: State; theme: Theme }) {
+interface DotProps {
+  state: State;
+  theme: Theme;
+  /** It waits to be checked: a small light around it breathes. Nothing else ever moves. */
+  glows?: boolean;
+}
+
+/** Its colour says what the user can do. */
+export function Dot({ state, theme, glows = false }: DotProps) {
   const color = dotColor(theme, state);
   return (
     <View
       accessibilityLabel={WORDS[state]}
       style={{ width: BOX, height: BOX, alignItems: "center", justifyContent: "center" }}
     >
+      <Glow state={state} on={glows} theme={theme} />
       <View
         style={{
           width: DOT,

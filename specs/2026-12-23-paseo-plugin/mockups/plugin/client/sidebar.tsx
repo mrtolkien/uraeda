@@ -17,8 +17,7 @@ import { Archived } from "./archived";
 import { unmarked } from "./blocks";
 import { Button } from "./controls";
 import { Dot } from "./dot";
-import { Glow } from "./glow";
-import { dotColor, inkColor, type Press, size, thin } from "./look";
+import { dotColor, inkColor, MONO, type Press, size, thin } from "./look";
 import { Slide } from "./slide";
 import { Smooth } from "./smooth";
 import { age, linesOf, rankOf, runs, type State, stateOf, unchecked, WORDS } from "./state";
@@ -52,7 +51,7 @@ export function Sessions(view: Props) {
       >
         {groups.length ? null : <NoSession view={view} />}
         {groups.map((group) => (
-          <View key={group.key} style={{ paddingBottom: 12 }}>
+          <View key={group.key} style={{ paddingBottom: 16 }}>
             {group.items[0] ? <ProjectHead first={group.items[0]} view={view} /> : null}
             <ProjectRows workspaces={group.items} asking={asking} view={view} />
           </View>
@@ -241,9 +240,10 @@ function Head({
         numberOfLines={1}
         style={{
           flex: 1,
-          color: colors.foregroundMuted,
-          fontSize: size(view.theme).small,
-          lineHeight: 16,
+          color: colors.foreground,
+          fontSize: size(view.theme).base + (view.layout.compact ? 2 : 0),
+          lineHeight: 20,
+          fontWeight: "700",
         }}
       >
         {name}
@@ -417,15 +417,18 @@ function Row({
     lineHeight: 16 + more * 2,
     fontVariant: ["tabular-nums" as const],
   };
+  const fact = {
+    ...line,
+    color: colors.foregroundMuted,
+    fontFamily: MONO,
+    fontSize: line.fontSize - 1,
+  };
   return (
     <View
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
       style={{ paddingHorizontal: 6, paddingBottom: 2 }}
     >
-      <View style={{ position: "absolute", left: 6, right: 6, top: 0, bottom: 2 }}>
-        <Glow state={state} on={glows} theme={view.theme} />
-      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${title}. ${WORDS[state]}: ${now}`}
@@ -445,7 +448,7 @@ function Row({
         }}
       >
         <View style={{ paddingTop: 2 }}>
-          <Dot state={state} theme={view.theme} />
+          <Dot state={state} theme={view.theme} glows={glows} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
@@ -456,7 +459,7 @@ function Row({
                 color: strong ? colors.foreground : colors.foregroundMuted,
                 fontSize: size(view.theme).base - 1 + more * 2,
                 lineHeight: 20 + more,
-                fontWeight: quiet ? "400" : "500",
+                fontWeight: glows ? "700" : quiet ? "400" : "500",
               }}
             >
               {title}
@@ -464,7 +467,7 @@ function Row({
             {over && !view.layout.compact ? (
               <View style={{ width: 20 }} />
             ) : (
-              <Text style={{ ...line, color: colors.foregroundMuted }}>{since}</Text>
+              <Text style={fact}>{since}</Text>
             )}
           </View>
           <View
@@ -480,9 +483,7 @@ function Row({
             >
               {unmarked(now)}
             </Text>
-            {building ? (
-              <Text style={{ ...line, color: colors.foregroundMuted }}>{`${done}/${total}`}</Text>
-            ) : null}
+            {building ? <Text style={fact}>{`${done}/${total}`}</Text> : null}
           </View>
           {building ? <Track done={done} total={total} live={live} view={view} /> : null}
         </View>

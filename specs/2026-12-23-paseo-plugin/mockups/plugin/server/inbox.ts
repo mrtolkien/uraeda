@@ -16,9 +16,10 @@ import {
 export const INBOX_INSTRUCTIONS = `The session has an inbox, which the user reads at any time, also while your turn runs. Your own words between commands scroll away: write them as you always do, and put in the inbox what the user must not miss.
 - ${MESSAGE_TOOL}: the answer to a question they asked together with some work, as soon as you know it, or a finding that could change what they want. Never progress. Do not repeat it in your last reply.
 - ${ASK_TOOL}: a decision only the user can take. It never blocks: ask as soon as you know the question, then go on with all the work that does not depend on it, in the same turn. The user may read it days later with nothing else open, so give the whole context, a concrete example, and what speaks for and against each answer. Settle what you can find out yourself. Do not repeat it in your reply. The answer comes as a message that quotes the question.
-- ${CLOSE_TOOL}: when the user answered a question in the chat, or it no longer matters.`;
+- ${CLOSE_TOOL}: when the user answered a question in the chat, or it no longer matters.
+A \`\`\`mermaid block is drawn as a diagram, in these and in your replies: use one for a flow, a sequence, or a structure that takes more than a few sentences to describe.`;
 
-const KEPT = 40;
+const KEPT = 100;
 
 async function change(
   { agent, paseo }: AgentToolContext,

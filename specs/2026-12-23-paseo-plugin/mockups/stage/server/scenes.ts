@@ -48,7 +48,12 @@ pub fn parse_due(text: &str, today: Date) -> Result<Due, Refusal> {
 
 I did not change how a repeating task finds its next day. It still counts from the day you complete it, and I think it should count from the day it was due.
 
-See \`crates/core/src/due.rs\` for the rule and its cases.`;
+The rule and its cases are in \`crates/core/src/due.rs:15\`. You can try it on any date:
+
+\`\`\`sh
+./due "3 March"
+./due "31 February"
+\`\`\``;
 
 const REPEAT = `The repeat menu works, and every case of the spec passes, except one that the spec does not settle. I asked you about it, and I go on with the reminders.`;
 
@@ -101,8 +106,16 @@ const OFFLINE = [
     hoursAgo: 50,
     message: `Nothing is lost: each device keeps its own changes, and they merge when both are back.
 
-- Two edits of different fields are both kept.
-- Two edits of the same field keep the later one, and the other stays in the history.`,
+\`\`\`mermaid
+flowchart LR
+  A[Edit on the Mac] --> M{Same field?}
+  B[Edit on the phone] --> M
+  M -->|no| K[Keep both]
+  M -->|yes| L[Keep the later one]
+  L --> H[(The other stays in the history)]
+\`\`\`
+
+The rule is one function, \`crates/sync/src/merge.rs\`.`,
   },
   {
     about: "The first copy takes 40 seconds",
@@ -189,7 +202,23 @@ export const SCENES: Scene[] = [
   {
     project: "todo-app",
     prompt: "Build the sync between two devices. And what happens when both are offline?",
-    replies: ["I read how the list is stored, and I start with the merge."],
+    replies: [
+      `I read how the list is stored, and I start with the merge. This is what one edit does, from one device to the other:
+
+\`\`\`mermaid
+sequenceDiagram
+  participant M as Mac
+  participant S as Home server
+  participant P as Phone
+  M->>S: change 212, "Water the plants"
+  S-->>M: kept
+  S->>P: change 212
+  P->>P: merge
+  P-->>S: up to date
+\`\`\`
+
+The server only passes the changes on. If it is away, both devices keep theirs and send them later, as in [Automerge](https://automerge.org/docs/hello/).`,
+    ],
     inbox: OFFLINE,
     commands: [
       "cargo nextest run -p sync",

@@ -1,6 +1,7 @@
 import { useAgent, usePaseo } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
+import type { sentSchema } from "../shared/comment";
 
 /** Kept on the agent: a comment written on the Mac is on the phone, and a restart keeps it. */
 const KEY = "uraeda.comments";
@@ -63,7 +64,7 @@ export interface Draft {
   words: string;
   open: boolean;
 }
-type Place = Pick<Draft, "agentId" | "reply" | "block">;
+export type Place = Pick<Draft, "agentId" | "reply" | "block">;
 let drafts: readonly Draft[] = [];
 const at = (place: Place) => (draft: Draft) =>
   draft.agentId === place.agentId && draft.reply === place.reply && draft.block === place.block;
@@ -76,48 +77,34 @@ export function setDraft(place: Place, draft: Draft | null) {
   tell();
 }
 
-/** What a send takes: the comments that wait and the fields still open, in the order of each reply. */
-export function waitingWith(
-  agentId: string,
-  comments: readonly Comment[],
-  open: readonly Draft[],
-): Comment[] {
-  let list = comments.filter((comment) => !comment.sentAt);
-  for (const draft of open) {
-    const text = draft.words.trim();
-    if (draft.agentId !== agentId || !draft.open || !text) continue;
-    const { reply, block, passage, id } = draft;
-    list = id
-      ? list.map((comment) => (comment.id === id ? { ...comment, text } : comment))
-      : [
-          ...list,
-          { id: `${reply}-${block}-${Date.now()}`, reply, block, passage, text, sentAt: null },
-        ];
-  }
-  const replies = [...new Set(list.map((comment) => comment.reply))];
-  return list.sort(
-    (a, b) => replies.indexOf(a.reply) - replies.indexOf(b.reply) || a.block - b.block,
-  );
+/** Where each part of a reply is on screen, while the chat keeps it loaded. */
+const shown = new Map<string, unknown>();
+const spot = ({ agentId, reply, block }: Place) => JSON.stringify([agentId, reply, block]);
+export function place(at: Place, view: unknown) {
+  if (view) shown.set(spot(at), view);
+  else shown.delete(spot(at));
 }
+export const viewOf = (at: Place) => shown.get(spot(at));
+
+const quote = (passage: string) =>
+  passage
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+
+/** What the agent reads of a comment that the message box takes along. */
+export const attached = ({ passage, text }: Pick<Comment, "passage" | "text">) =>
+  `The user comments on this part of your reply:\n\n${quote(passage)}\n\n${text}`;
 
 const HEAD = /^## Comment \d+$/m;
 
 /** One message: what was typed, then each passage as a quote with its comment. */
 export function message(typed: string, list: readonly Pick<Comment, "passage" | "text">[]): string {
-  const parts = list.map((comment, index) => {
-    const quote = comment.passage
-      .split("\n")
-      .map((line) => `> ${line}`)
-      .join("\n");
-    return `## Comment ${index + 1}\n\n${quote}\n\n${comment.text}`;
-  });
+  const parts = list.map(
+    (comment, index) => `## Comment ${index + 1}\n\n${quote(comment.passage)}\n\n${comment.text}`,
+  );
   return [typed.trim(), ...parts].filter(Boolean).join("\n\n");
 }
-
-export const sentSchema = z.object({
-  typed: z.string(),
-  comments: z.array(z.object({ passage: z.string(), text: z.string() })),
-});
 
 /** The reverse of `message`, to draw a sent message; null for any other text. */
 export function readMessage(text: string): z.output<typeof sentSchema> | null {
