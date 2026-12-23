@@ -1,6 +1,6 @@
 ---
 status: approved
-revision: 1
+revision: 2
 clarifications: 1
 risk-tier: high
 plan-review: false
@@ -10,7 +10,8 @@ plan-review: false
 
 > [!NOTE]
 >
-> Approved on 2026-12-23.
+> Approved on 2026-12-23, and changed the same day at your request: you settle a session, where the
+> spec had you archive it. See [Settle a session](#us9-settle-a-session-you-are-done-with-p1).
 >
 > - You approve the views as you saw them, built as a tested plugin in `paseo/`. The prototype's
 >   code is the start. The components and the board of proposals stay features of their own.
@@ -113,11 +114,6 @@ Key scenarios:
 3. **Given** four reports and a job that work, **When** one of them fails, **Then** it leaves the
    folded line, and stands on its own in red.
 
-More scenarios:
-
-1. **Given** a session that you archive, **When** you open "Archived" at the foot of the sidebar,
-   **Then** it is there, and can be taken back.
-
 ### US4: Read and answer during a turn (P1)
 
 The agent puts in the session's inbox what you must not miss: an answer, a finding, or a question
@@ -219,6 +215,37 @@ Key scenarios:
 2. **Given** a reply that names `due.rs:15`, **When** the pointer is on it, **Then** you see the
    lines around line 15.
 
+### US9: Settle a session you are done with (P1)
+
+> "I want something lighter, smoother. T3code has "settled", which I think is just a flag on the
+> session/workspace."
+
+One press, or a shortcut, takes a session out of the list. It stops nothing and deletes nothing, and
+the session comes back by itself when something happens in it.
+
+Asked in the session on 2026-12-23: settle takes the place of archive as a row's main button, "and
+also I need a keyboard shortcut for it".
+
+Key scenarios:
+
+1. **Given** a finished session, **When** you press "Settle" on its row, or ⇧⌘S with that session
+   open, **Then** its row moves out of the list, and its chat stays as it was.
+2. **Given** settled sessions, **When** you look at the sidebar, **Then** none shows, nor a count of
+   them. One line, "Settled", stands at the bottom, above the usage, in reach without scrolling. A
+   press opens it, the last settled first, whatever their project.
+3. **Given** a settled session, **When** a turn starts in it, **Then** it is back under its project,
+   and stays there once the turn ends, with its question, its error, or its result.
+
+More scenarios:
+
+1. **Given** a settled session, **When** you press its button in "Settled", or ⇧⌘S with it open,
+   **Then** it is back under its project.
+2. **Given** a session whose turn runs, **When** you settle it, **Then** it stays, and its row says
+   that it still works.
+3. **Given** a settled session, **When** you open and read it, **Then** it stays settled.
+4. **Given** a session whose files or terminals you no longer need, **When** you choose "Archive" in
+   its row's menu, **Then** Paseo archives it. It is under "Archived", at the end of "Settled".
+
 ## Architecture
 
 The plugin uses only what Paseo documents, and keeps all of its data on Paseo's sessions: no
@@ -234,6 +261,9 @@ are split. One thing is new since the views: what you are still writing is kept.
   subagent ends.
 - **The state of a session** is one rule for every view: needs you, stopped, ready, working, or
   quiet.
+- **Settled** is a mark on the session, that your device writes. A turn that starts ends it, on the
+  server's side, so that it ends with no app open. Paseo's time of the last activity cannot serve:
+  it also moves when the plugin writes its own data.
 - **The views** are the sidebar, the overview, the inbox, and the reply with its comments. They hold
   the look alone.
 - **The sample sessions**, now in [`paseo/samples/`](/paseo/samples/), move to the repository too.
@@ -262,6 +292,10 @@ Tradeoffs:
 | Normal     | An agent that names a step missing from its list       | the step takes its place after the current one, and the agent is told      |
 | Normal     | A title too long for the sidebar at its narrowest      | it is cut at its end, and the state, the icon, and the task's count stay   |
 | Normal     | Another plugin that also redraws replies               | Paseo keeps the first one: the comments can be missing until you remove it |
+| Normal     | A project where every session is settled               | it leaves the list, and comes back with the first of them                  |
+| Normal     | A question not answered when you settle its session    | it goes with it, and a new one brings the session back                     |
+| Normal     | A command left running after the turn, like a server   | it can be settled, and the command runs on                                 |
+| Normal     | ⇧⌘S on a file or a terminal, with no chat in front     | it settles every session of that workspace                                 |
 | Niche      | A diagram that cannot be drawn                         | its text shows as a code block                                             |
 | Niche      | A report's video, in Paseo's own app on a phone        | only its name shows, since a plugin cannot play it there                   |
 
@@ -287,7 +321,7 @@ the comments sent during a turn. Settled while writing this spec:
 - An answer to a question always joins the running turn, whatever Paseo's setting: work may wait for
   it.
 - The archive of the sidebar is Paseo's own, kept as long as Paseo keeps it. The inbox's archive
-  goes with its session.
+  goes with its session. A session stays settled until it comes back, with no limit of time.
 - The overview opens by itself, once on each computer, for a feature, a release, a build, a
   feedback, a fix, and a job. It does not for a small change or a question.
 - A session is a feature's when its branch has the name of a folder in `specs/`, and a small

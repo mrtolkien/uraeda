@@ -16,10 +16,10 @@ in the bodies of the commits that make them. None binds future work: those are d
   its last answer first.
 - **Where**: task 1, `paseo/client/sheet.tsx`.
 
-## R2: On a phone, a session is archived from Paseo's menu
+## R2: On a phone, a long press on a row settles or archives its session
 
-- **Decision**: the button on a row of the sidebar needs a pointer. By touch, "Archive workspace" is
-  in Paseo's own menu, "..." at the top of the session.
-- **Rationale**: it is there already, with its undo, and a row full of facts has no place for a
-  button that is easy to press by mistake.
-- **Where**: task 1, `paseo/client/sidebar.tsx`.
+- **Decision**: with a pointer, a row shows its "Settle" button, and "..." that holds "Archive". By
+  touch, a long press on the row opens both under it.
+- **Rationale**: a phone has no pointer to show a button with, and a row full of facts has no place
+  for one that is easy to press by mistake.
+- **Where**: task 5, `paseo/client/sidebar.tsx`.

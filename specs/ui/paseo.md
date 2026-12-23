@@ -56,10 +56,15 @@ into one line with their count, and leave the fold as soon as they need the huma
 
 > "Remember every inbox needs an archive"
 
-Nothing is thrown away without a place to find it again, folded at the foot of its list.
+Nothing is thrown away without a place to find it again, folded at the foot of its list. A session
+that is done with is _settled_, "something lighter, smoother" than an archive: a mark that stops
+nothing, and that goes by itself when the session works again.
 
 ## Lists and flows
 
+- "The top of sidebar is _ONLY IMPORTANT INFORMATION_." What is done with is "easy to _go and see_":
+  one line at the bottom, folded, and always in reach. Nothing of it shows before the press, not
+  even a count.
 - Sessions are "grouped by project" and "sorted by status inside the project", what needs the human
   first.
 - A feature reads as a flow: "1 card per step, linking the artifacts, and flowing from one step to

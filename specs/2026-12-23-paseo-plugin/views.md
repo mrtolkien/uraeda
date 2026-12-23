@@ -145,6 +145,9 @@ read, orange while a question waits, and grey otherwise.
 The overview's archive open under the inbox, and the sidebar's archive open under the sessions
 (`mockups/archived.png`, deleted)
 
+Since then, at your request, a session is settled where it was archived, and "Archived" is inside
+"Settled", one folded line at the bottom of the sidebar: see the [spec](spec.md).
+
 Each line has its archive button when the pointer is on it, and the button beside "Inbox" archives
 all that was read. The archive is folded under the inbox, and gives a line back.
 

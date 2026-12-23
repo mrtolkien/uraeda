@@ -1,6 +1,6 @@
 ---
 status: auto-approved
-spec-revision: 1
+spec-revision: 2
 ---
 
 # Plan: Paseo plugin
@@ -23,7 +23,7 @@ hold the look alone. See the [spec's architecture](spec.md#architecture).
    outside the queue, so one message could erase another. Task 3.
 2. **A report's folder named wrongly**, like `/` or the home folder, does not make Paseo walk the
    disk: this Mac has network disks mounted. The walk stops after 500 entries and four levels, and
-   never enters `node_modules` or `.git`. Task 5.
+   never enters `node_modules` or `.git`. Task 6.
 3. **An entry that cannot be read** in a stored list drops that entry, not the whole list. Task 3.
 4. **A half-written comment** never leaves with a message, and an old device's write does not bring
    back a comment that was sent. Task 4.
@@ -78,8 +78,8 @@ would go.
 ## Review comments
 
 - **The views are not fully approved** (C1, C2): the constraint above, a line in the views' guide
-  that calls them a first version (Task 7), and the pull request's words. After the merge, the human
-  iterates on them with the sample sessions (Task 6).
+  that calls them a first version (Task 8), and the pull request's words. After the merge, the human
+  iterates on them with the sample sessions (Task 7).
 - **The principle that might go** (C3, C4): asked in the pull request, with nothing changed here.
 
 ## Test map
@@ -91,16 +91,18 @@ folder.
 
 | Spec                                                    | Task     | Test                                                                |
 | ------------------------------------------------------- | -------- | ------------------------------------------------------------------- |
-| US1 1, 2                                                | 7        | none: an install and an update in a test Paseo, by hand             |
+| US1 1, 2                                                | 8        | none: an install and an update in a test Paseo, by hand             |
 | US2 1, 3; SC-001                                        | 4        | `comment.test.ts`, the message, and its reading back                |
 | US2 2; edge: closed while writing; edge: the send fails | 4        | `kept.test.ts`, what is kept, sent, and taken back                  |
 | US3 1, 2, 3; SC-005                                     | 3        | `state.test.ts`, the state, the glow, and the order                 |
 | US4 1, 2, 3; edge: more than 100                        | 3        | `inbox.test.ts`, what the inbox keeps, and what waits               |
 | US5 1, 2; more 1; edge: a step missing from its list    | 3        | `progress.test.ts`, `steps.test.ts`                                 |
-| US5 3; the recorder                                     | 5        | `subagents.test.ts`, on the events and a log as Claude writes them  |
-| US6 1; more 1; edge: the command is missing or fails    | 5        | `script.test.ts`, the real command, run by a shell                  |
-| US6 2                                                   | 5        | `report.test.ts`, a real folder                                     |
+| US5 3; the recorder                                     | 6        | `subagents.test.ts`, on the events and a log as Claude writes them  |
+| US6 1; more 1; edge: the command is missing or fails    | 6        | `script.test.ts`, the real command, run by a shell                  |
+| US6 2                                                   | 6        | `report.test.ts`, a real folder                                     |
 | US7 1                                                   | 1        | none: the human's phone gets it; the send is seen in the test Paseo |
+| US9 1, 3; more 1, 2, 3; edge: a question not answered   | 5        | `settled.test.ts`, the mark, what ends it, and who may set it       |
+| US9 2; more 4; edges: a project, a command, a file      | 5        | none: used by hand, on the web and on Paseo's own app               |
 | US7 2; US8; the look                                    | 1, final | none: used by hand at each width, on the web and on Paseo's own app |
 | SC-002, SC-003                                          | final    | measured once on the sample sessions                                |
 | SC-004                                                  | none     | the next real release, which is the human's                         |
@@ -264,7 +266,56 @@ emulator: both are there. Finish one on the phone, and send from the computer.
 - Run: `just paseo`
 - Commit: `feat(paseo-plugin): keep a comment and an answer while they are written`
 
-## Task 5: The recorder, the script's command, and a report
+## Task 5: Settle a session
+
+The human's words, on 2026-12-23: "I want something lighter, smoother", "and also I need a keyboard
+shortcut for it". "The top of sidebar is _ONLY IMPORTANT INFORMATION_", and settled sessions are "a
+folded category at the bottom of the sidebar, above the usage".
+
+**Risky:** a session that is hidden, and must never stay hidden when something happens in it.
+
+**Files:**
+
+- Create: `paseo/shared/settled.ts`, `paseo/server/settled.ts`, `paseo/client/settled.tsx`
+- Modify: `paseo/shared/inbox.ts`, `paseo/client/sidebar.tsx`, `paseo/client/archived.tsx`,
+  `paseo/index.client.tsx`, `paseo/index.server.ts`, `paseo/samples/`
+- Test: `paseo/tests/settled.test.ts`
+
+**Interfaces:**
+
+- Consumes: `change` of `client/kept.ts`
+- Produces: `isSettled(agent)` and `settledAt(metadata)` in `shared/settled.ts`;
+  `endSettled(server)`; `settle(paseo, agents)`, one act for the button and the shortcut, which
+  settles, or takes back; the action `settle` on `Mod+Shift+S`
+
+- [ ] **Tests**
+
+- `a turn brings a settled session back, and it stays back once the turn ends`, for a turn that is
+  completed, that failed, and that asked a question. Catches a rule on the status alone, which hides
+  the result.
+- `what the plugin writes does not bring it back`: read a message, open the session, a new title.
+  Catches a rule on Paseo's `lastActivityAt`, which moves on every write.
+- `the clock of the device does not matter`: a device one hour ahead, and one behind.
+- `settled again after it came back` hides it again.
+- `a turn that starts while it is being settled brings it back when it ends`.
+- `a session whose turn runs is not settled`, and one with a command left running is.
+
+- [ ] **Implement**
+
+The shortcut's context is the workspace, since Paseo names no agent on a file or a terminal. It
+takes the agent of the tab in front, or else every session of the workspace, the rows that the
+sidebar shows as open. The row slides out before the mark is written.
+
+- [ ] **Use it**: by the button, the shortcut on the chat, on the overview, and on a file, and from
+      a second window. Then with a sample session that starts a turn, asks, and fails. On a desk, at
+      a phone's width, and in the emulator.
+
+- [ ] **Validate and commit**
+
+- Run: `just paseo`; take the server's part away once, and see the first test fail
+- Commit: `feat(paseo-plugin): settle a session`
+
+## Task 6: The recorder, the script's command, and a report
 
 **Risky:** it runs in Paseo's process and reads files that it is told of.
 
@@ -298,7 +349,7 @@ emulator: both are there. Finish one on the phone, and send from the computer.
 - Run: `just paseo`; take the bound and the check of the path away once, and see their tests fail
 - Commit: `feat(paseo-plugin): bounds and tests for what the server reads`
 
-## Task 6: The sample sessions
+## Task 7: The sample sessions
 
 **Files:**
 
@@ -322,7 +373,7 @@ takes a free port. It says what to install when `paseo` is missing.
 - Run: `just paseo-sandbox`, twice at once; `just paseo`
 - Commit: `feat(paseo-plugin): sample sessions to look at every view`
 
-## Task 7: The skill's line, and the documentation
+## Task 8: The skill's line, and the documentation
 
 **Files:**
 
