@@ -1,24 +1,26 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { useAgent } from "@getpaseo/plugin/client";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
-import { type Block, blocks, plain } from "./blocks";
+import { type Block, blocks, plain, plainLines } from "./blocks";
 import {
   type Comment,
   type Draft,
   draftAt,
+  InView,
   type Place,
   place,
   setDraft,
   useComments,
   useDrafts,
 } from "./comments";
-import { Button, Growing, IconButton, keys } from "./controls";
+import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls";
 import { Diagram, mermaidIn } from "./diagram";
-import { type Press, size, thin, type Theme, type } from "./look";
+import { accentInk, type Press, size, type Theme, thin, type } from "./look";
 import { canPeek, Peek } from "./peek";
+import { Sheet, useSheets } from "./sheet";
 import { Smooth } from "./smooth";
 import { RunInTerminal } from "./terminal";
 import { type Named, namedUnder, selectedIn } from "./web";
@@ -66,7 +68,7 @@ interface ParagraphsProps {
 export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: ParagraphsProps) {
   const parts = useMemo(() => blocks(text), [text]);
   const reply = useMemo(() => (ready ? nameOf(id + text) : ""), [id, ready, text]);
-  const { comments, write } = useComments(agentId);
+  const { comments, save } = useComments(agentId);
   const drafts = useDrafts();
   const workspaceId = useAgent(agentId, (agent) => agent.workspaceId) ?? "";
   const [chosen, choose] = useState<number | null>(null);
@@ -93,27 +95,7 @@ export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: Pa
             const at = { agentId, reply, block: index };
             setDraft(at, draft && { ...at, ...draft });
           }}
-          save={(id, passage, words) =>
-            write((list) =>
-              id
-                ? list.flatMap((comment) =>
-                    comment.id !== id ? [comment] : words ? [{ ...comment, text: words }] : [],
-                  )
-                : words
-                  ? [
-                      ...list,
-                      {
-                        id: `${Date.now()}`,
-                        reply,
-                        block: index,
-                        passage,
-                        text: words,
-                        sentAt: null,
-                      },
-                    ]
-                  : list,
-            )
-          }
+          save={(id, passage, words) => save({ id, reply, block: index, passage }, words)}
         />
       ))}
     </View>
@@ -132,7 +114,6 @@ interface PartProps {
   comments: readonly Comment[];
   draft: Draft | undefined;
   setDraft(draft: Pick<Draft, "id" | "passage" | "words" | "open"> | null): void;
-  /** Adds a comment, changes one, or removes it when its words are empty. */
   save(id: string | null, passage: string, words: string): Promise<void>;
 }
 
@@ -154,13 +135,16 @@ function Part({
   const { colors } = theme;
   const [over, setOver] = useState(false);
   const [focused, setFocused] = useState(false);
-  const editing = draft?.open ? (draft.id ?? "new") : null;
+  const here = useContext(InView);
+  const editing = draft?.open === here ? (draft.id ?? "new") : null;
+  const sheets = useSheets(compact);
+  const inline = sheets ? null : editing;
   const body = useRef<View>(null);
   const edit = (id: string | null, passage: string, words: string) =>
     setDraft(
       draft?.id === id && draft.passage === passage
-        ? { ...draft, open: true }
-        : { id, passage, words, open: true },
+        ? { ...draft, open: here }
+        : { id, passage, words, open: here },
     );
   /** About the words that are selected in it, or else about the whole part. */
   const comment = () => {
@@ -201,26 +185,29 @@ function Part({
         compact={compact}
       />
     );
+  const close = (how: Closing, id: string | null, passage: string, start: string) => {
+    hideKeyboard();
+    const words = draft?.words.trim() ?? "";
+    if (how === "keep" && (words || start)) void save(id, passage, words);
+    // Esc hides the field: its words are there when it opens again.
+    setDraft(
+      how === "hide" && words && words !== start ? { id, passage, words, open: null } : null,
+    );
+    choose(false);
+  };
   const field = (id: string | null, passage: string, start: string) => (
     <Field
       key={id ?? "new"}
       theme={theme}
       compact={compact}
       words={draft?.words ?? start}
-      about={passage === part.text ? null : passage}
+      about={passage === part.text && !sheets ? null : passage}
       off={!draft?.words.trim() && !start}
-      change={(words) => setDraft({ id, passage, words, open: true })}
-      close={(how) => {
-        const words = draft?.words.trim() ?? "";
-        if (how === "keep" && (words || start)) void save(id, passage, words);
-        // Esc hides the field: its words are there when it opens again.
-        setDraft(
-          how === "hide" && words && words !== start ? { id, passage, words, open: false } : null,
-        );
-        choose(false);
-      }}
+      change={(words) => setDraft({ id, passage, words, open: here })}
+      close={(how) => close(how, id, passage, start)}
     />
   );
+  const old = comments.find(({ id }) => id === editing);
   return (
     <View
       style={{ paddingTop: part.gap, zIndex: over ? 1 : 0 }}
@@ -290,7 +277,7 @@ function Part({
           </View>
         ) : null}
         {comments.map((comment) =>
-          editing === comment.id ? (
+          inline === comment.id ? (
             field(comment.id, comment.passage, comment.text)
           ) : (
             <Note
@@ -303,8 +290,17 @@ function Part({
             />
           ),
         )}
-        {editing === "new" ? field(null, draft?.passage ?? part.text, "") : null}
+        {inline === "new" ? field(null, draft?.passage ?? part.text, "") : null}
       </Smooth>
+      {sheets ? (
+        <Sheet
+          title="Your comment"
+          open={editing !== null}
+          close={() => close("hide", draft?.id ?? null, draft?.passage ?? "", old?.text ?? "")}
+        >
+          {editing !== null && draft ? field(draft.id, draft.passage, old?.text ?? "") : null}
+        </Sheet>
+      ) : null}
     </View>
   );
 }
@@ -375,7 +371,7 @@ function About({ passage, theme }: { passage: string; theme: Theme }) {
         borderLeftColor: thin(theme.colors.foreground, 0.25),
       }}
     >
-      {passage}
+      {plainLines(passage)}
     </Text>
   );
 }
@@ -447,6 +443,8 @@ function Note({
   );
 }
 
+type Closing = "keep" | "drop" | "hide";
+
 interface FieldProps {
   theme: Theme;
   compact: boolean;
@@ -454,7 +452,7 @@ interface FieldProps {
   about: string | null;
   off: boolean;
   change(words: string): void;
-  close(how: "keep" | "drop" | "hide"): void;
+  close(how: Closing): void;
 }
 
 function Field({ theme, compact, words, about, off, change, close }: FieldProps) {
@@ -466,7 +464,7 @@ function Field({ theme, compact, words, about, off, change, close }: FieldProps)
         style={{
           borderRadius: 8,
           borderWidth: 1,
-          borderColor: colors.accent,
+          borderColor: accentInk(theme),
           backgroundColor: colors.surface1,
         }}
       >

@@ -1,5 +1,5 @@
 import { useAgent, usePaseo } from "@getpaseo/plugin/client";
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { createContext, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 import type { sentSchema } from "../shared/comment";
 
@@ -50,7 +50,21 @@ export function useComments(agentId: string) {
     },
     [agentId, kept, paseo],
   );
-  return { comments, write };
+  /** Adds a comment, changes one, or removes it when its words are empty. */
+  const save = useCallback(
+    (
+      { id, reply, block, passage }: Pick<Draft, "id" | "reply" | "block" | "passage">,
+      text: string,
+    ) =>
+      write((list) => {
+        if (id && !text) return list.filter((comment) => comment.id !== id);
+        if (id) return list.map((comment) => (comment.id === id ? { ...comment, text } : comment));
+        if (!text) return list;
+        return [...list, { id: `${Date.now()}`, reply, block, passage, text, sentAt: null }];
+      }),
+    [write],
+  );
+  return { comments, write, save };
 }
 
 /** The words in an open field: kept while the chat unloads the paragraph, and after esc. */
@@ -62,8 +76,11 @@ export interface Draft {
   /** The comment it changes; null for a new one. */
   id: string | null;
   words: string;
-  open: boolean;
+  /** The view whose field is open, since the chat, the inbox, and the overview show one message. */
+  open: string | null;
 }
+/** The view a text is in: its own name, since the chat loads a paragraph again and again. */
+export const InView = createContext("chat");
 export type Place = Pick<Draft, "agentId" | "reply" | "block">;
 let drafts: readonly Draft[] = [];
 const at = (place: Place) => (draft: Draft) =>

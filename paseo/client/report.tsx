@@ -6,7 +6,8 @@ import { Image, Pressable, Text, View } from "react-native";
 import type { Kind } from "../shared/progress";
 import { readReport, readReportFile, type Report } from "../shared/report";
 import { Heading } from "./heading";
-import { dotColor, inkColor, type Press, thin, type Theme, type } from "./look";
+import { accentInk, dotColor, inkColor, type Press, type Theme, thin, type } from "./look";
+import { shapeOf } from "./picture";
 import { Smooth } from "./smooth";
 import { playsVideo, Video } from "./web";
 
@@ -97,14 +98,14 @@ function Words({ text, theme }: { text: string; theme: Theme }) {
   const long = text.length > LONG;
   return (
     <View
-      style={{ borderLeftWidth: 3, borderLeftColor: theme.colors.accent, paddingLeft: 14, gap: 6 }}
+      style={{ borderLeftWidth: 3, borderLeftColor: accentInk(theme), paddingLeft: 14, gap: 6 }}
     >
       <Text selectable style={{ ...look.body, fontSize: look.h3.fontSize, lineHeight: 24 }}>
         {long && !open ? `${text.slice(0, LONG).replace(/\s+\S*$/, "")} …` : text}
       </Text>
       {long ? (
         <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)}>
-          <Text style={{ ...look.meta, color: theme.colors.accent }}>
+          <Text style={{ ...look.meta, color: accentInk(theme) }}>
             {open ? "Show less" : "Show all"}
           </Text>
         </Pressable>
@@ -149,7 +150,7 @@ function Picture({
         alignSelf: "flex-start",
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: hovered ? theme.colors.accent : theme.colors.border,
+        borderColor: hovered ? accentInk(theme) : theme.colors.border,
         overflow: "hidden",
         opacity: ratio === null ? 0 : 1,
       })}
@@ -158,7 +159,7 @@ function Picture({
         accessibilityLabel="The picture of the report"
         source={{ uri }}
         resizeMode="cover"
-        onLoad={() => Image.getSize(uri, (wide, high) => setRatio(wide / high))}
+        onLoad={(event) => shapeOf(event, uri, setRatio)}
         style={{ width: "100%", aspectRatio: ratio ?? 1 }}
       />
     </Pressable>

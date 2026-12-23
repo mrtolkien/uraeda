@@ -48,3 +48,11 @@ export function plain(passage: string): string {
     .replace(/[`|]|\*\*/g, "")
     .trim();
 }
+
+/** A passage without its marks, nor the line under a table's head. */
+export const plainLines = (passage: string) =>
+  passage
+    .split("\n")
+    .map(plain)
+    .filter((line) => /[^\s:-]/.test(line))
+    .join("\n");

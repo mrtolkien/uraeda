@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { readItems } from "../shared/inbox";
 import { Heading } from "./heading";
-import { type Press, thin, type Theme, type } from "./look";
+import { accentInk, type Press, type Theme, thin, type } from "./look";
 import { Smooth } from "./smooth";
 import { mermaidIn } from "./diagram";
 import { blocks, plain } from "./blocks";
@@ -140,7 +140,7 @@ export function Library({
             })}
           >
             <View style={{ width: 14, flexShrink: 0 }}>
-              <Icon name={ICONS[item.kind]} size={14} color={colors.accent} />
+              <Icon name={ICONS[item.kind]} size={14} color={accentInk(theme)} />
             </View>
             <Text numberOfLines={1} style={{ ...look.body, flexShrink: 1 }}>
               {item.name}

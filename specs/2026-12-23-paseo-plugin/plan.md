@@ -120,25 +120,25 @@ folder.
 - Produces: `paseo/` as an installable plugin with no npm package, and `paseo/samples/` as a second
   one, `uraeda-samples`
 
-- [ ] **Split first: move the prototype**
+- [x] **Split first: move the prototype**
 
 Move both folders, vendor Pele, drop the npm package, repair the links. The plugin reaches `running`
 in the test Paseo from its new place. Its own commit:
 `refactor(paseo-plugin): move the prototype to paseo/`.
 
-- [ ] **Use it: Paseo's own app on Android**
+- [x] **Use it: Paseo's own app on Android**
 
 An emulator made for this in a temporary folder, with Paseo's released app for v0.22.3, joined to
 the test Paseo and its sample sessions. Open the sidebar, a chat with comments, the inbox, a
 question, each kind of overview, a diagram, and the archive. Write a comment, send it, change it
 under its paragraph, answer a question, and turn the app off while a field is open.
 
-- [ ] **Implement**
+- [x] **Implement**
 
 Fix what fails there. A view that cannot work in the app keeps Paseo's own in its place, with a
 ruling.
 
-- [ ] **Validate and commit**
+- [x] **Validate and commit**
 
 - Run: the type check, and the acts above again, in the app and in a browser
 - Commit: `feat(paseo-plugin): the views on Paseo's own phone app`

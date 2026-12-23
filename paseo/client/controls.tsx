@@ -1,5 +1,7 @@
 import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
+import { useEffect, useRef } from "react";
 import {
+  Keyboard,
   type NativeSyntheticEvent,
   Platform,
   Pressable,
@@ -37,6 +39,39 @@ export const keys =
     }
   };
 
+/** Before a field goes away: the phone's app gives the keyboard to the next field otherwise. */
+export function hideKeyboard() {
+  if (Platform.OS !== "web") Keyboard.dismiss();
+}
+
+/** How long a sheet of the phone's app takes to open. */
+const OPENED = 400;
+/** The keyboard that comes moves the sheet, which takes the focus away at once: a person never does. */
+const TAKEN = 250;
+
+/** In the phone's app, gives a field its focus once its sheet is open, and back when the keyboard took it. */
+function useFocus(autoFocus: boolean) {
+  const field = useRef<{ focus(): void }>(null);
+  const given = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const native = Platform.OS !== "web";
+  useEffect(() => {
+    if (native && autoFocus) timer.current = setTimeout(() => field.current?.focus(), OPENED);
+    return () => clearTimeout(timer.current);
+  }, [autoFocus, native]);
+  return {
+    ref: field as never,
+    autoFocus: autoFocus && !native,
+    onFocus() {
+      given.current = Date.now();
+    },
+    onBlur() {
+      if (native && Date.now() - given.current < TAKEN)
+        timer.current = setTimeout(() => field.current?.focus(), 50);
+    },
+  };
+}
+
 /** A text field that grows with its words and never scrolls. */
 export function Growing({
   theme,
@@ -44,12 +79,13 @@ export function Growing({
   label,
   placeholder,
   words,
-  autoFocus,
+  autoFocus = false,
   least = 64,
   change,
   press,
 }: GrowingProps) {
   const { base } = size(theme);
+  const focus = useFocus(autoFocus);
   const type = {
     padding: 12,
     paddingBottom: 4,
@@ -61,7 +97,7 @@ export function Growing({
       {/* The same words, unseen, give the field its height. */}
       <Text aria-hidden style={{ ...type, opacity: 0 }}>{`${words}\u200b`}</Text>
       <TextInput
-        autoFocus={autoFocus}
+        {...focus}
         multiline
         scrollEnabled={false}
         accessibilityLabel={label}

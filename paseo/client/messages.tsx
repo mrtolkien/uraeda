@@ -14,11 +14,13 @@ import { plain } from "./blocks";
 import { useBreath } from "./breath";
 import { Button, IconButton } from "./controls";
 import { Heading } from "./heading";
+import { InView } from "./comments";
 import { type Entry, useInbox } from "./inbox";
 import { dotColor, inkColor, type Press, thin, type Theme, type } from "./look";
 import { Marks } from "./marks";
 import { Card, QuestionBody } from "./question";
 import { Paragraphs } from "./reply";
+import { InSheet, Sheet, useSheets } from "./sheet";
 import { Smooth } from "./smooth";
 import { age } from "./state";
 import { holdTop } from "./web";
@@ -140,7 +142,7 @@ const useTurnOver = (agentId: string) =>
  */
 export function StillWaits({ agentId, theme, layout }: PluginChatFooterItemProps) {
   const over = useTurnOver(agentId);
-  return over ? <Waiting agentId={agentId} theme={theme} compact={layout.compact} /> : null;
+  return <Waiting agentId={agentId} theme={theme} compact={layout.compact} over={over === true} />;
 }
 
 type Rank = "needs" | "ready" | "quiet";
@@ -254,25 +256,31 @@ const LIT = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="curren
 function Inbox({ agentId, workspaceId, theme, layout, close }: PluginComposerPillPopoverProps) {
   const layoutOf = useWorkspaceLayout(workspaceId);
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, paddingTop: 8 }}>
-      <InboxPart agentId={agentId} theme={theme} compact={layout.compact} alone>
-        {/* On a phone, the pill beside this one opens the overview. */}
-        {layout.compact ? null : (
-          <IconButton
-            icon="PanelRightOpen"
-            label="Open the overview beside the chat"
-            theme={theme}
-            onPress={() => {
-              layoutOf.open(
-                { panelId: "overview", params: { agentId } },
-                { placement: { type: "beside" } },
-              );
-              close();
-            }}
-          />
-        )}
-      </InboxPart>
-    </ScrollView>
+    <InSheet.Provider value={layout.compact}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 12, paddingTop: 8 }}
+      >
+        <InboxPart agentId={agentId} theme={theme} compact={layout.compact} alone>
+          {/* On a phone, the pill beside this one opens the overview. */}
+          {layout.compact ? null : (
+            <IconButton
+              icon="PanelRightOpen"
+              label="Open the overview beside the chat"
+              theme={theme}
+              onPress={() => {
+                layoutOf.open(
+                  { panelId: "overview", params: { agentId } },
+                  { placement: { type: "beside" } },
+                );
+                close();
+              }}
+            />
+          )}
+        </InboxPart>
+      </ScrollView>
+    </InSheet.Provider>
   );
 }
 
@@ -297,13 +305,18 @@ interface EntriesProps {
 function Body({
   entry,
   answer,
+  view,
   ...rest
-}: EntriesProps & { entry: Entry; answer: ReturnType<typeof useInbox>["answer"] }) {
+}: EntriesProps & Pick<EntryProps, "entry" | "answer" | "view">) {
   const { item } = entry;
-  return item.kind === "question" ? (
-    <QuestionBody asked={item} entry={entry} answer={answer} {...rest} />
-  ) : (
-    <Paragraphs text={item.message} ready {...rest} />
+  return (
+    <InView.Provider value={view}>
+      {item.kind === "question" ? (
+        <QuestionBody asked={item} entry={entry} answer={answer} {...rest} />
+      ) : (
+        <Paragraphs text={item.message} ready {...rest} />
+      )}
+    </InView.Provider>
   );
 }
 
@@ -331,6 +344,7 @@ export function InboxPart({
   children?: ReactNode;
 }) {
   const { theme } = props;
+  const view = alone ? "inbox" : "overview";
   const { inbox, archive, markSeen, answer } = useInbox(props.agentId);
   const first = inbox.filter((entry) => rankOf(entry) !== "quiet");
   const { opened, turn } = useOpened(() =>
@@ -360,6 +374,7 @@ export function InboxPart({
       turn={() => turn(entry.item.id, "row")}
       archive={() => void archive([entry.item.id], !entry.archived)}
       answer={answer}
+      view={view}
       {...props}
     />
   );
@@ -400,6 +415,7 @@ export function InboxPart({
               }}
               archive={() => void archive([entry.item.id], true)}
               answer={answer}
+              view={view}
               {...props}
             />
           ))}
@@ -462,6 +478,8 @@ export function InboxPart({
 
 interface EntryProps extends EntriesProps {
   entry: Entry;
+  /** Which view it is in: a field opens in that one alone. */
+  view: "inbox" | "overview" | "waiting";
   open: boolean;
   turn(): void;
   archive(): void;
@@ -615,31 +633,97 @@ function PastRow({ entry, open, turn, archive, answer, ...props }: EntryProps) {
 }
 
 /** Under the last reply of a turn: only what still waits. */
-function Waiting(props: EntriesProps) {
+function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
   const { inbox, archive, markSeen, answer } = useInbox(props.agentId);
   const { opened, turn } = useOpened(() => new Map());
+  const sheets = useSheets(props.compact);
+  const [reading, setReading] = useState<string | null>(null);
   const shown = byNeed(
     inbox.filter(
       (entry) => !entry.archived && (rankOf(entry) !== "quiet" || opened.has(entry.item.id)),
     ),
   );
-  if (!shown.length) return null;
+  const press = ({ item: { id }, seen }: Entry) => {
+    if (!opened.has(id) && !seen) void markSeen([id]);
+    if (sheets) setReading(id);
+    else turn(id, "card");
+  };
   return (
-    <View style={{ gap: 8, paddingTop: 16, paddingHorizontal: 8 }}>
-      {shown.map((entry) => (
-        <WaitingCard
-          key={entry.item.id}
-          entry={entry}
-          open={opened.has(entry.item.id)}
-          turn={() => {
-            if (!opened.has(entry.item.id) && !entry.seen) void markSeen([entry.item.id]);
-            turn(entry.item.id, "card");
-          }}
-          archive={() => void archive([entry.item.id], true)}
-          answer={answer}
-          {...props}
-        />
-      ))}
-    </View>
+    <>
+      {over && shown.length ? (
+        <View style={{ gap: 8, paddingTop: 16, paddingHorizontal: 8 }}>
+          {shown.map((entry) => (
+            <WaitingCard
+              key={entry.item.id}
+              entry={entry}
+              open={opened.has(entry.item.id)}
+              turn={() => press(entry)}
+              archive={() => void archive([entry.item.id], true)}
+              answer={answer}
+              view="waiting"
+              {...props}
+            />
+          ))}
+        </View>
+      ) : null}
+      {/* It stays open when the next turn starts, since the user may still be reading. */}
+      <Reader
+        entry={inbox.find((entry) => entry.item.id === reading)}
+        close={() => setReading(null)}
+        archive={(id) => void archive([id], true)}
+        answer={answer}
+        {...props}
+      />
+    </>
+  );
+}
+
+/** One thing of the inbox in a sheet of its own. */
+function Reader({
+  entry,
+  close,
+  archive,
+  answer,
+  ...props
+}: EntriesProps &
+  Pick<EntryProps, "answer"> & {
+    entry: Entry | undefined;
+    close(): void;
+    archive(id: string): void;
+  }) {
+  const { theme } = props;
+  return (
+    <Sheet title={entry ? kindOf(entry) : ""} open={entry !== undefined} close={close}>
+      {entry ? (
+        <>
+          <Text style={type(theme).title}>
+            <Marks text={titleOf(entry)} theme={theme} />
+          </Text>
+          <Body
+            entry={entry}
+            answer={async (...answered) => {
+              await answer(...answered);
+              close();
+            }}
+            view="waiting"
+            {...props}
+          />
+          {entry.waits ? null : (
+            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+              <Button
+                icon="Archive"
+                label="Archive"
+                theme={theme}
+                tall
+                onPress={() => {
+                  archive(entry.item.id);
+                  close();
+                }}
+              />
+            </View>
+          )}
+        </>
+      ) : null}
+    </Sheet>
   );
 }

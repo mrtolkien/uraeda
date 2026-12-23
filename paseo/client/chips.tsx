@@ -7,11 +7,11 @@ import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Text, useWindowDimensions, View } from "react-native";
 import { comments as source, keepSent } from "../shared/comment";
-import { plain } from "./blocks";
+import { plain, plainLines } from "./blocks";
 import { attached, type Comment, setDraft, useComments, viewOf } from "./comments";
-import { Button, Growing, IconButton, keys } from "./controls";
+import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls";
 import { Heading } from "./heading";
-import { thin, type } from "./look";
+import { accentInk, thin, type } from "./look";
 import { bringInView, lineWith, watchChips } from "./web";
 
 /** How many letters a chip shows: fewer when several share the line, and never a few alone. */
@@ -116,7 +116,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
           for (const { reply, block, passage, text } of gone) {
             // Its words come back when the paragraph is commented again.
             const at = { agentId, reply, block };
-            setDraft(at, { ...at, passage, id: null, words: text, open: false });
+            setDraft(at, { ...at, passage, id: null, words: text, open: null });
           }
           void write((list) => list.filter((comment) => !ids.has(comment.id)));
           return;
@@ -209,17 +209,23 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
   const { colors } = theme;
   const text = words.trim();
   const save = () => {
+    hideKeyboard();
     if (text)
       void write((list) => list.map((one) => (one.id === comment.id ? { ...one, text } : one)));
     close();
   };
   const remove = () => {
+    hideKeyboard();
     void write((list) => list.filter((one) => one.id !== comment.id));
     close();
   };
   const view = viewOf({ agentId, reply: comment.reply, block: comment.block });
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 12 }}>
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      style={{ flex: 1 }}
+      contentContainerStyle={{ padding: 14, gap: 12 }}
+    >
       {layout.compact ? null : (
         <Heading icon="MessageSquare" title="Your comment" theme={theme}>
           {view ? (
@@ -245,13 +251,13 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
           borderLeftColor: thin(colors.foreground, 0.25),
         }}
       >
-        {comment.passage.split("\n").map(plain).filter(Boolean).join("\n")}
+        {plainLines(comment.passage)}
       </Text>
       <View
         style={{
           borderRadius: 8,
           borderWidth: 1,
-          borderColor: colors.accent,
+          borderColor: accentInk(theme),
           backgroundColor: colors.surface0,
         }}
       >

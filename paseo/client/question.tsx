@@ -3,12 +3,13 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Question as Asked } from "../shared/inbox";
 import { unmarked } from "./blocks";
-import { Button, Growing } from "./controls";
+import { Button, Growing, hideKeyboard } from "./controls";
 import { type Entry, setPick, usePick } from "./inbox";
 import { Heading } from "./heading";
-import { dotColor, inkColor, MONO, type Press, thin, type Theme, type } from "./look";
+import { accentInk, dotColor, inkColor, MONO, type Press, type Theme, thin, type } from "./look";
 import { Marks } from "./marks";
 import { Paragraphs } from "./reply";
+import { Sheet, useSheets } from "./sheet";
 import { Smooth } from "./smooth";
 
 const letter = (index: number) => String.fromCharCode(65 + index);
@@ -29,17 +30,20 @@ export function QuestionBody({ asked, entry, answer, theme, agentId, compact }: 
   const pick = usePick(id);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  const sheets = useSheets(compact);
   const { colors } = theme;
   const look = type(theme);
   const waits = entry?.waits ?? false;
   if (entry?.answer) return <Answered words={entry.answer} theme={theme} />;
   const chosen = pick.option === null ? undefined : asked.options[pick.option];
   const words = pick.words.trim();
+  const line = chosen ? `${letter(pick.option ?? 0)}. ${unmarked(chosen.answer)}` : "";
   const send = async () => {
+    hideKeyboard();
     setSending(true);
     setFailed(null);
     try {
-      const line = chosen ? `${letter(pick.option ?? 0)}. ${unmarked(chosen.answer)}` : "";
       await answer(id, asked.question, [line, words].filter(Boolean).join("\n\n"));
     } catch (error) {
       setFailed(error instanceof Error ? error.message : String(error));
@@ -47,6 +51,19 @@ export function QuestionBody({ asked, entry, answer, theme, agentId, compact }: 
       setSending(false);
     }
   };
+  const box = (shut: boolean) => (
+    <AnswerBox
+      theme={theme}
+      compact={compact}
+      words={pick.words}
+      picked={chosen ? letter(pick.option ?? 0) : null}
+      off={sending || (!chosen && !words)}
+      failed={failed}
+      change={(next) => setPick(id, { ...pick, words: next })}
+      send={() => void send()}
+      {...(shut ? { open: () => setWriting(true) } : { autoFocus: sheets })}
+    />
+  );
   return (
     <View style={{ gap: 22 }}>
       <View style={{ gap: 4 }}>
@@ -76,51 +93,115 @@ export function QuestionBody({ asked, entry, answer, theme, agentId, compact }: 
       {waits ? (
         <View style={{ gap: 8 }}>
           <Heading icon="PenLine" title="Your answer" theme={theme} />
-          <View
-            style={{
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.surface0,
-            }}
-          >
-            <Growing
-              theme={theme}
-              compact={compact}
-              least={44}
-              label="Your answer, in your words"
-              placeholder={chosen ? "Add something to it" : "Or answer in your words"}
-              words={pick.words}
-              change={(next) => setPick(id, { ...pick, words: next })}
-            />
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "flex-end",
-                gap: 8,
-                padding: 8,
-              }}
-            >
-              {failed ? (
-                <Text style={{ ...look.meta, flex: 1, color: inkColor(theme, "failed") }}>
-                  {failed}
+          {box(sheets)}
+          {sheets ? (
+            <Sheet title="Your answer" open={writing} close={() => setWriting(false)}>
+              <Text style={look.h3}>
+                <Marks text={asked.question} theme={theme} />
+              </Text>
+              {chosen ? (
+                <Text style={look.quiet}>
+                  <Marks text={line} theme={theme} />
                 </Text>
               ) : null}
-              <Button
-                strong
-                theme={theme}
-                tall={compact}
-                off={sending || (!chosen && !words)}
-                label={chosen ? `Answer ${letter(pick.option ?? 0)}` : "Answer"}
-                onPress={() => void send()}
-              />
-            </View>
-          </View>
+              {box(false)}
+            </Sheet>
+          ) : null}
         </View>
       ) : (
         <Text style={look.quiet}>This question is closed.</Text>
       )}
+    </View>
+  );
+}
+
+/** The words of an answer, and the button that sends it. With `open`, its field opens elsewhere. */
+function AnswerBox({
+  theme,
+  compact,
+  words,
+  picked,
+  off,
+  failed,
+  autoFocus = false,
+  change,
+  send,
+  open,
+}: {
+  theme: Theme;
+  compact: boolean;
+  words: string;
+  /** The letter of the answer that is picked. */
+  picked: string | null;
+  off: boolean;
+  failed: string | null;
+  autoFocus?: boolean;
+  change(words: string): void;
+  send(): void;
+  open?(): void;
+}) {
+  const { colors } = theme;
+  const look = type(theme);
+  const placeholder = picked ? "Add something to it" : "Or answer in your words";
+  return (
+    <View
+      style={{
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surface0,
+      }}
+    >
+      {open ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Opens a field to write in"
+          onPress={open}
+          style={{ minHeight: 44, padding: 12, paddingBottom: 4 }}
+        >
+          <Text
+            style={{
+              fontSize: 16,
+              lineHeight: 23,
+              color: words ? colors.foreground : colors.foregroundMuted,
+            }}
+          >
+            {words || placeholder}
+          </Text>
+        </Pressable>
+      ) : (
+        <Growing
+          theme={theme}
+          compact={compact}
+          least={44}
+          autoFocus={autoFocus}
+          label="Your answer, in your words"
+          placeholder={placeholder}
+          words={words}
+          change={change}
+        />
+      )}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          gap: 8,
+          padding: 8,
+        }}
+      >
+        {failed ? (
+          <Text style={{ ...look.meta, flex: 1, color: inkColor(theme, "failed") }}>{failed}</Text>
+        ) : null}
+        <Button
+          strong
+          theme={theme}
+          tall={compact}
+          off={off}
+          label={picked ? `Answer ${picked}` : "Answer"}
+          onPress={send}
+        />
+      </View>
     </View>
   );
 }
@@ -159,9 +240,9 @@ function Option({
         padding: 14,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: on ? colors.accent : colors.border,
+        borderColor: on ? accentInk(theme) : colors.border,
         backgroundColor: on
-          ? thin(colors.accent, 0.1)
+          ? thin(accentInk(theme), 0.1)
           : hovered
             ? thin(colors.foreground, 0.04)
             : colors.surface0,
@@ -175,12 +256,12 @@ function Option({
             borderRadius: 7,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: on ? colors.accent : thin(colors.accent, 0.16),
+            backgroundColor: on ? colors.accent : thin(accentInk(theme), 0.16),
           }}
         >
           <Text
             style={{
-              color: on ? colors.accentForeground : colors.accent,
+              color: on ? colors.accentForeground : accentInk(theme),
               fontFamily: MONO,
               fontSize: look.h3.fontSize,
               lineHeight: 20,
@@ -213,11 +294,11 @@ function Option({
                 paddingHorizontal: 7,
                 height: 20,
                 borderRadius: 10,
-                backgroundColor: thin(colors.accent, 0.16),
+                backgroundColor: thin(accentInk(theme), 0.16),
               }}
             >
-              <Icon name="Star" size={11} color={colors.accent} />
-              <Text style={{ ...look.meta, color: colors.accent, fontWeight: "600" }}>
+              <Icon name="Star" size={11} color={accentInk(theme)} />
+              <Text style={{ ...look.meta, color: accentInk(theme), fontWeight: "600" }}>
                 Recommended
               </Text>
             </View>
@@ -241,7 +322,7 @@ function Option({
         {option.recommended ? (
           <View style={{ flexDirection: "row", gap: 8 }}>
             <View style={{ paddingTop: 4 }}>
-              <Icon name="Star" size={13} color={colors.accent} />
+              <Icon name="Star" size={13} color={accentInk(theme)} />
             </View>
             <Text style={{ ...look.quiet, flex: 1 }}>
               <Marks text={option.recommended} theme={theme} />

@@ -3,7 +3,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Text, View } from "react-native";
 import { peekFile, peekPull } from "../shared/reading";
-import { inkColor, MONO, size, thin, type Theme, type } from "./look";
+import { accentInk, inkColor, MONO, size, type Theme, thin, type } from "./look";
 import type { State } from "./state";
 import type { Named } from "./web";
 
@@ -127,7 +127,7 @@ function Lines({
           borderBottomColor: colors.border,
         }}
       >
-        <Icon name="FileCode" size={14} color={colors.accent} />
+        <Icon name="FileCode" size={14} color={accentInk(theme)} />
         <Text numberOfLines={1} style={{ ...look.fact, flex: 1, color: colors.foreground }}>
           {file.path}
         </Text>
@@ -141,7 +141,7 @@ function Lines({
               flexDirection: "row",
               paddingRight: 12,
               backgroundColor:
-                file.first + index === at ? thin(colors.accent, 0.16) : "transparent",
+                file.first + index === at ? thin(accentInk(theme), 0.16) : "transparent",
             }}
           >
             <Text style={{ ...code, width: 40, textAlign: "right", color: colors.foregroundMuted }}>

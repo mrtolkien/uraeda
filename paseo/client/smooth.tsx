@@ -4,6 +4,8 @@ import { Animated, Easing, type LayoutChangeEvent, View } from "react-native";
 /** What stands out of the content on each side, like the tint of a paragraph, is not cut. */
 const SIDE = 8;
 const EDGE = 4;
+/** Out of the flow, the content has its own height: in it, a phone's app squeezes what is new to nothing. */
+const OUT = { position: "absolute", left: SIDE, right: SIDE, top: EDGE } as const;
 
 /** Follows the height of its content, so the text below slides and never jumps. What is there at first stays still. */
 export function Smooth({ children }: { children: ReactNode }) {
@@ -36,7 +38,9 @@ export function Smooth({ children }: { children: ReactNode }) {
         ...(measured ? { height, overflow: "hidden" } : null),
       }}
     >
-      <View onLayout={follow}>{children}</View>
+      <View onLayout={follow} style={measured ? OUT : null}>
+        {children}
+      </View>
     </Animated.View>
   );
 }

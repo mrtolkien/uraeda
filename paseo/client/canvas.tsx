@@ -1,12 +1,22 @@
 import { type PluginAgentPanelProps, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useRef, useState } from "react";
-import { Animated, Image, Linking, Pressable, Text, View } from "react-native";
+import { Animated, type ImageLoadEvent, Linking, Pressable, Text, View } from "react-native";
 import type { Subagent } from "../shared/flow";
 import type { Progress } from "../shared/progress";
 import { unmarked } from "./blocks";
 import { lasted } from "./kinds";
-import { dotColor, inkColor, nativeDriver, type Press, thin, type Theme, type } from "./look";
+import {
+  accentInk,
+  dotColor,
+  inkColor,
+  nativeDriver,
+  type Press,
+  type Theme,
+  thin,
+  type,
+} from "./look";
+import { shapeOf } from "./picture";
 import { Smooth } from "./smooth";
 import type { State } from "./state";
 import { ALONE, type Made, type Mark, type Step, usePicture } from "./steps";
@@ -324,7 +334,7 @@ function Card({
       style={{
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: open ? colors.accent : live ? thin(color, 0.45) : colors.border,
+        borderColor: open ? accentInk(theme) : live ? thin(color, 0.45) : colors.border,
         borderStyle: mark === "next" && !open ? "dashed" : "solid",
         backgroundColor: live
           ? thin(color, 0.08)
@@ -472,7 +482,7 @@ function Pile({
           <Picture
             made={top}
             ratio={1.6}
-            border={hovered ? colors.accent : colors.border}
+            border={hovered ? accentInk(shared.theme) : colors.border}
             shared={shared}
           />
           {pictures.length > 1 ? (
@@ -518,8 +528,8 @@ function Picture({
   const uri = usePicture(agentId, made.target);
   const [shape, setShape] = useState(ratio ?? 1.6);
   const [seen] = useState(() => new Animated.Value(0));
-  const show = () => {
-    if (!ratio && uri) Image.getSize(uri, (width, height) => setShape(width / height));
+  const show = (event: ImageLoadEvent) => {
+    if (!ratio && uri) shapeOf(event, uri, setShape);
     Animated.timing(seen, { toValue: 1, duration: 200, useNativeDriver: nativeDriver }).start();
   };
   return (
@@ -579,7 +589,7 @@ function FileRow({ made, shared }: { made: Made; shared: Shared }) {
       <Icon
         name={made.kind === "link" ? "ExternalLink" : "FileText"}
         size={13}
-        color={theme.colors.accent}
+        color={accentInk(theme)}
       />
       <Text
         numberOfLines={1}
@@ -643,7 +653,7 @@ function Crew({
 }) {
   const { theme, compact, now, openSubagent } = shared;
   const look = type(theme);
-  const ranked = subagents.toSorted(
+  const ranked = [...subagents].sort(
     (a, b) => RANK[a.state] - RANK[b.state] || b.at.localeCompare(a.at),
   );
   const shown = few && ranked.length > CREW + 1 ? ranked.slice(0, CREW) : ranked;
@@ -762,7 +772,7 @@ function Detail({
                 <>
                   <Picture
                     made={made}
-                    border={hovered ? theme.colors.accent : theme.colors.border}
+                    border={hovered ? accentInk(theme) : theme.colors.border}
                     ratio={1.6}
                     shared={shared}
                   />

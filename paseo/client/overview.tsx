@@ -16,7 +16,7 @@ import { Heading } from "./heading";
 import { useInbox } from "./inbox";
 import { allOver, KIND, kindOf, over, partsTitle } from "./kinds";
 import { Library } from "./library";
-import { dotColor, inkColor, thin, type Theme, type } from "./look";
+import { accentInk, dotColor, inkColor, type Theme, thin, type } from "./look";
 import { Marks } from "./marks";
 import { InboxPart } from "./messages";
 import { PartBar, PartBoard } from "./parts";
@@ -124,8 +124,8 @@ export function Overview({
               >
                 {kind ? (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <Icon name={KIND[kind].icon} size={14} color={colors.accent} />
-                    <Text style={{ ...look.meta, color: colors.accent, fontWeight: "700" }}>
+                    <Icon name={KIND[kind].icon} size={14} color={accentInk(theme)} />
+                    <Text style={{ ...look.meta, color: accentInk(theme), fontWeight: "700" }}>
                       {KIND[kind].word}
                     </Text>
                   </View>

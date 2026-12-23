@@ -14,7 +14,7 @@ import { Image, PanResponder, Platform, Text, View } from "react-native";
 import { z } from "zod";
 import { drawDiagram } from "../shared/reading";
 import { IconButton } from "./controls";
-import { dotColor, thin, type Theme, type } from "./look";
+import { accentInk, dotColor, type Theme, thin, type } from "./look";
 import { onWheel } from "./web";
 
 const NAMES: Record<string, string> = {
@@ -64,13 +64,13 @@ function painted(svg: string, theme: Theme, ground: string): string {
     muted: colors.foregroundMuted,
     line: colors.foregroundMuted,
     surface: colors.surface2,
-    "surface-alt": thin(colors.accent, 0.16),
-    border: colors.accent,
-    accent: colors.accent,
+    "surface-alt": thin(accentInk(theme), 0.16),
+    border: accentInk(theme),
+    accent: accentInk(theme),
     radius: "6px",
     font: "-apple-system, 'Segoe UI', Roboto, sans-serif",
     ...Object.fromEntries(
-      [colors.accent, ...series].map((color, index) => [`series-${index + 1}`, color]),
+      [accentInk(theme), ...series].map((color, index) => [`series-${index + 1}`, color]),
     ),
   };
   const style = Object.entries(paint)
@@ -148,7 +148,7 @@ export function Diagram({ text, source, theme, workspaceId, compact }: DiagramPr
           minHeight: compact ? 44 : 34,
         }}
       >
-        <Icon name="Workflow" size={14} color={colors.accent} />
+        <Icon name="Workflow" size={14} color={accentInk(theme)} />
         <Text style={{ ...type(theme).h3, flex: 1, paddingLeft: 6 }}>
           {data ? nameOf(data.type) : "Diagram"}
         </Text>

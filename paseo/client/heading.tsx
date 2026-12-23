@@ -1,7 +1,7 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
-import { type Theme, type } from "./look";
+import { accentInk, type Theme, type } from "./look";
 
 /** A part of a view: its icon and its size say that something new starts. */
 export function Heading({
@@ -18,7 +18,7 @@ export function Heading({
 }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 }}>
-      <Icon name={icon} size={17} color={theme.colors.accent} />
+      <Icon name={icon} size={17} color={accentInk(theme)} />
       <Text accessibilityRole="header" style={{ ...type(theme).h2, flex: 1 }}>
         {title}
       </Text>

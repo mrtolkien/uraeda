@@ -26,6 +26,34 @@ export function inkColor(theme: Theme, state: State): string {
   return from ? `rgb(${from.map((part) => Math.round(part * 0.66)).join(", ")})` : color;
 }
 
+/** How bright an eye sees a colour, from 0 to 1. */
+const brightness = (parts: number[]) =>
+  parts
+    .map((part) => part / 255)
+    .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index]!, 0);
+
+function contrast(one: number[], other: number[]) {
+  const [low = 0, high = 0] = [brightness(one), brightness(other)].sort((a, b) => a - b);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/**
+ * The accent for words, icons, and lines. Paseo's dark themes have one dark enough to carry white
+ * text: it is taken towards the colour of the text until it can be read.
+ */
+export function accentInk({ colors }: Theme): string {
+  const accent = channels(colors.accent);
+  const text = channels(colors.foreground);
+  const surface = channels(colors.surface0);
+  if (!accent || !text || !surface) return colors.accent;
+  for (let part = 0; part < 1; part += 0.05) {
+    const mixed = accent.map((from, index) => Math.round(from + (text[index]! - from) * part));
+    if (contrast(mixed, surface) >= 4.5) return `rgb(${mixed.join(", ")})`;
+  }
+  return colors.foreground;
+}
+
 /** A colour of the theme, thinned. Themes give hex or rgb: anything else stays as it is. */
 export function thin(color: string, alpha: number): string {
   const parts = channels(color);

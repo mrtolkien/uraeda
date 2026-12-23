@@ -83,3 +83,6 @@ Nothing is thrown away without a place to find it again, folded at the foot of i
 
 The same views, in the same order, 390 points wide. Text that wraps takes the full width, and icons,
 counts, and times go on the line of the title. An overview never opens by itself there.
+
+A field, and what is opened at the end of the chat, open in a sheet: it stays above the keyboard,
+and is read from its top.
