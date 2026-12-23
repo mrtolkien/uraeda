@@ -7,7 +7,7 @@ export type Paseo = AgentToolContext["paseo"];
 type Metadata = Readonly<Record<string, unknown>>;
 
 let hold: (paseo: Paseo) => void = () => {};
-/** Paseo gives its client to a hook alone: work that starts elsewhere waits for the first one. */
+/** Paseo gives its client to a hook or a handler: work that starts elsewhere waits for the first one. */
 export const heldPaseo = new Promise<Paseo>((resolve) => {
   hold = resolve;
 });

@@ -7,8 +7,10 @@ import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress";
 import { answerReading } from "./server/reading";
 import { answerReports } from "./server/report";
 import { COMMAND, followScripts, SCRIPT } from "./server/script";
+import { holdPaseo } from "./server/store";
 import { recordSubagents } from "./server/subagents";
 import { comments, keepSent, SENT } from "./shared/comment";
+import { hello } from "./shared/hello";
 
 export default function contribute(server: PluginServerContext) {
   allowOwnTools(server);
@@ -16,6 +18,10 @@ export default function contribute(server: PluginServerContext) {
   answerReading(server);
   answerReports(server);
   answerFiles(server);
+  server.handle(hello, async (_input, { paseo }) => {
+    holdPaseo(paseo);
+    return {};
+  });
   server.handle(comments.search, async () => ({ items: [] }));
   server.handle(keepSent, async ({ agentId, id, comments }, { paseo }) => {
     await paseo.agents.ref(agentId).timeline.append({

@@ -235,7 +235,10 @@ Claude session ran the tools, the command, and subagents. The walk fixed:
 - the running card was green as soon as a message waited: it stays blue while the step runs;
 - a step that the agent had not named in its list hid the whole canvas: it now takes its place;
 - a subagent that ended stayed "working": its end now comes from its own log;
-- on the phone, what a step said was cut after a few words: it takes two lines.
+- on the phone, what a step said was cut after a few words: it takes two lines;
+- a script's news waited for the agent's next word after a reload of the plugin: they show at once;
+- macOS removes what its temporary folder holds after three days: the command is kept for longer
+  turns.
 
 A subagent in the background of an agent other than Claude shows no end of its own: it is closed
 with the turn.

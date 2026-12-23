@@ -10,10 +10,12 @@ import { commentOnSelection, Reply, replySchema } from "./client/reply";
 import { SentComments } from "./client/sent";
 import { Sessions } from "./client/sidebar";
 import { comments, SENT, sentSchema } from "./shared/comment";
+import { hello } from "./shared/hello";
 import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox";
 import { TOOL } from "./shared/progress";
 
 export default function contribute(client: PluginClientContext) {
+  client.rpc(hello, {}).catch((error) => console.error("The plugin was not greeted", error));
   client.addSidebarView({ id: "sessions", title: "Uraeda", Component: Sessions });
   client.addAgentPanel({
     id: "overview",

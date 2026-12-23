@@ -1,5 +1,5 @@
 import { type FSWatcher, watch } from "node:fs";
-import { chmod, mkdir, open, readdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, open, readdir, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KINDS, mergeParts, partInput, type Progress } from "../shared/progress";
@@ -10,6 +10,8 @@ export const COMMAND = "URAEDA_PROGRESS";
 /** The temporary folder can be written from inside an agent's sandbox. */
 const HOME = join(tmpdir(), `uraeda-progress-${process.getuid?.() ?? 0}`);
 const SAID = join(HOME, "said");
+/** macOS clears its temporary folder of what nothing used for three days, and a turn can last longer. */
+const KEEP_EVERY = 6 * 60 * 60 * 1000;
 export const SCRIPT = join(HOME, "progress");
 
 const TEXT = `#!/bin/sh
@@ -55,25 +57,40 @@ function withLine(before: Progress, line: string): Progress {
 export function followScripts() {
   const started = follow();
   started.catch((error) => console.error("Scripts cannot show their progress", error));
-  return async () => (await started.catch(() => null))?.close();
+  const kept = setInterval(() => {
+    keep().catch((error) => console.error("The scripts' command was not kept", error));
+  }, KEEP_EVERY);
+  return async () => {
+    clearInterval(kept);
+    (await started.catch(() => null))?.close();
+  };
 }
 
-async function follow(): Promise<FSWatcher> {
+/** Writes the command, and marks its folders as used. */
+async function keep() {
   await mkdir(SAID, { recursive: true, mode: 0o700 });
   await writeFile(SCRIPT, TEXT);
   await chmod(SCRIPT, 0o755);
+  const now = new Date();
+  await Promise.all([HOME, SAID].map((folder) => utimes(folder, now, now)));
+}
+
+async function follow(): Promise<FSWatcher> {
+  await keep();
   /** How much of each file was read. What was said before the plugin started is already shown. */
   const read = new Map<string, number>();
   for (const name of await readdir(SAID)) read.set(name, (await sizeOf(name)) ?? 0);
   const busy = new Map<string, Promise<void>>();
 
   const take = async (agentId: string) => {
-    const from = read.get(agentId) ?? 0;
     const file = await open(join(SAID, agentId)).catch(() => null);
     if (!file) return;
     try {
       const text = await file.readFile("utf8");
       const end = text.lastIndexOf("\n") + 1;
+      /** A file shorter than what was read is a new one: the old one was cleared. */
+      const before = read.get(agentId) ?? 0;
+      const from = before > text.length ? 0 : before;
       if (end <= from) return;
       read.set(agentId, end);
       const lines = text.slice(from, end).trim().split("\n");
