@@ -14,7 +14,14 @@ import {
 } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
-import { type Comment, isWritten, newId, writtenFor } from "../shared/comment.ts";
+import {
+  type Comment,
+  isWritten,
+  nameOf,
+  newId,
+  versionOf,
+  writtenFor,
+} from "../shared/comment.ts";
 import { blocks, mermaidIn, plain, plainLines } from "./blocks.ts";
 import { InView, type Place, place, useComments } from "./comments.ts";
 import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
@@ -22,6 +29,7 @@ import { Diagram } from "./diagram.tsx";
 import { flush } from "./kept.ts";
 import { accentInk, type Press, size, steady, type Theme, thin, type } from "./look.ts";
 import { canPeek, Peek } from "./peek.tsx";
+import { SentAfter } from "./sent.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
 import { RunInTerminal } from "./terminal.tsx";
@@ -35,23 +43,22 @@ export const replySchema = z.object({
 });
 type Props = PluginTimelineItemProps<z.output<typeof replySchema>>;
 
-const nameOf = (text: string) => {
-  let hash = 0;
-  for (let at = 0; at < text.length; at++) hash = (hash * 31 + text.charCodeAt(at)) | 0;
-  return hash.toString(36);
-};
-
 export function Reply({ item, theme, agentId, layout }: Props) {
   const { text, phase, id } = item.data;
+  const ready = phase === "complete";
+  const look = steady(theme);
   return (
-    <Paragraphs
-      id={id}
-      text={text}
-      ready={phase === "complete"}
-      theme={steady(theme)}
-      agentId={agentId}
-      compact={layout.compact}
-    />
+    <>
+      <Paragraphs
+        id={id}
+        text={text}
+        ready={ready}
+        theme={look}
+        agentId={agentId}
+        compact={layout.compact}
+      />
+      {ready ? <SentAfter reply={nameOf(id, text)} agentId={agentId} theme={look} /> : null}
+    </>
   );
 }
 
@@ -69,7 +76,7 @@ interface ParagraphsProps {
 /** A text of the agent, each part of which takes comments. */
 export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: ParagraphsProps) {
   const parts = useMemo(() => blocks(text), [text]);
-  const name = useMemo(() => (ready ? nameOf(id + text) : ""), [id, ready, text]);
+  const name = useMemo(() => (ready ? versionOf(id, text) : ""), [id, ready, text]);
   // Each part of a long reply gets its button when it ends: the scroll goes on meanwhile.
   const reply = useDeferredValue(name);
   const kept = useComments(agentId);
@@ -208,7 +215,7 @@ function CommentButton({
       onPress={press}
       style={({ hovered }: Press) => ({
         position: "absolute",
-        right: -6,
+        right: -20,
         top: -5,
         width: 28,
         height: 28,

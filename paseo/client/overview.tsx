@@ -131,7 +131,7 @@ export function Overview({
         <View style={{ maxWidth: 720 }}>
           <Library {...props} workspaceId={workspaceId} navigation={navigation} />
         </View>
-        {steps && !moves && !inbox.length && !parts.length && !notes.length ? (
+        {steps && !moves && !inbox.length && !progress.title && !progress.now ? (
           <Text style={type(theme).quiet}>The agent said nothing of its progress yet.</Text>
         ) : null}
       </View>

@@ -277,7 +277,9 @@ async function promptSession(input: Prompted, state: ExampleState): Promise<void
   const { sessionId } = input;
   const { clientMessageId } = input.prompt;
   session.turn += 1;
-  const turnId = `turn-${session.turn}`;
+  // A plugin that is reloaded opens the session again: a name that comes back would join two replies.
+  const name = `${session.turn}-${Date.now()}`;
+  const turnId = `turn-${name}`;
   session.activeTurnId = turnId;
   const text = input.prompt.input.content
     .filter((part) => part.type === "text")
@@ -286,7 +288,7 @@ async function promptSession(input: Prompted, state: ExampleState): Promise<void
   state.emit({
     type: "timeline.item",
     sessionId,
-    item: { type: "user_message", id: `user-${session.turn}`, text, clientMessageId },
+    item: { type: "user_message", id: `user-${name}`, text, clientMessageId },
   });
   state.emit({
     type: "session.prompt_result",
@@ -304,7 +306,7 @@ async function promptSession(input: Prompted, state: ExampleState): Promise<void
       sessionId,
       item: { type: "tool_call", id, callId: id, name, status: "completed", error: null, detail },
     } as never);
-  call(`call-${session.turn}`, "set_title_and_progress", {
+  call(`call-${name}`, "set_title_and_progress", {
     type: "unknown",
     input: {},
     output: "Shown.",
@@ -320,7 +322,7 @@ async function promptSession(input: Prompted, state: ExampleState): Promise<void
       sessionId,
       item: {
         type: "assistant_message",
-        id: `assistant-${session.turn}`,
+        id: `assistant-${name}`,
         text: words.slice(0, i).join(""),
       },
     });

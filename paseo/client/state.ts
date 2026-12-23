@@ -57,7 +57,9 @@ const timesOf = (agent: PluginAgentSnapshot, { asks, since }: Around) =>
     ...openQuestions(agent.metadata).map((question) => question.at),
     ...newMessages(agent.metadata).map((message) => message.at),
     // Paseo clears its own mark only when the chat is seen, and a session can open on its overview.
-    ...(asks || agent.requiresAttention ? [since ?? agent.updatedAt] : []),
+    ...(asks || agent.requiresAttention
+      ? [since ?? readTurn(agent.metadata)?.to ?? agent.updatedAt]
+      : []),
   ].map((time) => Date.parse(time));
 
 /** Something waits for the user, and they did not open the session since. */

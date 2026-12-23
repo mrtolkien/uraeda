@@ -1,25 +1,16 @@
-import { type FSWatcher, watch } from "node:fs";
-import {
-  chmod,
-  lstat,
-  mkdir,
-  open,
-  readdir,
-  rename,
-  stat,
-  utimes,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { constants, type FSWatcher, watch } from "node:fs";
+import { chmod, lstat, mkdir, open, readdir, rename, utimes, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { KINDS, mergeParts, NAME, partInput, type Progress, SHORT } from "../shared/progress.ts";
 import { changeProgress, heldPaseo } from "./store.ts";
 
 /** A script finds the command here: `"${URAEDA_PROGRESS:-true}" Android working "Builds"`. */
 export const COMMAND = "URAEDA_PROGRESS";
-/** The temporary folder can be written from inside an agent's sandbox. */
-const HOME = join(tmpdir(), `uraeda-progress-${process.getuid?.() ?? 0}`);
-const SAID = join(HOME, "said");
+/** Every session runs the command, so it is where no session's sandbox writes: Paseo's own folder. */
+const HOME = join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "uraeda");
+/** What scripts say is in the temporary folder, which can be written from inside a sandbox. */
+export const SAID = join(tmpdir(), `uraeda-said-${process.getuid?.() ?? 0}`);
 /** macOS clears its temporary folder of what nothing used for three days, and a turn can last longer. */
 const KEEP_EVERY = 6 * 60 * 60 * 1000;
 /** The most that is read at once. */
@@ -32,9 +23,10 @@ const TEXT = `#!/bin/sh
 #   progress --now <words>    progress --title <words>    progress --kind <kind>
 # It never fails, and does nothing outside of a session.
 [ -n "$PASEO_AGENT_ID" ] && [ "$#" -gt 1 ] || exit 0
+said='${SAID.replaceAll("'", `'\\''`)}'
 line=$(date +%s)
 for word in "$@"; do line="$line	$(printf '%s' "$word" | tr '\\t\\n' '  ')"; done
-{ printf '%s\\n' "$line" >> "$(dirname "$0")/said/$PASEO_AGENT_ID"; } 2>/dev/null
+{ printf '%s\\n' "$line" >> "$said/$PASEO_AGENT_ID"; } 2>/dev/null
 exit 0
 `;
 
@@ -118,25 +110,27 @@ export function followScripts() {
   };
 }
 
-/** Writes the command, and marks its folders as used. Says whether they had to be made. */
+/** Writes the command, and marks the folder of what is said as used. Says whether it had to be made. */
 async function keep(): Promise<boolean> {
   const made = await mkdir(SAID, { recursive: true, mode: 0o700 });
-  // Anyone can write in a shared temporary folder: the command is run from ours alone.
-  for (const folder of [HOME, SAID]) {
-    const found = await lstat(folder);
-    if (!found.isDirectory() || found.uid !== (process.getuid?.() ?? found.uid))
-      throw new Error(`${folder} belongs to someone else`);
-    await chmod(folder, 0o700);
-  }
+  // Anyone can write in a shared temporary folder: only one of our own is read.
+  const found = await lstat(SAID);
+  if (!found.isDirectory() || found.uid !== (process.getuid?.() ?? found.uid))
+    throw new Error(`${SAID} belongs to someone else`);
+  await chmod(SAID, 0o700);
+  await mkdir(HOME, { recursive: true });
   // A script can run the command at this moment: it is never there in part.
   const next = `${SCRIPT}.${process.pid}`;
   await writeFile(next, TEXT);
   await chmod(next, 0o755);
   await rename(next, SCRIPT);
   const now = new Date();
-  await Promise.all([HOME, SAID].map((folder) => utimes(folder, now, now)));
+  await utimes(SAID, now, now);
   return made !== undefined;
 }
+
+/** A session can put anything in the folder: no link is followed, and nothing makes the reader wait. */
+const PLAIN = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
 
 function readScripts() {
   /** How many bytes of each file were read. */
@@ -144,9 +138,10 @@ function readScripts() {
   const busy = new Map<string, Promise<void>>();
 
   const readNew = async (agentId: string) => {
-    const file = await open(join(SAID, agentId)).catch(() => null);
+    const file = await open(join(SAID, agentId), PLAIN).catch(() => null);
     if (!file) return;
     try {
+      if (!(await file.stat()).isFile()) return;
       for (;;) {
         const { size } = await file.stat();
         /** A file shorter than what was read is a new one: the old one was cleared. */
@@ -184,7 +179,10 @@ function readScripts() {
       for (const name of await readdir(SAID)) take(name);
     },
     async skipAll() {
-      for (const name of await readdir(SAID)) read.set(name, (await stat(join(SAID, name))).size);
+      for (const name of await readdir(SAID)) {
+        const found = await lstat(join(SAID, name)).catch(() => null);
+        if (found) read.set(name, found.size);
+      }
     },
   };
 }

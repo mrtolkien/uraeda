@@ -8,6 +8,8 @@ import {
   waiting,
   withCrossed,
   withFinal,
+  without,
+  withPlaced,
   withSent,
   withWritten,
   writtenFor,
@@ -91,6 +93,30 @@ test("a device that was away does not send again what has left", () => {
   const again = withFinal(withFinal(withWritten(sent, more), more), more);
   assert.deepEqual(textsOf(again), ["Words a", "Words a, and more"]);
   assert.deepEqual(textsOf(waiting(again)), ["Words a, and more"]);
+  // They left too, before the device tried once more.
+  const gone = withSent(again, ["a+"], at);
+  assert.deepEqual(waiting(withFinal(gone, more)), []);
+  const other = withFinal(gone, { ...more, text: "Others" });
+  assert.deepEqual(textsOf(waiting(other)), ["Others"]);
+});
+
+test("a comment that has left stays, whatever another device says a moment later", () => {
+  const sent = withSent([comment("a")], ["a"], at);
+  assert.deepEqual(withCrossed(sent, ["a"]), sent);
+  assert.deepEqual(without(sent, ["a"]), sent);
+});
+
+test("comments that left with no words wait for the reply that shows them", () => {
+  const list = [comment("a"), comment("b"), comment("c")];
+  const alone = withSent(withSent(list, ["a"], at, true), ["b"], at);
+  const placed = withPlaced(alone, "reply-1");
+  assert.deepEqual(
+    placed.map(({ after }) => after),
+    ["reply-1", undefined, undefined],
+  );
+  // Said twice, it keeps its place, and one that came back has none.
+  assert.deepEqual(withSent(placed, ["a"], at, true), placed);
+  assert.equal("after" in withSent(placed, ["a"], null)[0]!, false);
 });
 
 test("a comment taken out of the message box keeps its words for its part", () => {

@@ -10,6 +10,7 @@ import {
   attached,
   type Comment,
   comments as source,
+  isQueued,
   isWritten,
   keepSent,
   newId,
@@ -21,7 +22,7 @@ import { useComments, viewOf } from "./comments.ts";
 import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
 import { Heading } from "./heading.tsx";
 import { flush } from "./kept.ts";
-import { comeBack, isSend, isUnsure, leave, leftHere } from "./leaving.ts";
+import { comeBack, isSend, isUnsure, leave, leaveAlone, leftHere, wasQueued } from "./leaving.ts";
 import { accentInk, thin, type } from "./look.ts";
 import { bringInView, lineWith, watchChips } from "./web.ts";
 
@@ -54,6 +55,8 @@ function lettersFor(list: readonly Comment[], room: number | null): number {
 const CLEARED = 300;
 /** A phone's app tells no plugin of a press on a cross: a message that arrives says it was a send. */
 const ARRIVED = 4000;
+/** When a message that has to wait is in Paseo's queue. */
+const QUEUED = 1000;
 /** What a phone's screen leaves beside the line of chips. */
 const EDGES = 56;
 /** The longest passage kept with a sent comment, which shows it in one line. */
@@ -65,7 +68,7 @@ const notShown = (error: unknown) => console.error("The chat does not show the c
 
 type Shown = { composer: Composer | undefined; comments: readonly Comment[] };
 
-const isQueued = async (
+const queueHas = async (
   paseo: ReturnType<typeof usePaseo>,
   agentId: string,
   list: readonly Comment[],
@@ -74,8 +77,7 @@ const isQueued = async (
     .ref(agentId)
     .queue.list()
     .catch(() => null);
-  const waits = JSON.stringify(state?.items ?? []);
-  return list.every((comment) => waits.includes(JSON.stringify(attached(comment)).slice(1, -1)));
+  return isQueued(state?.items ?? [], list);
 };
 
 /** Opens a comment from its chip, and remembers the chips whose cross was pressed. */
@@ -159,6 +161,8 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
   const had = useRef<ReadonlySet<string>>(new Set());
   const arrival = useRef<{ before: string | null; add(): void } | null>(null);
   const last = useRef({ composer, comments });
+  /** What was typed while the chips were all there: a send clears both, one after the other or at once. */
+  const words = useRef("");
   useEffect(() => {
     last.current = { composer, comments };
   });
@@ -191,25 +195,36 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
         // A comment keeps its name when it is written again: this cross was not about that one.
         for (const id of ids) crossed.current.delete(id);
         if (!queued && !isSend(look)) return act("cross", ids);
+        const at = new Date().toISOString();
+        const noteQueued = async () => {
+          if (await queueHas(paseo, agentId, gone)) wasQueued(ids);
+        };
+        if (!words.current) {
+          leaveAlone(ids);
+          setTimeout(() => void noteQueued(), QUEUED);
+          return act("send", ids, at, true);
+        }
         const list = gone.map(({ passage, text }) => ({
           passage: passage.slice(0, PASSAGE),
           text,
         }));
         const show = (row: string) => {
           arrival.current = null;
-          keep({ agentId, id: row, comments: list }).catch(notShown);
+          noteQueued()
+            .then(() => keep({ agentId, id: row, ids, comments: list }))
+            .catch(notShown);
         };
         const add = leave(ids, show, ARRIVED);
         arrival.current = { before: promptedBefore.current, add };
         if (arrived) add();
-        act("send", ids, new Date().toISOString());
+        act("send", ids, at);
       };
       const unsure = isUnsure(look);
       if (!typed && !unsure) return settle();
       let over = false;
       const later = async () => {
         // A message that waits behind a turn arrives with it: until then it is in Paseo's queue.
-        const queued = unsure && (await isQueued(paseo, agentId, gone));
+        const queued = unsure && (await queueHas(paseo, agentId, gone));
         if (!over) settle(queued);
       };
       const timer = setTimeout(() => void later(), unsure ? ARRIVED : CLEARED);
@@ -220,6 +235,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
     }
     promptedBefore.current = prompted;
     had.current = new Set(chips.keys());
+    words.current = composer.prompt.trim();
     const back: string[] = [];
     for (const id of chips.keys()) {
       const comment = comments.find((one) => one.id === id);
@@ -228,7 +244,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
       else composer.removeAttachment({ sourceId: source.id, itemId: id });
     }
     if (back.length) {
-      comeBack(back, (row) => keep({ agentId, id: row, comments: [] }).catch(notShown));
+      comeBack(back, (row) => keep({ agentId, id: row, ids: [], comments: [] }).catch(notShown));
       act("send", back, null);
     }
     const line = fill(composer, waiting, { agentId, hostId, screen });

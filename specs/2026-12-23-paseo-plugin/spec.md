@@ -173,8 +173,8 @@ Agreed in the session on 2026-12-23, in the [views](views.md#what-each-kind-of-s
 Key scenarios:
 
 1. **Given** an agent that waits for a release script, **When** the script runs
-   `"${URAEDA_PROGRESS:-true}" Linux failed "libssl is missing"`, **Then** Linux turns red with
-   those words, in the sidebar and in the overview.
+   `"${URAEDA_PROGRESS:-true}" Linux failed "libssl is missing" 2>/dev/null || true`, **Then** Linux
+   turns red with those words, in the sidebar and in the overview.
 2. **Given** a report with a text, a picture, and a timeline, **When** its session starts, **Then**
    you read the person's words, the picture, and the last seconds before they sent it.
 

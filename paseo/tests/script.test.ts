@@ -3,7 +3,6 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   appendFileSync,
   chmodSync,
-  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -12,24 +11,26 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { after, before, test } from "node:test";
 import { readProgress } from "../shared/progress.ts";
 import { fakePaseo } from "./paseo.ts";
 import { until } from "./server.ts";
 
-// The command's folder is under the temporary one: a run of the tests never meets a real session.
-const folder = mkdtempSync(join(tmpdir(), "script-"));
+// Both folders are in one of the test's own: a run never meets a real session, nor Paseo's own folder.
+const folder = mkdtempSync(join(tmpdir(), "it's a script-"));
 process.env.TMPDIR = folder;
-const { followScripts, SCRIPT } = await import("../server/script.ts");
+process.env.PASEO_HOME = join(folder, "home");
+const { followScripts, SAID, SCRIPT } = await import("../server/script.ts");
+const { PROGRESS_INSTRUCTIONS } = await import("../server/progress.ts");
 const { holdPaseo } = await import("../server/store.ts");
 
-const { paseo, metadata } = fakePaseo({ id: "a" }, { id: "b" });
+const { paseo, metadata } = fakePaseo({ id: "a" }, { id: "b" }, { id: "linked" });
 const say = (id: string, ...words: string[]) =>
   execFileSync("sh", [SCRIPT, ...words], { env: { ...process.env, PASEO_AGENT_ID: id } });
 const progress = (id = "a") => readProgress(metadata(id));
 const part = (name: string, id = "a") => progress(id).parts?.find((one) => one.name === name);
-const said = (id: string) => join(dirname(SCRIPT), "said", id);
+const said = (id: string) => join(SAID, id);
 
 let scripts: ReturnType<typeof followScripts>;
 before(async () => {
@@ -115,44 +116,82 @@ test("a file that was cleared is read from its start", async () => {
   await until(() => part("Windows") !== undefined, "the words after the clearing");
 });
 
-test("the plugin's page shows a function that never stops a script", () => {
-  const page = readFileSync(join(import.meta.dirname, "../../docs/paseo.md"), "utf8");
-  const [, shown = ""] = /```sh\n(say\(\)[^`]+)```/.exec(page) ?? [];
-  assert.ok(shown, "the page has the function");
+/** With the command, with one that is gone, and outside of Paseo. */
+function neverStops(lines: string) {
   for (const command of [undefined, SCRIPT, join(folder, "gone")]) {
     const { URAEDA_PROGRESS: _, ...env } = process.env;
-    const { status, stdout, stderr } = spawnSync("sh", ["-euc", `${shown}\necho reached`], {
+    const { status, stdout, stderr } = spawnSync("sh", ["-euc", `${lines}\necho reached`], {
       env: command ? { ...env, URAEDA_PROGRESS: command } : env,
       encoding: "utf8",
     });
     assert.deepEqual([status, stdout, stderr], [0, "reached\n", ""], command ?? "outside");
   }
+}
+
+test("the plugin's page shows a function that never stops a script", () => {
+  const page = readFileSync(join(import.meta.dirname, "../../docs/paseo.md"), "utf8");
+  const [, shown = ""] = /```sh\n(say\(\)[^`]+)```/.exec(page) ?? [];
+  assert.ok(shown, "the page has the function");
+  neverStops(shown);
 });
 
-test("a folder that is not the plugin's own is never used", async (context) => {
-  context.mock.method(console, "error", () => {});
-  const shared = join(folder, "shared");
-  mkdirSync(shared);
-  symlinkSync(folder, join(shared, basename(dirname(SCRIPT))));
+test("agents are told a line that never stops a script", () => {
+  const [line = ""] = /"\$\{URAEDA_PROGRESS.*?\|\| true/.exec(PROGRESS_INSTRUCTIONS) ?? [];
+  assert.ok(line.includes("<platform> <state>"), "they are told the command");
+  neverStops(line.replace(/<platform>.*\[link\]/, 'Linux failed "No libssl"'));
+});
+
+/** The command of a plugin that starts with this temporary folder. */
+function started(temporary: string) {
   const code = `
     const { followScripts } = await import(${JSON.stringify(join(import.meta.dirname, "../server/script.ts"))});
     const scripts = followScripts();
     console.log(await scripts.command);
     await scripts.stop();`;
   const { stdout } = spawnSync(process.execPath, ["--input-type=module", "-e", code], {
-    env: { ...process.env, TMPDIR: shared },
+    env: { ...process.env, TMPDIR: temporary, PASEO_HOME: temporary },
     encoding: "utf8",
   });
-  assert.equal(stdout.trim(), "null");
+  return stdout.trim();
+}
+
+test("a folder that is not the plugin's own is never used", () => {
+  const shared = join(folder, "shared");
+  mkdirSync(shared);
+  symlinkSync(folder, join(shared, basename(SAID)));
+  assert.equal(started(shared), "null");
+});
+
+test("nothing that a session leaves in the folder stops the scripts of the others", () => {
+  const shared = join(folder, "odd");
+  const left = join(shared, basename(SAID));
+  mkdirSync(join(left, "a-folder"), { recursive: true });
+  symlinkSync("nowhere", join(left, "gone"));
+  assert.equal(started(shared), join(shared, "plugin-data", "uraeda", "progress"));
+});
+
+test("a link in the folder is not followed", async () => {
+  writeFileSync(join(folder, "elsewhere"), "1764583200\tLinked\tdone\n");
+  symlinkSync(join(folder, "elsewhere"), said("linked"));
+  say("b", "Plain", "done");
+  await until(() => part("Plain", "b") !== undefined, "the words beside it");
+  assert.deepEqual(progress("linked"), {});
+});
+
+test("a session cannot write the command that the others run", () => {
+  assert.ok(!SCRIPT.startsWith(SAID));
+  assert.ok(SCRIPT.startsWith(process.env.PASEO_HOME!));
 });
 
 test("the command never stops a script", () => {
   const away = join(folder, "away");
-  cpSync(dirname(SCRIPT), away, { recursive: true });
+  mkdirSync(away);
+  const command = join(folder, "progress-away");
+  writeFileSync(command, readFileSync(SCRIPT, "utf8").replace(/^said=.*$/m, 'said="$AWAY"'));
   const run = (id: string | undefined, ...words: string[]) => {
     const { PASEO_AGENT_ID: _, ...env } = process.env;
-    const { status, stdout, stderr } = spawnSync("sh", [join(away, "progress"), ...words], {
-      env: id ? { ...env, PASEO_AGENT_ID: id } : env,
+    const { status, stdout, stderr } = spawnSync("sh", [command, ...words], {
+      env: { ...env, AWAY: away, ...(id ? { PASEO_AGENT_ID: id } : {}) },
       encoding: "utf8",
     });
     return { status, said: stdout + stderr };
@@ -160,9 +199,8 @@ test("the command never stops a script", () => {
   const quiet = { status: 0, said: "" };
   assert.deepEqual(run(undefined, "Mac", "done"), quiet, "outside of a session");
   assert.deepEqual(run("a"), quiet, "with no words");
-  chmodSync(join(away, "said"), 0o500);
+  chmodSync(away, 0o500);
   assert.deepEqual(run("new", "Mac", "done"), quiet, "a folder that cannot be written");
-  chmodSync(join(away, "said"), 0o700);
-  rmSync(join(away, "said"), { recursive: true });
+  rmSync(away, { recursive: true });
   assert.deepEqual(run("a", "Mac", "done"), quiet, "no folder");
 });

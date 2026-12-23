@@ -63,8 +63,8 @@ gives its scripts one command, in `URAEDA_PROGRESS`: the name of the part, its s
 about it, and a link when there is one.
 
 ```sh
-"${URAEDA_PROGRESS:-true}" Android working "Builds the package"
-"${URAEDA_PROGRESS:-true}" Android done "In review" https://play.google.com/console
+"${URAEDA_PROGRESS:-true}" Android working "Builds the package" 2>/dev/null || true
+"${URAEDA_PROGRESS:-true}" Android done "In review" https://play.google.com/console 2>/dev/null || true
 ```
 
 The states are `waiting`, `working`, `done`, `failed`, and `skipped`. `--now "Signs the apps"`

@@ -21,7 +21,10 @@ export function fakeServer(paseo: Paseo) {
     ask: async <Contract extends PluginRpcContract>(
       contract: Contract,
       input: RpcInput<Contract>,
-    ) => (await handlers.get(contract)!(input as object, { paseo })) as RpcOutput<Contract>,
+    ) =>
+      (await handlers.get(contract)!(contract.input.parse(input) as object, {
+        paseo,
+      })) as RpcOutput<Contract>,
   };
 }
 

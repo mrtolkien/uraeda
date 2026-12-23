@@ -49,3 +49,15 @@ in the bodies of the commits that make them. None binds future work: those are d
 - **Rationale**: every device reads all of a session's words at each change, so one very long text
   would slow down all of them.
 - **Where**: the final review, `paseo/shared/progress.ts` and `paseo/shared/inbox.ts`.
+
+## R6: Comments sent with no typed words stand under the reply before them
+
+- **Decision**: after a restart of the app, comments that you sent alone are quoted under the reply
+  that came before, on the right as your own message. With typed words, they are under the message.
+  A message that waits behind a turn takes its comments along when it goes.
+- **Rationale**: Paseo leaves a message with no typed words out of the chat, and folded the reply
+  before it.
+- **Where**: the final review, `paseo/server/sent.ts` and `paseo/client/sent.tsx`.
+
+A queued message that you take back to edit has its comments as Paseo's own attachments. The agent
+gets them when you send it, and the chat shows them under their paragraph alone.

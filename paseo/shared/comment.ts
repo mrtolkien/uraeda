@@ -33,17 +33,24 @@ export const comments = defineAttachmentSource({
 export const SENT = "sent-comments";
 export const sentSchema = z.object({
   typed: z.string(),
+  /** Of a row of the plugin's own: the device that sent them has them on the message already. */
+  ids: z.array(z.string()).optional(),
   comments: z.array(z.object({ passage: z.string(), text: z.string() })),
 });
 
 /**
  * Paseo keeps the typed words of a message, and forgets what was attached. A row of the plugin's own
  * keeps the comments in the chat, under the message that took them. No comments: the message came
- * back, and the row is empty.
+ * back, and the row is empty. A message with no words has no row: see `after`.
  */
 export const keepSent = defineRpc({
   name: "comments.sent",
-  input: z.object({ agentId: z.string(), id: z.string(), comments: sentSchema.shape.comments }),
+  input: z.object({
+    agentId: z.string(),
+    id: z.string(),
+    ids: z.array(z.string()),
+    comments: sentSchema.shape.comments,
+  }),
   output: z.object({}),
 });
 
@@ -64,6 +71,11 @@ const commentSchema = z.object({
   open: z.string().optional(),
   /** Of one that is written: the comment that it changes. */
   changes: z.string().optional(),
+  /**
+   * Of one that left in a message with no words, which Paseo's app leaves out of the chat: the reply
+   * that shows it instead, the last one before the message, or nothing until the server finds it.
+   */
+  after: z.string().optional(),
 });
 export type Comment = z.output<typeof commentSchema>;
 type List = readonly Comment[];
@@ -73,6 +85,16 @@ export const keptComments = {
   name: COMMENTS,
   read: (metadata: Metadata): List => stored.safeParse(metadata[COMMENTS]).data ?? [],
 };
+
+const hashOf = (text: string) => {
+  let hash = 0;
+  for (let at = 0; at < text.length; at++) hash = (hash * 31 + text.charCodeAt(at)) | 0;
+  return hash.toString(36);
+};
+/** What `after` calls a reply: Paseo's name for it, or one from its words when its agent gives none. */
+export const nameOf = (id: string | undefined, text: string) => id || hashOf(text);
+/** What a comment calls it: with its words, so that a reply that changed is another one. */
+export const versionOf = (id: string, text: string) => hashOf(id + text);
 
 /** One per act of a person: the time tells them apart. */
 export const newId = () => `${Date.now()}`;
@@ -101,12 +123,14 @@ export const writtenFor = (
 
 /**
  * What is left to say of a comment that has already gone: a device that was away can still write it.
- * The same words are nothing, and others are a comment of their own.
+ * The same words are nothing, and others are a comment of their own, which can have gone too.
  */
 function afterSent(list: List, written: Comment): Comment | null {
   const sent = list.find(({ id, sentAt }) => id === written.id && sentAt);
   if (!sent) return written;
-  return sent.text === written.text.trim() ? null : { ...written, id: `${written.id}+` };
+  return sent.text === written.text.trim()
+    ? null
+    : afterSent(list, { ...written, id: `${written.id}+` });
 }
 
 /** One field is open at a time on a part, in each view: the others keep their words, closed. */
@@ -126,8 +150,9 @@ export function withWritten(list: List, field: Comment): List {
   return [...others, written];
 }
 
+/** What has gone stays: another device can say it a moment too late. */
 export const without = (list: List, ids: readonly string[]): List =>
-  list.filter(({ id }) => !ids.includes(id));
+  list.filter(({ id, sentAt }) => sentAt || !ids.includes(id));
 
 /** The words are final: they are a comment that waits, or the new words of the one they change. */
 export function withFinal(list: List, last: Comment): List {
@@ -141,13 +166,26 @@ export function withFinal(list: List, last: Comment): List {
   return rest.map((one) => (one.id === old.id ? { ...one, text: written.text } : one));
 }
 
-/** They left with a message, or came back with one that failed. */
-export const withSent = (list: List, ids: readonly string[], sentAt: string | null): List =>
-  list.map((one) => (ids.includes(one.id) ? { ...one, sentAt } : one));
+/** They left with a message, alone when nothing was typed, or came back with one that failed. */
+export const withSent = (
+  list: List,
+  ids: readonly string[],
+  sentAt: string | null,
+  alone = false,
+): List =>
+  list.map((one) => {
+    if (!ids.includes(one.id)) return one;
+    const { after, ...rest } = one;
+    return { ...rest, sentAt, ...(sentAt && alone ? { after: after ?? "" } : {}) };
+  });
+
+/** The reply that shows those that left alone is found. */
+export const withPlaced = (list: List, reply: string): List =>
+  list.map((one) => (one.after === "" ? { ...one, after: reply } : one));
 
 /** Taken out of the message box: the words come back when the part is commented again. */
 export const withCrossed = (list: List, ids: readonly string[]): List =>
-  list.map((one) => (ids.includes(one.id) ? { ...one, open: "" } : one));
+  list.map((one) => (ids.includes(one.id) && !one.sentAt ? { ...one, open: "" } : one));
 
 const quote = (passage: string) =>
   passage
@@ -158,6 +196,14 @@ const quote = (passage: string) =>
 /** What the agent reads of a comment that the message box takes along. */
 export const attached = ({ passage, text }: Pick<Comment, "passage" | "text">) =>
   `The user comments on this part of your reply:\n\n${quote(passage)}\n\n${text}`;
+
+/** Whether messages that wait in Paseo's queue have all of these comments. */
+export function isQueued(items: readonly unknown[], list: readonly Comment[]): boolean {
+  const all = JSON.stringify(items);
+  return (
+    list.length > 0 && list.every((one) => all.includes(JSON.stringify(attached(one)).slice(1, -1)))
+  );
+}
 
 const HEAD = /^## Comment \d+$/m;
 

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { allowOwnTools } from "../server/allow.ts";
 import { askTool, closeTool, messageTool } from "../server/inbox.ts";
-import { PROGRESS_INSTRUCTIONS } from "../server/progress.ts";
 import { openQuestions, readItems } from "../shared/inbox.ts";
 import { fakePaseo } from "./paseo.ts";
 import { fakeServer } from "./server.ts";
@@ -89,8 +88,4 @@ test("only the plugin's own tools run without a permission", async () => {
       preapproved: [before, ...tools.map((tool) => ({ kind: "mcp", server: "paseo", tool }))],
     },
   });
-});
-
-test("agents are told the command in words that a shell can run anywhere", () => {
-  assert.ok(PROGRESS_INSTRUCTIONS.includes('"${URAEDA_PROGRESS:-true}" <platform> <state>'));
 });

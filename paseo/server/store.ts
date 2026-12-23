@@ -1,5 +1,6 @@
 import type { AgentToolContext } from "@getpaseo/plugin/server";
 import { actOf, type Name } from "../shared/acts.ts";
+import { keptComments, withPlaced } from "../shared/comment.ts";
 import { readFeature } from "../shared/feature.ts";
 import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow.ts";
 import { INBOX, type Item, kept, openQuestions, readItems } from "../shared/inbox.ts";
@@ -96,6 +97,14 @@ export const changeKept = (paseo: Paseo, agentId: string, name: Name, args: read
     const { key, rule } = actOf(name);
     const value = rule(key.read(metadata), ...args);
     await ref.setMetadata({ [key.name]: (key.tidy?.(value, metadata) ?? value) as never });
+  });
+
+export const placeComments = (paseo: Paseo, agentId: string, reply: string) =>
+  inTurn(agentId, async () => {
+    const ref = paseo.agents.ref(agentId);
+    await ref.refresh();
+    const placed = withPlaced(keptComments.read(ref.metadata ?? {}), reply);
+    await ref.setMetadata({ [keptComments.name]: [...placed] });
   });
 
 export const changeTurn = (paseo: Paseo, agentId: string, next: (last: Turn | null) => Turn) =>

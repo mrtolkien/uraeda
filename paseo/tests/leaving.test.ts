@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
-import { comeBack, isSend, isUnsure, leave, leftHere } from "../client/leaving.ts";
+import {
+  comeBack,
+  isSend,
+  isUnsure,
+  leave,
+  leaveAlone,
+  leftHere,
+  paseoShows,
+  wasQueued,
+} from "../client/leaving.ts";
 
 const MOST = 4000;
 beforeEach(() => {
@@ -49,8 +58,19 @@ test("comments whose message failed wait again, and their row goes or never come
   comeBack(["e", "f"], hide);
   arrived();
   mock.timers.tick(MOST);
-  assert.deepEqual([rows, hidden, leftHere("e")], [[], ["sent-e"], false]);
+  assert.deepEqual([rows, hidden, leftHere("e")], [[], [], false]);
   leave(["e"], show, MOST)();
   comeBack(["e"], hide);
-  assert.deepEqual([rows, hidden], [["sent-e"], ["sent-e", "sent-e"]]);
+  assert.deepEqual([rows, hidden], [["sent-e"], ["sent-e"]]);
+  leaveAlone(["g"]);
+  assert.ok(leftHere("g"));
+  comeBack(["g"], hide);
+  assert.deepEqual([hidden, leftHere("g")], [["sent-e"], false]);
+});
+
+test("Paseo shows what this device sent, but for a message that waited behind a turn", () => {
+  leaveAlone(["h", "i"]);
+  assert.deepEqual([paseoShows("h"), paseoShows("j")], [true, false]);
+  wasQueued(["h", "i", "j"]);
+  assert.deepEqual([paseoShows("h"), leftHere("h"), leftHere("j")], [false, true, false]);
 });

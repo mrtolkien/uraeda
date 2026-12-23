@@ -8,17 +8,22 @@ import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress.ts";
 import { answerReading } from "./server/reading.ts";
 import { answerReports } from "./server/report.ts";
 import { COMMAND, followScripts } from "./server/script.ts";
-import { holdPaseo } from "./server/store.ts";
+import { holdPaseo, type Paseo } from "./server/store.ts";
+import { showComments } from "./server/sent.ts";
 import { recordSubagents } from "./server/subagents.ts";
 import { recordTurns } from "./server/turn.ts";
-import { comments, keepSent, SENT } from "./shared/comment.ts";
+import { comments } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 
 export default function contribute(server: PluginServerContext) {
+  // From 0.22.4 on, Paseo takes back the client it gives a handler, and has one for the plugin.
+  const { paseo: own } = server as { paseo?: Paseo };
+  if (own) holdPaseo(own);
   allowOwnTools(server);
   markFeatures(server);
   recordTurns(server);
   answerActs(server);
+  showComments(server);
   answerReading(server);
   answerReports(server);
   answerFiles(server);
@@ -27,16 +32,6 @@ export default function contribute(server: PluginServerContext) {
     return {};
   });
   server.handle(comments.search, async () => ({ items: [] }));
-  server.handle(keepSent, async ({ agentId, id, comments }, { paseo }) => {
-    await paseo.agents.ref(agentId).timeline.append({
-      type: "plugin",
-      id,
-      kind: SENT,
-      version: 1,
-      data: { typed: "", comments },
-    });
-    return {};
-  });
   const stopRecording = recordSubagents(server);
   const scripts = followScripts();
   server.addHook("agent.open.before", async ({ request }) => {

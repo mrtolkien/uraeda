@@ -1,18 +1,46 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import { Fragment } from "react";
 import { Text, View } from "react-native";
 import type { z } from "zod";
 import type { sentSchema } from "../shared/comment.ts";
 import { plain } from "./blocks.ts";
-import { size, thin } from "./look.ts";
+import { useComments } from "./comments.ts";
+import { paseoShows } from "./leaving.ts";
+import { size, type Theme, thin } from "./look.ts";
+
+type Said = z.output<typeof sentSchema>;
+
+export const SentComments = ({ item, theme }: PluginTimelineItemProps<Said>) =>
+  item.data.ids?.some(paseoShows) ? null : <Message {...item.data} theme={theme} />;
+
+/** The messages with comments and no words that followed a reply: Paseo's app leaves them out. */
+export function SentAfter({
+  reply,
+  agentId,
+  theme,
+}: {
+  reply: string;
+  agentId: string;
+  theme: Theme;
+}) {
+  const { comments } = useComments(agentId);
+  const alone = comments.filter(({ id, after }) => after === reply && !paseoShows(id));
+  return [...new Set(alone.map(({ sentAt }) => sentAt))].map((sentAt) => (
+    <Fragment key={sentAt}>
+      <View style={{ height: 28 }} />
+      <Message
+        typed=""
+        comments={alone.filter((comment) => comment.sentAt === sentAt)}
+        theme={theme}
+      />
+    </Fragment>
+  ));
+}
 
 /** A sent message with comments, short: each passage in one line, and the words about it. */
-export function SentComments({
-  item,
-  theme,
-}: PluginTimelineItemProps<z.output<typeof sentSchema>>) {
+function Message({ typed, comments, theme }: Said & { theme: Theme }) {
   const { colors } = theme;
   const { small, content } = size(theme);
-  const { typed, comments } = item.data;
   if (!typed && comments.length === 0) return null;
   return (
     <View

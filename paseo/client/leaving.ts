@@ -21,40 +21,66 @@ export const isUnsure = ({ others, typed, touch, gone, arrived }: Look) =>
 export const isSend = (look: Look) =>
   look.others === 0 && !look.typed && !look.crossed && !isUnsure(look);
 
-/** The comments this device sent, with their row in the chat: one that comes back waits again. */
-const sent = new Map<string, { row: string; stop(): void }>();
+interface Left {
+  /** Their row of the chat, once it is there. */
+  row: string | null;
+  /** Their message waits behind a turn: Paseo sends it later, and shows it without them. */
+  queued?: boolean;
+  stop(): void;
+}
+/** The comments this device sent: one that comes back waits again. */
+const sent = new Map<string, Left>();
 
 /**
  * The row that shows some comments in the chat. It goes under their message, so it waits until Paseo
  * has that one, which the caller says with what this returns. A message that is queued behind a turn
- * comes much later: its row does not wait for it.
+ * comes much later: the plugin's server waits for it.
  */
 export function leave(ids: readonly string[], show: (row: string) => void, most: number) {
   const row = `sent-${ids[0]}`;
   let over = false;
+  const left: Left = {
+    row: null,
+    stop() {
+      clearTimeout(late);
+      over = true;
+    },
+  };
   const add = () => {
-    clearTimeout(late);
-    if (!over) show(row);
-    over = true;
+    if (over) return;
+    left.stop();
+    left.row = row;
+    show(row);
   };
   const late = setTimeout(add, most);
-  const stop = () => {
-    clearTimeout(late);
-    over = true;
-  };
-  for (const id of ids) sent.set(id, { row, stop });
+  for (const id of ids) sent.set(id, left);
   return add;
 }
 
+/** They left in a message with no words. The reply before it shows them, so they have no row. */
+export function leaveAlone(ids: readonly string[]) {
+  for (const id of ids) sent.set(id, { row: null, stop() {} });
+}
+
 export const leftHere = (id: string) => sent.has(id);
+
+export function wasQueued(ids: readonly string[]) {
+  for (const id of ids) {
+    const left = sent.get(id);
+    if (left) left.queued = true;
+  }
+}
+
+/** Until the app starts again, Paseo itself shows what a message of this device had attached. */
+export const paseoShows = (id: string) => sent.has(id) && !sent.get(id)?.queued;
 
 /** Their message failed: the row is taken out, or never comes. */
 export function comeBack(ids: readonly string[], hide: (row: string) => void) {
   const rows = new Set<string>();
   for (const id of ids) {
-    const one = sent.get(id);
-    one?.stop();
-    if (one) rows.add(one.row);
+    const left = sent.get(id);
+    left?.stop();
+    if (left?.row) rows.add(left.row);
     sent.delete(id);
   }
   rows.forEach(hide);

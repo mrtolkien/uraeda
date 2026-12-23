@@ -95,14 +95,18 @@ matter. A session's row counts its age from here too.
 | `sentAt`         | time or none | none while it waits                                                                                           | New    |
 | `open`           | text or none | only while it is written: the view whose field is open, or empty once closed. It has no pill, and is not sent | New    |
 | `changes`        | id or none   | of one that is written: the comment that waits, whose words it changes                                        | New    |
+| `after`          | id or none   | of one sent with no typed words: the reply that shows it, the last one before the message                     | New    |
 
-Once sent, the comments are also a row of the chat, under their message.
+Paseo keeps the typed words of a message, without its comments. So the comments are also a row of
+the chat, under their message. Paseo leaves out a message with no typed words: its comments stand
+under the reply before it instead.
 
 ## What a script says
 
-The command in `URAEDA_PROGRESS` adds a line to a file of the session, in a folder of the system's
-temporary folder that only the human's account can open. A folder there that belongs to another
-account is never used. The plugin reads each line once, and stores the news in the progress.
+The command in `URAEDA_PROGRESS` is in Paseo's folder for the plugin's data, where no session of an
+agent writes. It adds a line to a file of the session, in a folder of the system's temporary folder
+that only the human's account can open. A folder there that belongs to another account is never
+used. The plugin reads each line once, and stores the news in the progress.
 
 | Call                                   | Effect                                    | Change |
 | -------------------------------------- | ----------------------------------------- | ------ |
