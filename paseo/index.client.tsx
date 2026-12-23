@@ -1,6 +1,5 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { CommentChips } from "./client/chips.tsx";
-import { readMessage } from "./client/comments.ts";
 import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
@@ -9,7 +8,7 @@ import { PALETTES } from "./client/palettes.ts";
 import { commentOnSelection, Reply, replySchema } from "./client/reply.tsx";
 import { SentComments } from "./client/sent.tsx";
 import { Sessions } from "./client/sidebar.tsx";
-import { comments, SENT, sentSchema } from "./shared/comment.ts";
+import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
 import { TOOL } from "./shared/progress.ts";

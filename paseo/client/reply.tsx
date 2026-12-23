@@ -12,20 +12,12 @@ import {
 } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
+import { type Comment, isWritten, newId, without, writtenFor } from "../shared/comment.ts";
 import { type Block, blocks, plain, plainLines } from "./blocks.ts";
-import {
-  type Comment,
-  type Draft,
-  draftAt,
-  InView,
-  type Place,
-  place,
-  setDraft,
-  useComments,
-  useDrafts,
-} from "./comments.ts";
+import { InView, type Place, place, useComments } from "./comments.ts";
 import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
 import { Diagram, mermaidIn } from "./diagram.tsx";
+import { flush } from "./kept.ts";
 import { accentInk, type Press, size, type Theme, thin, type } from "./look.ts";
 import { canPeek, Peek } from "./peek.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
@@ -76,8 +68,7 @@ interface ParagraphsProps {
 export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: ParagraphsProps) {
   const parts = useMemo(() => blocks(text), [text]);
   const reply = useMemo(() => (ready ? nameOf(id + text) : ""), [id, ready, text]);
-  const { comments, save } = useComments(agentId);
-  const drafts = useDrafts();
+  const kept = useComments(agentId);
   const workspaceId = useAgent(agentId, (agent) => agent.workspaceId) ?? "";
   const [chosen, choose] = useState<number | null>(null);
   return (
@@ -93,17 +84,7 @@ export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: Pa
           ready={ready}
           chosen={chosen === index}
           choose={(on) => choose(on ? index : null)}
-          comments={
-            reply
-              ? comments.filter((comment) => comment.reply === reply && comment.block === index)
-              : []
-          }
-          draft={reply ? draftAt(drafts, { agentId, reply, block: index }) : undefined}
-          setDraft={(draft) => {
-            const at = { agentId, reply, block: index };
-            setDraft(at, draft && { ...at, ...draft });
-          }}
-          save={(id, passage, words) => save({ id, reply, block: index, passage }, words)}
+          kept={kept}
         />
       ))}
     </View>
@@ -248,67 +229,73 @@ interface PartProps {
   ready: boolean;
   chosen: boolean;
   choose(on: boolean): void;
-  comments: readonly Comment[];
-  draft: Draft | undefined;
-  setDraft(draft: Pick<Draft, "id" | "passage" | "words" | "open"> | null): void;
-  save(id: string | null, passage: string, words: string): Promise<void>;
+  kept: ReturnType<typeof useComments>;
 }
 
 /** The field of a part: whether it is open in this view, and what opens, fills, and closes it. */
-function useField({ part: { text }, theme, compact, draft, setDraft, save, choose }: PartProps) {
+function useField({ part: { text }, at, theme, compact, kept, choose }: PartProps) {
   const here = useContext(InView);
-  const editing = draft?.open === here ? (draft.id ?? "new") : null;
   const sheets = useSheets(compact);
-  const edit = (id: string | null, passage: string, words: string) =>
-    setDraft(
-      draft?.id === id && draft.passage === passage
-        ? { ...draft, open: here }
-        : { id, passage, words, open: here },
-    );
-  const close = (how: Closing, id: string | null, passage: string, start: string) => {
+  const { comments, type, close: end } = kept;
+  const { agentId, reply, block } = at;
+  const mine = (one: Comment) => one.reply === reply && one.block === block;
+  const field = comments.findLast((one) => mine(one) && one.open === here);
+  const old = comments.find(({ id }) => id === field?.changes);
+  // The paragraph can leave the screen while its field is open: its words are stored first.
+  useEffect(() => () => flush(agentId), [agentId]);
+  /** About a passage, or a comment that waits. Words that were left there come back. */
+  const edit = (passage: string | null, comment?: Comment) => {
+    const left = writtenFor(comments, at, comment?.id);
+    const again = left && (passage === null || left.passage === passage);
+    const start = {
+      id: newId(),
+      reply,
+      block,
+      passage: passage ?? comment?.passage ?? text,
+      text: comment?.text ?? "",
+      sentAt: null,
+      ...(comment ? { changes: comment.id } : {}),
+    };
+    type({ ...(again ? left : start), open: here });
+  };
+  const close = (how: Closing) => {
+    if (!field) return;
     hideKeyboard();
-    const words = draft?.words.trim() ?? "";
-    if (how === "keep" && (words || start)) void save(id, passage, words);
+    const words = field.text.trim();
     // Esc hides the field: its words are there when it opens again.
-    setDraft(
-      how === "hide" && words && words !== start ? { id, passage, words, open: null } : null,
-    );
+    end({ ...field, text: words }, how === "hide" && words === old?.text ? "drop" : how);
     choose(false);
   };
-  const field = (id: string | null, passage: string, start: string) => (
-    <Field
-      key={id ?? "new"}
-      theme={theme}
-      compact={compact}
-      words={draft?.words ?? start}
-      about={passage === text && !sheets ? null : passage}
-      off={!draft?.words.trim() && !start}
-      change={(words) => setDraft({ id, passage, words, open: here })}
-      close={(how) => close(how, id, passage, start)}
-    />
-  );
-  return { editing, sheets, edit, close, field };
+  const draw = () =>
+    field ? (
+      <Field
+        key={field.id}
+        theme={theme}
+        compact={compact}
+        words={field.text}
+        about={field.passage === text && !sheets ? null : field.passage}
+        off={!field.text.trim() && !old}
+        change={(words) => type({ ...field, text: words })}
+        close={close}
+      />
+    ) : null;
+  const shown = comments.filter((one) => mine(one) && !isWritten(one));
+  return { field, shown, sheets, edit, close, draw };
 }
 
 /** With a mouse, the button shows on the part under the pointer. By touch, on the part tapped. */
 function Part(props: PartProps) {
-  const { part, at, workspaceId, theme, compact, ready, chosen, choose, comments, draft, save } =
-    props;
+  const { part, at, workspaceId, theme, compact, ready, chosen, choose, kept } = props;
   const { colors } = theme;
   const [over, setOver] = useState(false);
   const [focused, setFocused] = useState(false);
   const body = useRef<View>(null);
-  const { editing, sheets, edit, close, field } = useField(props);
-  const inline = sheets ? null : editing;
+  const { field, shown, sheets, edit, close, draw } = useField(props);
   /** About the words that are selected in it, or else about the whole part. */
-  const comment = () => {
-    const words = selectedIn(body.current);
-    edit(null, words ?? draft?.passage ?? part.text, "");
-  };
+  const comment = () => edit(selectedIn(body.current));
   useSpot(at, ready, body, comment);
-  const marked = ready && (editing !== null || chosen || ((over || focused) && !compact));
-  const noted = comments.some((comment) => !comment.sentAt);
-  const old = comments.find(({ id }) => id === editing);
+  const marked = ready && (field !== undefined || chosen || ((over || focused) && !compact));
+  const noted = shown.some((comment) => !comment.sentAt);
   return (
     <View
       style={{ paddingTop: part.gap, zIndex: over ? 1 : 0 }}
@@ -334,7 +321,7 @@ function Part(props: PartProps) {
           ready={ready}
           press={() => choose(!chosen)}
         />
-        {ready && !compact && editing === null ? (
+        {ready && !compact && !field ? (
           <CommentButton
             text={part.text}
             theme={theme}
@@ -348,34 +335,30 @@ function Part(props: PartProps) {
         <RunInTerminal text={part.text} theme={theme} workspaceId={workspaceId} compact={compact} />
       ) : null}
       <Smooth>
-        {compact && chosen && editing === null ? (
+        {compact && chosen && !field ? (
           <View style={{ paddingTop: 8, flexDirection: "row" }}>
             <Button label="Comment" icon="MessageSquarePlus" theme={theme} tall onPress={comment} />
           </View>
         ) : null}
-        {comments.map((comment) =>
-          inline === comment.id ? (
-            field(comment.id, comment.passage, comment.text)
+        {shown.map((comment) =>
+          !sheets && field?.changes === comment.id ? (
+            draw()
           ) : (
             <Note
               key={comment.id}
               comment={comment}
               about={comment.passage === part.text ? null : comment.passage}
               theme={theme}
-              edit={() => edit(comment.id, comment.passage, comment.text)}
-              remove={() => void save(comment.id, comment.passage, "")}
+              edit={() => edit(null, comment)}
+              remove={() => void kept.write((list) => without(list, new Set([comment.id])))}
             />
           ),
         )}
-        {inline === "new" ? field(null, draft?.passage ?? part.text, "") : null}
+        {!sheets && field && !shown.some(({ id }) => id === field.changes) ? draw() : null}
       </Smooth>
       {sheets ? (
-        <Sheet
-          title="Your comment"
-          open={editing !== null}
-          close={() => close("hide", draft?.id ?? null, draft?.passage ?? "", old?.text ?? "")}
-        >
-          {editing !== null && draft ? field(draft.id, draft.passage, old?.text ?? "") : null}
+        <Sheet title="Your comment" open={Boolean(field)} close={() => close("hide")}>
+          {draw()}
         </Sheet>
       ) : null}
     </View>

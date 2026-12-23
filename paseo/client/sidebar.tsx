@@ -12,13 +12,14 @@ import { Icon, ProjectIcon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { useEffect, useMemo, useState } from "react";
 import { AppState, Pressable, Text, View } from "react-native";
-import { READ, readRead } from "../shared/inbox.ts";
+import { keptRead } from "../shared/inbox.ts";
 import { type Kind, type Progress, readProgress } from "../shared/progress.ts";
 import { Archived } from "./archived.tsx";
 import { unmarked } from "./blocks.ts";
 import { Button } from "./controls.tsx";
 import { Dot } from "./dot.tsx";
 import { allOver, KIND, kindOf } from "./kinds.ts";
+import { change } from "./kept.ts";
 import { dotColor, inkColor, MONO, type Press, size, thin } from "./look.ts";
 import { PartLights } from "./parts.tsx";
 import { Severity } from "./severity.tsx";
@@ -483,10 +484,8 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
     if (!active || !waits) return;
     const check = () => {
       if (AppState.currentState !== "active") return;
-      const read = readRead(agent.metadata);
-      void paseo.agents
-        .ref(agent.ref)
-        .setMetadata({ [READ]: { ...read, checked: new Date().toISOString() } });
+      const checked = new Date().toISOString();
+      void change(paseo, agent.id, keptRead, (last) => ({ ...last, checked }));
     };
     const timer = setTimeout(check, 400);
     const back = AppState.addEventListener("change", check);
@@ -494,7 +493,7 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
       clearTimeout(timer);
       back.remove();
     };
-  }, [active, agent.metadata, agent.ref, paseo, waits]);
+  }, [active, agent.id, agent.metadata, paseo, waits]);
   return (
     <Row
       view={view}

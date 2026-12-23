@@ -236,10 +236,10 @@ they are.
 
 - Consumes: the readers of task 3
 - Produces: `messageOf(typed, comments)` and `readMessage(text)` in `shared/comment.ts`;
-  `open?: boolean` on a comment, `drafts` in `uraeda.read`; `change(paseo, agentId, key, next)` in
-  `client/kept.ts`
+  `open?: string` and `changes?: string` on a comment, `drafts` in `uraeda.read`;
+  `change(paseo, agentId, key, next)` in `client/kept.ts`
 
-- [ ] **Tests**
+- [x] **Tests**
 
 - `a message quotes each passage above its comment, and is read back the same`: a passage of two
   lines, a comment that starts with `>`, and one that holds `## Comment 2`. Catches a reading that
@@ -250,18 +250,18 @@ they are.
   reads before the first write.
 - `an answer picked and not sent is there again`, and gone once sent.
 
-- [ ] **Implement**
+- [x] **Implement**
 
 The words are stored half a second after the last key, and at once when the field closes or the
 paragraph leaves the screen. A field never loses what is typed to an older value that comes back
 from the host.
 
-- [ ] **Use it**
+- [x] **Use it**
 
 Write half a comment and half an answer, reload Paseo, then open the session on the phone's
 emulator: both are there. Finish one on the phone, and send from the computer.
 
-- [ ] **Validate and commit**
+- [x] **Validate and commit**
 
 - Run: `just paseo`
 - Commit: `feat(paseo-plugin): keep a comment and an answer while they are written`

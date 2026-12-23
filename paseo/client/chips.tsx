@@ -6,11 +6,24 @@ import { useAgent, useComposers, useRpc, useWorkspace } from "@getpaseo/plugin/c
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Platform, Text, useWindowDimensions, View } from "react-native";
-import { comments as source, keepSent } from "../shared/comment.ts";
+import {
+  attached,
+  type Comment,
+  comments as source,
+  isWritten,
+  keepSent,
+  newId,
+  waiting as waitingOf,
+  withCrossed,
+  without,
+  withSent,
+  writtenFor,
+} from "../shared/comment.ts";
 import { plain, plainLines } from "./blocks.ts";
-import { attached, type Comment, setDraft, useComments, viewOf } from "./comments.ts";
+import { useComments, viewOf } from "./comments.ts";
 import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
 import { Heading } from "./heading.tsx";
+import { flush } from "./kept.ts";
 import { accentInk, thin, type } from "./look.ts";
 import { bringInView, lineWith, watchChips } from "./web.ts";
 
@@ -147,7 +160,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
   useEffect(() => {
     if (!composer || !hostId) return;
     const chips = new Map(composer.attachments.map(({ item }) => [item.id, item]));
-    const waiting = comments.filter((comment) => !comment.sentAt);
+    const waiting = waitingOf(comments);
     const gone = waiting.filter((comment) => had.current.has(comment.id) && !chips.has(comment.id));
     if (gone.length) {
       const typed = composer.prompt.trim();
@@ -160,12 +173,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
         const removed = chips.size > 0 || Boolean(typed) || crossedOne || (blind && !arrived);
         had.current = new Set([...had.current].filter((id) => !ids.has(id)));
         if (removed) {
-          for (const { reply, block, passage, text } of gone) {
-            // Its words come back when the paragraph is commented again.
-            const at = { agentId, reply, block };
-            setDraft(at, { ...at, passage, id: null, words: text, open: null });
-          }
-          void write((list) => list.filter((comment) => !ids.has(comment.id)));
+          void write((list) => withCrossed(list, ids));
           return;
         }
         const row = `sent-${gone[0]?.id}`;
@@ -185,9 +193,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
         arrival.current = { before: promptedBefore.current, add };
         if (arrived) add();
         const sentAt = new Date().toISOString();
-        void write((list) =>
-          list.map((comment) => (ids.has(comment.id) ? { ...comment, sentAt } : comment)),
-        );
+        void write((list) => withSent(list, ids, sentAt));
       };
       const wait = typed ? CLEARED : blind && !arrived ? ARRIVED : 0;
       if (!wait) return settle();
@@ -199,7 +205,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
     const back: string[] = [];
     for (const id of chips.keys()) {
       const comment = comments.find((one) => one.id === id);
-      if (comment && !comment.sentAt) continue;
+      if (comment && !comment.sentAt && !isWritten(comment)) continue;
       if (comment && sentHere.has(id)) back.push(id);
       else composer.removeAttachment({ sourceId: source.id, itemId: id });
     }
@@ -207,9 +213,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
       for (const row of new Set(back.map((id) => sentHere.get(id))))
         if (row) void keep({ agentId, id: row, comments: [] });
       for (const id of back) sentHere.delete(id);
-      void write((list) =>
-        list.map((comment) => (back.includes(comment.id) ? { ...comment, sentAt: null } : comment)),
-      );
+      void write((list) => withSent(list, new Set(back), null));
     }
     const line = fill(composer, waiting, { agentId, hostId, screen });
     if (!waiting.length || line) return;
@@ -222,25 +226,27 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
 
 /** One comment, opened from its chip: what it is about, and its words to change. */
 function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPopoverProps) {
-  const { comments, write } = useComments(agentId);
+  const { comments, write, type: typed, close: end } = useComments(agentId);
   const comment = comments.find((one) => one.id === opened);
-  const [words, setWords] = useState(comment?.text ?? "");
   const missing = !comment;
   useEffect(() => {
     if (missing) close();
   }, [close, missing]);
+  useEffect(() => () => flush(agentId), [agentId]);
   if (!comment) return null;
   const { colors } = theme;
+  // Words that were left here before they were done come back.
+  const left = writtenFor(comments, comment, comment.id);
+  const words = left?.text ?? comment.text;
   const text = words.trim();
   const save = () => {
     hideKeyboard();
-    if (text)
-      void write((list) => list.map((one) => (one.id === comment.id ? { ...one, text } : one)));
+    if (left && text) end({ ...left, text }, "keep");
     close();
   };
   const remove = () => {
     hideKeyboard();
-    void write((list) => list.filter((one) => one.id !== comment.id));
+    void write((list) => without(list, new Set([comment.id, ...(left ? [left.id] : [])])));
     close();
   };
   const view = viewOf({ agentId, reply: comment.reply, block: comment.block });
@@ -292,7 +298,13 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
           label="Your comment"
           placeholder="Write a comment"
           words={words}
-          change={setWords}
+          change={(next) =>
+            typed({
+              ...(left ?? { ...comment, id: newId(), changes: comment.id }),
+              text: next,
+              open: "",
+            })
+          }
           press={keys({ keep: save, leave: close })}
         />
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, padding: 8 }}>

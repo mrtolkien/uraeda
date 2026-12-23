@@ -93,7 +93,7 @@ export function QuestionCard({
   layout,
   timestamp,
 }: PluginTimelineItemProps<z.output<typeof askInput>>) {
-  const { inbox, markSeen, answer } = useInbox(agentId);
+  const { inbox, markSeen } = useInbox(agentId);
   const entry = inbox.findLast(
     (one) => one.item.kind === "question" && one.item.question === item.data.question,
   );
@@ -121,7 +121,6 @@ export function QuestionCard({
             <QuestionBody
               asked={item.data}
               entry={entry}
-              answer={answer}
               theme={theme}
               agentId={agentId}
               compact={layout.compact}
@@ -304,15 +303,15 @@ interface EntriesProps {
 
 function Body({
   entry,
-  answer,
+  answered,
   view,
   ...rest
-}: EntriesProps & Pick<EntryProps, "entry" | "answer" | "view">) {
+}: EntriesProps & Pick<EntryProps, "entry" | "view"> & { answered?(): void }) {
   const { item } = entry;
   return (
     <InView.Provider value={view}>
       {item.kind === "question" ? (
-        <QuestionBody asked={item} entry={entry} answer={answer} {...rest} />
+        <QuestionBody asked={item} entry={entry} {...rest} {...(answered ? { answered } : {})} />
       ) : (
         <Paragraphs text={item.message} ready {...rest} />
       )}
@@ -345,7 +344,7 @@ export function InboxPart({
 }) {
   const { theme } = props;
   const view = alone ? "inbox" : "overview";
-  const { inbox, archive, markSeen, answer } = useInbox(props.agentId);
+  const { inbox, archive, markSeen } = useInbox(props.agentId);
   const first = inbox.filter((entry) => rankOf(entry) !== "quiet");
   const { opened, turn } = useOpened(() =>
     alone && first.length === 1 ? new Map([[first[0]!.item.id, "card"]]) : new Map(),
@@ -372,7 +371,6 @@ export function InboxPart({
       open={opened.has(entry.item.id)}
       turn={() => turn(entry.item.id, "row")}
       archive={() => void archive([entry.item.id], !entry.archived)}
-      answer={answer}
       view={view}
       {...props}
     />
@@ -401,7 +399,6 @@ export function InboxPart({
                 turn(entry.item.id, "card");
               }}
               archive={() => void archive([entry.item.id], true)}
-              answer={answer}
               view={view}
               {...props}
             />
@@ -495,10 +492,9 @@ interface EntryProps extends EntriesProps {
   open: boolean;
   turn(): void;
   archive(): void;
-  answer: ReturnType<typeof useInbox>["answer"];
 }
 
-function WaitingCard({ entry, open, turn, archive, answer, ...props }: EntryProps) {
+function WaitingCard({ entry, open, turn, archive, ...props }: EntryProps) {
   const { theme } = props;
   const { colors } = theme;
   const look = type(theme);
@@ -556,7 +552,7 @@ function WaitingCard({ entry, open, turn, archive, answer, ...props }: EntryProp
       <Smooth>
         {open ? (
           <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 14 }}>
-            <Body entry={entry} answer={answer} {...props} />
+            <Body entry={entry} {...props} />
           </View>
         ) : null}
       </Smooth>
@@ -578,7 +574,7 @@ function WaitingCard({ entry, open, turn, archive, answer, ...props }: EntryProp
 }
 
 /** A line: it was read, and it is there to be found again. */
-function PastRow({ entry, open, turn, archive, answer, ...props }: EntryProps) {
+function PastRow({ entry, open, turn, archive, ...props }: EntryProps) {
   const { theme, compact } = props;
   const { colors } = theme;
   const look = type(theme);
@@ -636,7 +632,7 @@ function PastRow({ entry, open, turn, archive, answer, ...props }: EntryProps) {
       <Smooth>
         {open ? (
           <View style={{ paddingLeft: compact ? 10 : 30, paddingRight: 10, paddingVertical: 10 }}>
-            <Body entry={entry} answer={answer} {...props} />
+            <Body entry={entry} {...props} />
           </View>
         ) : null}
       </Smooth>
@@ -646,7 +642,7 @@ function PastRow({ entry, open, turn, archive, answer, ...props }: EntryProps) {
 
 /** Under the last reply of a turn: only what still waits. */
 function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
-  const { inbox, archive, markSeen, answer } = useInbox(props.agentId);
+  const { inbox, archive, markSeen } = useInbox(props.agentId);
   const { opened, turn } = useOpened(() => new Map());
   const sheets = useSheets(props.compact);
   const [reading, setReading] = useState<string | null>(null);
@@ -671,7 +667,6 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
               open={opened.has(entry.item.id)}
               turn={() => press(entry)}
               archive={() => void archive([entry.item.id], true)}
-              answer={answer}
               view="waiting"
               {...props}
             />
@@ -683,7 +678,6 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
         entry={inbox.find((entry) => entry.item.id === reading)}
         close={() => setReading(null)}
         archive={(id) => void archive([id], true)}
-        answer={answer}
         {...props}
       />
     </>
@@ -695,14 +689,12 @@ function Reader({
   entry,
   close,
   archive,
-  answer,
   ...props
-}: EntriesProps &
-  Pick<EntryProps, "answer"> & {
-    entry: Entry | undefined;
-    close(): void;
-    archive(id: string): void;
-  }) {
+}: EntriesProps & {
+  entry: Entry | undefined;
+  close(): void;
+  archive(id: string): void;
+}) {
   const { theme } = props;
   return (
     <Sheet title={entry ? kindOf(entry) : ""} open={entry !== undefined} close={close}>
@@ -711,15 +703,7 @@ function Reader({
           <Text style={type(theme).title}>
             <Marks text={titleOf(entry)} theme={theme} />
           </Text>
-          <Body
-            entry={entry}
-            answer={async (...answered) => {
-              await answer(...answered);
-              close();
-            }}
-            view="waiting"
-            {...props}
-          />
+          <Body entry={entry} answered={close} view="waiting" {...props} />
           {entry.waits ? null : (
             <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
               <Button

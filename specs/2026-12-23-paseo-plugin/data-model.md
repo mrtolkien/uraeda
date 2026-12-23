@@ -76,14 +76,15 @@ matter.
 
 ## Comment
 
-| Field            | Type         | Meaning                                                    | Change |
-| ---------------- | ------------ | ---------------------------------------------------------- | ------ |
-| `id`             | text         | its identity, and its pill's                               | New    |
-| `reply`, `block` | text, number | the reply, and its paragraph                               | New    |
-| `passage`        | text         | the words it is about                                      | New    |
-| `text`           | text         | the comment                                                | New    |
-| `sentAt`         | time or none | none while it waits                                        | New    |
-| `open`           | yes or no    | it is still being written: it has no pill, and is not sent | New    |
+| Field            | Type         | Meaning                                                                                                       | Change |
+| ---------------- | ------------ | ------------------------------------------------------------------------------------------------------------- | ------ |
+| `id`             | text         | its identity, and its pill's                                                                                  | New    |
+| `reply`, `block` | text, number | the reply, and its paragraph                                                                                  | New    |
+| `passage`        | text         | the words it is about                                                                                         | New    |
+| `text`           | text         | the comment                                                                                                   | New    |
+| `sentAt`         | time or none | none while it waits                                                                                           | New    |
+| `open`           | text or none | only while it is written: the view whose field is open, or empty once closed. It has no pill, and is not sent | New    |
+| `changes`        | id or none   | of one that is written: the comment that waits, whose words it changes                                        | New    |
 
 Once sent, the comments are also a row of the chat, under their message.
 

@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  type Comment,
+  keptComments,
+  messageOf,
+  readMessage,
+  waiting,
+  withCrossed,
+  withFinal,
+  withSent,
+  withWritten,
+  writtenFor,
+} from "../shared/comment.ts";
+
+const at = "2026-12-01T10:00:00Z";
+const comment = (id: string, over: Partial<Comment> = {}): Comment => ({
+  id,
+  reply: "r",
+  block: 0,
+  passage: `Passage ${id}`,
+  text: `Words ${id}`,
+  sentAt: null,
+  ...over,
+});
+const textsOf = (list: readonly Comment[]) => list.map(({ text }) => text);
+
+test("a message quotes each passage above its comment, and is read back the same", () => {
+  const comments = [
+    { passage: "Two lines,\nthe second here", text: "Why?" },
+    { passage: "One", text: "> a quote of mine\n\nand my words" },
+    { passage: "After\n\na gap", text: "See\n\n## Comment 2\n\n> not a passage" },
+    { passage: "Last", text: "\\## Comment 9" },
+  ];
+  const text = messageOf("Three things", comments);
+  assert.ok(
+    text.startsWith("Three things\n\n## Comment 1\n\n> Two lines,\n> the second here\n\nWhy?"),
+  );
+  assert.deepEqual(readMessage(text), { typed: "Three things", comments });
+  assert.deepEqual(readMessage(messageOf("", comments.slice(0, 1))), {
+    typed: "",
+    comments: comments.slice(0, 1),
+  });
+  assert.equal(readMessage("A message with no comment"), null);
+});
+
+test("a comment that is being written has no pill, and is not sent", () => {
+  const list = withWritten([comment("a")], comment("b", { open: "chat" }));
+  assert.deepEqual(textsOf(waiting(list)), ["Words a"]);
+  assert.deepEqual(textsOf(waiting(withFinal(list, list[1]!))), ["Words a", "Words b"]);
+});
+
+test("a change of a comment keeps the old words until it is done", () => {
+  const field = comment("b", { open: "chat", changes: "a", text: "New" });
+  const list = withWritten([comment("a"), comment("c")], field);
+  assert.deepEqual(textsOf(waiting(list)), ["Words a", "Words c"]);
+  assert.deepEqual(textsOf(withFinal(list, field)), ["New", "Words c"]);
+  assert.deepEqual(textsOf(withFinal(list, { ...field, text: "" })), ["Words c"]);
+  // It left with a message meanwhile: what was written is a comment of its own.
+  const sent = withSent(list, new Set(["a"]), at);
+  assert.deepEqual(textsOf(waiting(withFinal(sent, field))), ["Words c", "New"]);
+});
+
+test("the words of a closed field are there when the part is commented again", () => {
+  const field = comment("a", { open: "chat" });
+  const closed = withWritten([field], { ...field, open: "" });
+  assert.equal(writtenFor(closed, field)?.text, "Words a");
+  assert.equal(writtenFor(closed, { reply: "r", block: 1 }), undefined);
+  // Another field that opens on the same part closes this one, and keeps it.
+  const two = withWritten([field], comment("b", { open: "chat" }));
+  assert.deepEqual(
+    two.map(({ open }) => open),
+    ["", "chat"],
+  );
+});
+
+test("a send that fails gives the comments back, with their words", () => {
+  const ids = new Set(["a", "b"]);
+  const sent = withSent([comment("a"), comment("b"), comment("c")], ids, at);
+  assert.deepEqual(textsOf(waiting(sent)), ["Words c"]);
+  assert.deepEqual(textsOf(waiting(withSent(sent, ids, null))), ["Words a", "Words b", "Words c"]);
+});
+
+test("a comment taken out of the message box keeps its words for its part", () => {
+  const list = withCrossed([comment("a"), comment("b", { block: 1 })], new Set(["a"]));
+  assert.deepEqual(textsOf(waiting(list)), ["Words b"]);
+  assert.equal(writtenFor(list, { reply: "r", block: 0 })?.text, "Words a");
+});
+
+test("a comment that cannot be read leaves the others", () => {
+  const list = keptComments.read({ "uraeda.comments": [{ id: 4 }, comment("a")] });
+  assert.deepEqual(textsOf(list), ["Words a"]);
+});

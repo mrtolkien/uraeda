@@ -4,7 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import type { Question as Asked } from "../shared/inbox.ts";
 import { unmarked } from "./blocks.ts";
 import { Button, Growing, hideKeyboard } from "./controls.tsx";
-import { type Entry, setPick, usePick } from "./inbox.ts";
+import { type Entry, useAnswer } from "./inbox.ts";
 import { Heading } from "./heading.tsx";
 import { accentInk, dotColor, inkColor, MONO, type Press, type Theme, thin, type } from "./look.ts";
 import { Marks } from "./marks.tsx";
@@ -18,16 +18,17 @@ interface QuestionProps {
   asked: Omit<Asked, "id" | "at" | "kind" | "closed">;
   /** Missing for a question of a session that no longer keeps it. */
   entry: Entry | undefined;
-  answer(id: string, question: string, words: string): Promise<void>;
   theme: Theme;
   agentId: string;
   compact: boolean;
+  /** Once the answer is sent. */
+  answered?(): void;
 }
 
 /** What deciding needs, then the answers with what speaks for and against each. */
-export function QuestionBody({ asked, entry, answer, theme, agentId, compact }: QuestionProps) {
-  const id = entry?.item.id ?? "";
-  const pick = usePick(id);
+export function QuestionBody({ asked, entry, theme, agentId, compact, answered }: QuestionProps) {
+  const pick = entry?.draft ?? { option: null, words: "" };
+  const answer = useAnswer(agentId, entry?.item.id ?? "");
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
@@ -43,7 +44,8 @@ export function QuestionBody({ asked, entry, answer, theme, agentId, compact }: 
     setSending(true);
     setFailed(null);
     try {
-      await answer(id, asked.question, [line, words].filter(Boolean).join("\n\n"));
+      await answer.send(asked.question, [line, words].filter(Boolean).join("\n\n"));
+      answered?.();
     } catch (error) {
       setFailed(error instanceof Error ? error.message : String(error));
     } finally {
@@ -58,7 +60,7 @@ export function QuestionBody({ asked, entry, answer, theme, agentId, compact }: 
       picked={chosen ? letter(pick.option ?? 0) : null}
       off={sending || (!chosen && !words)}
       failed={failed}
-      change={(next) => setPick(id, { ...pick, words: next })}
+      change={(next) => answer.draft({ ...pick, words: next })}
       send={() => void send()}
       {...(shut ? { open: () => setWriting(true) } : { autoFocus: sheets })}
     />
@@ -85,7 +87,7 @@ export function QuestionBody({ asked, entry, answer, theme, agentId, compact }: 
             on={pick.option === index}
             off={!waits}
             theme={theme}
-            press={() => setPick(id, { ...pick, option: pick.option === index ? null : index })}
+            press={() => answer.draft({ ...pick, option: pick.option === index ? null : index })}
           />
         ))}
       </View>

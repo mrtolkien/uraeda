@@ -63,6 +63,10 @@ const readSchema = z.object({
   checked: z.string().optional(),
   /** Put away by the user, and kept where they can find it again. */
   archived: z.array(z.string()).optional(),
+  /** What is picked or written, and not sent yet, by question. */
+  drafts: z
+    .record(z.string(), z.object({ option: z.number().nullable(), words: z.string() }))
+    .optional(),
 });
 export type Read = z.output<typeof readSchema>;
 
@@ -74,6 +78,54 @@ export const readRead = (metadata: Metadata): Read => ({
   answers: {},
   ...readFields(readSchema, metadata[READ]),
 });
+
+export type Draft = NonNullable<Read["drafts"]>[string];
+
+const union = (list: readonly string[], more: readonly string[]) => [
+  ...new Set([...list, ...more]),
+];
+
+export const withSeen = (read: Read, ids: readonly string[]): Read => ({
+  ...read,
+  seen: union(read.seen, ids),
+});
+
+/** Puts items away, read, or takes them back. */
+export const withArchived = (read: Read, ids: readonly string[], away: boolean): Read => ({
+  ...withSeen(read, ids),
+  archived: [...(read.archived ?? []).filter((id) => !ids.includes(id)), ...(away ? ids : [])],
+});
+
+/** An answer that is not sent yet, or nothing once there is none. */
+export function withDraft(read: Read, id: string, draft: Draft | null): Read {
+  const { [id]: _, ...others } = read.drafts ?? {};
+  return { ...read, drafts: draft ? { ...others, [id]: draft } : others };
+}
+
+export const withAnswer = (read: Read, id: string, answer: string, at: string): Read => ({
+  ...withDraft(withSeen(read, [id]), id, null),
+  answers: { ...read.answers, [id]: { answer, at } },
+});
+
+export const keptRead = {
+  name: READ,
+  read: readRead,
+  /** Nothing is kept of an item that left the inbox, nor the draft of a question that is closed. */
+  tidy(read: Read, metadata: Metadata): Read {
+    const ids = new Set(readItems(metadata).map(({ id }) => id));
+    const open = new Set(openQuestions({ ...metadata, [READ]: read }).map(({ id }) => id));
+    const drafts = Object.entries(read.drafts ?? {}).filter(([id]) => open.has(id));
+    const { archived: _, drafts: __, ...rest } = read;
+    const archived = (read.archived ?? []).filter((id) => ids.has(id));
+    return {
+      ...rest,
+      seen: read.seen.filter((id) => ids.has(id)),
+      answers: Object.fromEntries(Object.entries(read.answers).filter(([id]) => ids.has(id))),
+      ...(archived.length ? { archived } : {}),
+      ...(drafts.length ? { drafts: Object.fromEntries(drafts) } : {}),
+    };
+  },
+};
 
 const KEPT = 100;
 
