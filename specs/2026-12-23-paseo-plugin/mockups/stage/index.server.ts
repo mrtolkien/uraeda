@@ -10,13 +10,23 @@ export default function contribute(server: PluginServerContext) {
     const scene = SCENES.find((item) => item.prompt === ref.current()?.labels?.["stage"]);
     if (!scene?.progress || agent.metadata["uraeda.progress"]) return;
     const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-    const { startedHoursAgo, ...progress } = scene.progress as {
+    const { startedHoursAgo, parts, ...progress } = scene.progress as {
+      parts?: { minutesAgo?: number[] }[];
       stages?: string[];
       startedHoursAgo?: number[];
     };
     await ref.setMetadata({
       "uraeda.progress": {
         ...progress,
+        ...(parts
+          ? {
+              parts: parts.map(({ minutesAgo: [from, to] = [], ...part }) => ({
+                ...part,
+                ...(from ? { from: ago(from / 60) } : {}),
+                ...(to ? { to: ago(to / 60) } : {}),
+              })),
+            }
+          : {}),
         since: Object.fromEntries(
           (startedHoursAgo ?? []).map((hours, index) => [progress.stages?.[index], ago(hours)]),
         ),

@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { Platform } from "react-native";
 
 /** The parts of the page this file uses: the app's code is typed without the DOM. */
@@ -218,3 +219,23 @@ export function onWheel(
 /** What this device alone remembers. */
 export const remembered = (key: string) => page?.localStorage.getItem(key) ?? null;
 export const remember = (key: string, value: string) => page?.localStorage.setItem(key, value);
+
+export const playsVideo = Platform.OS === "web";
+
+/** React Native has no video of its own. */
+export const Video = ({ uri, border }: { uri: string; border: string }) =>
+  playsVideo
+    ? createElement("video", {
+        src: uri,
+        controls: true,
+        playsInline: true,
+        style: {
+          alignSelf: "flex-start",
+          boxSizing: "border-box",
+          maxWidth: "100%",
+          maxHeight: 420,
+          borderRadius: 10,
+          border: `1px solid ${border}`,
+        },
+      })
+    : null;

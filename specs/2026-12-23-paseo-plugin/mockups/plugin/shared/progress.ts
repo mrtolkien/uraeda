@@ -4,12 +4,79 @@ import { z } from "zod";
 export const PROGRESS = "uraeda.progress";
 export const TOOL = "set_title_and_progress";
 
+export const KINDS = [
+  "feature",
+  "change",
+  "fix",
+  "feedback",
+  "release",
+  "build",
+  "question",
+  "job",
+] as const;
+export type Kind = (typeof KINDS)[number];
+
+/** One of several things that go on side by side: a platform of a release, a job of a night. */
+export const partInput = z.object({
+  name: z.string().describe("A word or two: iPhone, Windows, Dependencies"),
+  state: z.enum(["waiting", "working", "done", "failed", "skipped"]),
+  now: z.string().optional().describe("Its step now, or its result, about 40 characters"),
+  link: z.string().optional().describe("The address of its result: a store page, a pull request"),
+});
+
+const noteInput = z.object({
+  title: z.string().describe("A word or two: Cause, Fix, Proof, Answer"),
+  text: z.string().describe("One to three sentences, with Markdown code and bold"),
+});
+
 export const progressInput = z.object({
+  kind: z
+    .enum(KINDS)
+    .optional()
+    .describe(
+      "Sets how the session looks. feature: planned work with stages. change: something small that the user asked for. fix: a fault that the user met. feedback: a report from someone else. release, build: several platforms side by side. question: the answer is the result. job: work to run, such as a night run, an alert, a clean-up",
+    ),
   title: z
     .string()
     .optional()
-    .describe("What the session is for: starts with a verb, about 40 characters, no path"),
+    .describe(
+      "What the session is for, about 40 characters, no path. It starts with a verb, or for a fix or a feedback it says the fault: Badge stays after a read",
+    ),
   now: z.string().optional().describe("What you do now, or what is ready, about 40 characters"),
+  where: z
+    .string()
+    .optional()
+    .describe("For a fix or a feedback: the platform it was met on, in a word: iPhone, Mac, Web"),
+  severity: z
+    .enum(["serious", "ordinary", "minor"])
+    .optional()
+    .describe(
+      "For a fix or a feedback. serious: something is lost, wrong, or cannot be used. ordinary: one can go on. minor: a detail, or no fault",
+    ),
+  report: z
+    .string()
+    .optional()
+    .describe(
+      "For a feedback: the path of the report's folder. The user reads its text, pictures, and last minute in the overview",
+    ),
+  parts: z
+    .array(partInput)
+    .optional()
+    .describe(
+      "What goes on side by side, such as the platforms of a release. All of them first, then only those that changed",
+    ),
+  parts_file: z
+    .string()
+    .optional()
+    .describe(
+      "The path of a JSON file with the same list of parts, which a script keeps up to date. The user sees it change while you wait for the script",
+    ),
+  notes: z
+    .array(noteInput)
+    .optional()
+    .describe(
+      "What the user comes back to read. For a fix or a feedback: Cause, Fix, Proof. For a question: Answer. It replaces the last notes",
+    ),
   stages: z
     .array(z.string())
     .optional()
@@ -22,12 +89,48 @@ export const progressInput = z.object({
   done: z.number().int().optional().describe("How many of the tasks are finished"),
 });
 
+const partSchema = partInput.extend({
+  /** When it started, and when it ended, written by the plugin. */
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+export type Part = z.output<typeof partSchema>;
+
 const progressSchema = progressInput.extend({
+  parts: z.array(partSchema).optional(),
   /** When each stage started, written by the plugin. */
   since: z.record(z.string(), z.string()).optional(),
+  /** What the user wrote to start the session, and their pictures, written by the plugin. */
+  ask: z.object({ words: z.string(), pictures: z.array(z.string()) }).optional(),
 });
 export type Progress = z.output<typeof progressSchema>;
 
 export function readProgress(metadata: Readonly<Record<string, unknown>>): Progress {
   return progressSchema.safeParse(metadata[PROGRESS]).data ?? {};
+}
+
+/** The parts with their news: each keeps its place, and the time that it started and ended. */
+export function mergeParts(
+  before: readonly Part[],
+  news: readonly z.output<typeof partInput>[],
+  at: string,
+): Part[] {
+  const merged = new Map(before.map((part) => [part.name, part]));
+  for (const part of news) {
+    const last = merged.get(part.name);
+    const ended = part.state === "done" || part.state === "failed";
+    // One that starts again after it failed counts its time from then.
+    const again = part.state === "working" && last?.state !== "working";
+    merged.set(part.name, {
+      ...(last?.link ? { link: last.link } : {}),
+      ...part,
+      ...(part.state === "waiting" || part.state === "skipped"
+        ? {}
+        : {
+            from: again ? at : (last?.from ?? at),
+            ...(ended ? { to: last?.state === part.state && last.to ? last.to : at } : {}),
+          }),
+    });
+  }
+  return [...merged.values()];
 }

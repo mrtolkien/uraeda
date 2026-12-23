@@ -13,12 +13,16 @@ import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plu
 import { useEffect, useMemo, useState } from "react";
 import { AppState, Pressable, Text, View } from "react-native";
 import { READ, readRead } from "../shared/inbox";
+import { type Kind, type Progress, readProgress } from "../shared/progress";
 import { Archived } from "./archived";
 import { unmarked } from "./blocks";
 import { Button } from "./controls";
 import { Dot } from "./dot";
+import { allOver, KIND, kindOf } from "./kinds";
 import { dotColor, inkColor, MONO, type Press, size, thin } from "./look";
-import { Slide } from "./slide";
+import { PartLights } from "./parts";
+import { Severity } from "./severity";
+import { type Heights, Slide } from "./slide";
 import { Smooth } from "./smooth";
 import { age, linesOf, rankOf, runs, type State, stateOf, unchecked, WORDS } from "./state";
 
@@ -73,6 +77,7 @@ function ProjectRows({
 }) {
   const keys = useMemo(() => new Set(workspaces.map((workspace) => workspace.key)), [workspaces]);
   const [places] = useState(() => new Map<string, number>());
+  const [heights] = useState<Heights>(() => new Map());
   // The open session keeps its place: a row that you press never slides away under the pointer.
   const place = (agent: PluginAgentSnapshot) => {
     const { key } = agent.ref;
@@ -83,10 +88,11 @@ function ProjectRows({
     where: (agent) => shown(agent) && keys.has(agent.workspace.key),
     orderBy: (a, b) => place(a) - place(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
   });
+  const order = agents.map((agent) => agent.key);
   return (
     <Smooth>
-      {agents.map((agent, index) => (
-        <Slide key={agent.key} at={index}>
+      {agents.map((agent) => (
+        <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
           <SessionRow agent={agent} view={view} />
         </Slide>
       ))}
@@ -355,6 +361,8 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
       glows={waits && !active}
       done={lines.done}
       total={lines.total}
+      kind={kindOf(agent.metadata)}
+      progress={readProgress(agent.metadata)}
       age={age(agent.lastActivityAt, now)}
       active={active}
       onPress={() => view.navigation.openAgent(agent.ref)}
@@ -373,13 +381,18 @@ interface RowProps {
   glows?: boolean;
   done?: number;
   total?: number;
+  kind?: Kind;
+  progress?: Progress;
   age?: string;
   active: boolean;
   onPress(): void;
   workspace: WorkspaceRef;
 }
 
-/** Every row has one height, so a list of sessions never jumps while they work. */
+/**
+ * Two lines, so a list of sessions never jumps while they work. A release has a third one with its
+ * platforms, until all of them are out.
+ */
 function Row({
   view,
   state,
@@ -390,6 +403,8 @@ function Row({
   glows = false,
   done = 0,
   total = 0,
+  kind,
+  progress: { where, severity, parts = [] } = {},
   age: since,
   active,
   onPress,
@@ -398,6 +413,7 @@ function Row({
   const { colors } = view.theme;
   const paseo = usePaseo();
   const [over, setOver] = useState(false);
+  const [room, setRoom] = useState(260);
   const [refused, setRefused] = useState<string | null>(null);
   /** Paseo refuses when work would be lost, and says what: the user then decides. */
   const archive = async (force: boolean) => {
@@ -447,10 +463,18 @@ function Row({
               : "transparent",
         }}
       >
-        <View style={{ paddingTop: 2 }}>
+        <View style={{ paddingTop: 2, alignItems: "center", gap: 3 }}>
           <Dot state={state} theme={view.theme} glows={glows} />
+          {kind ? (
+            <View accessibilityLabel={KIND[kind].word}>
+              <Icon name={KIND[kind].icon} size={12 + more} color={colors.foregroundMuted} />
+            </View>
+          ) : null}
         </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View
+          onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
+          style={{ flex: 1, minWidth: 0 }}
+        >
           <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
             <Text
               numberOfLines={1}
@@ -473,6 +497,12 @@ function Row({
           <View
             style={{ flexDirection: "row", gap: 8, alignItems: "center", height: line.lineHeight }}
           >
+            {where ? (
+              <Text style={{ ...line, color: colors.foreground, fontWeight: "600" }}>{where}</Text>
+            ) : null}
+            {severity ? (
+              <Severity severity={severity} theme={view.theme} more={more} bare={room < 200} />
+            ) : null}
             <Text
               numberOfLines={1}
               style={{
@@ -485,6 +515,9 @@ function Row({
             </Text>
             {building ? <Text style={fact}>{`${done}/${total}`}</Text> : null}
           </View>
+          {parts.length && !allOver(parts) ? (
+            <PartLights parts={parts} theme={view.theme} compact={view.layout.compact} />
+          ) : null}
           {building ? <Track done={done} total={total} live={live} view={view} /> : null}
         </View>
       </Pressable>

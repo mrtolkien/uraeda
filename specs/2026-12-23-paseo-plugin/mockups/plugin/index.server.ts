@@ -1,13 +1,16 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { markFeatures } from "./server/feature";
 import { askTool, closeTool, INBOX_INSTRUCTIONS, messageTool } from "./server/inbox";
+import { stopFollowing } from "./server/parts";
 import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress";
 import { answerReading } from "./server/reading";
+import { answerReports } from "./server/report";
 import { comments, keepSent, SENT } from "./shared/comment";
 
 export default function contribute(server: PluginServerContext) {
   markFeatures(server);
   answerReading(server);
+  answerReports(server);
   server.handle(comments.search, async () => ({ items: [] }));
   server.handle(keepSent, async ({ agentId, id, comments }, { paseo }) => {
     await paseo.agents.ref(agentId).timeline.append({
@@ -36,5 +39,5 @@ export default function contribute(server: PluginServerContext) {
         : {}),
     };
   });
-  return () => {};
+  return stopFollowing;
 }

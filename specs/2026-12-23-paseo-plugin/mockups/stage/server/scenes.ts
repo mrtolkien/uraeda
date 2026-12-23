@@ -18,7 +18,10 @@ export interface Scene {
   ))[];
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
-  progress?: Record<string, unknown>;
+  progress?: Record<string, unknown> & {
+    /** When a part started and ended. */
+    parts?: { minutesAgo?: number[]; [key: string]: unknown }[];
+  };
 }
 
 const DUE = `I moved the due date parser into the core, and the command line and the pages now read the same rule.
@@ -163,10 +166,105 @@ I measured your last three months: you delete about 2 GB a month, and the disk h
 export const SCENES: Scene[] = [
   {
     project: "todo-app",
+    prompt: "Make a minor release",
+    replies: [
+      "Every check passed on 2.4, and all the builds started. The Linux package does not start: I fix it while the others go on.",
+    ],
+    commands: ["just release 2.4.0"],
+    end: "running",
+    progress: {
+      kind: "release",
+      title: "Release Todo 2.4",
+      now: "Fixes the Linux package",
+      parts: [
+        {
+          name: "iPhone",
+          state: "done",
+          now: "In TestFlight, build 240",
+          link: "https://testflight.example/todo",
+          minutesAgo: [31, 12],
+        },
+        {
+          name: "Android",
+          state: "done",
+          now: "In review at the Play Store",
+          link: "https://play.example/todo",
+          minutesAgo: [31, 17],
+        },
+        { name: "Mac", state: "working", now: "Apple checks the app", minutesAgo: [31] },
+        { name: "Windows", state: "working", now: "Builds the setup file", minutesAgo: [31] },
+        {
+          name: "Linux",
+          state: "failed",
+          now: "Does not start: `libssl` is not in the package",
+          minutesAgo: [31, 6],
+        },
+        {
+          name: "Web",
+          state: "done",
+          now: "Live",
+          link: "https://todo.example",
+          minutesAgo: [31, 28],
+        },
+        { name: "Server", state: "waiting", now: "Starts when Linux is out" },
+      ],
+      notes: [
+        {
+          title: "What is new",
+          text: "Tasks can **repeat**, and due dates are read the same way everywhere. 14 fixes, 9 of them from feedback.",
+        },
+      ],
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/badge",
+    replies: ["The phone drops a read that comes before its task. I write the test that shows it."],
+    commands: ['rg -n "fn read" crates/sync', "cargo nextest run -p sync read"],
+    end: "running",
+    progress: {
+      kind: "feedback",
+      title: "Badge stays at 1 after a read on the Mac",
+      now: "Writes the test that shows it",
+      where: "iPhone",
+      severity: "serious",
+      report: ".reports/badge",
+      notes: [
+        {
+          title: "Cause",
+          text: "A read can reach the phone **before the task** it is about. `sync` then drops it, and the task that follows counts as not read, for good.",
+        },
+      ],
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/widget",
+    replies: ["The names now take two lines in the widget. Pull request 52 is ready."],
+    end: "completed",
+    progress: {
+      kind: "feedback",
+      title: "Long names are cut in the widget",
+      now: "Fixed, pull request 52",
+      where: "Android",
+      severity: "ordinary",
+      report: ".reports/widget",
+      notes: [
+        { title: "Cause", text: "Each row of the widget had a fixed height, for one line." },
+        {
+          title: "Fix",
+          text: "A name takes up to **two lines**, and the widget shows one task less.",
+        },
+      ],
+    },
+  },
+  {
+    project: "todo-app",
     prompt: "Read due dates the same way everywhere",
     replies: [DUE],
     end: "completed",
     progress: {
+      kind: "change",
       title: "Read due dates by one rule",
       now: "Pull request 41 is open",
       stage: "Pull request",
@@ -250,14 +348,36 @@ The server only passes the changes on. If it is away, both devices keep theirs a
     project: "todo-app",
     prompt: "the list flickers when i scroll fast, can you look?",
     replies: ["I can see it too: each row measures itself again on every frame."],
+    commands: ["cargo run --example scroll -- --rows 2000"],
     end: "running",
+    progress: {
+      kind: "fix",
+      title: "List flickers in a fast scroll",
+      now: "Keeps the heights of the rows",
+      where: "Mac",
+      severity: "ordinary",
+      ask: {
+        words: "the list flickers when i scroll fast, can you look?",
+        pictures: ["/tmp/uraeda-paseo-research/pictures/flicker.png"],
+      },
+      notes: [
+        {
+          title: "Cause",
+          text: "Each row **measures itself again** on every frame. In a fast scroll, a row is drawn at its old place first, then at its new one.",
+        },
+      ],
+    },
   },
   {
     project: "recipes",
     prompt: "Search recipes by what is in the fridge",
     replies: ["The search is ready to try: `just run`, then type two ingredients."],
     end: "completed",
-    progress: { title: "Search recipes by ingredients", now: "Ready to try, with 240 recipes" },
+    progress: {
+      kind: "change",
+      title: "Search recipes by ingredients",
+      now: "Ready to try, with 240 recipes",
+    },
   },
   {
     project: "recipes",
@@ -265,6 +385,7 @@ The server only passes the changes on. If it is away, both devices keep theirs a
     replies: ["The print view needs the font files."],
     end: "permission",
     progress: {
+      kind: "change",
       title: "Print a recipe on one page",
       now: "Fetch the fonts for the print view",
       tasks: ["Lay the page out", "Fetch the fonts", "Fit long recipes", "Try three printers"],
@@ -276,7 +397,7 @@ The server only passes the changes on. If it is away, both devices keep theirs a
     prompt: "Import the old recipe book",
     replies: ["I read the first 80 pages."],
     end: "failed",
-    progress: { title: "Import the scanned recipe book", now: "Read page 81 of 212" },
+    progress: { kind: "job", title: "Import the scanned recipe book", now: "Read page 81 of 212" },
   },
   {
     project: "home-server",
@@ -295,13 +416,68 @@ The server only passes the changes on. If it is away, both devices keep theirs a
     ],
     commands: ["restic backup /srv/photos", "restic check --read-data-subset=5%"],
     end: "completed",
-    progress: { title: "Back up the photos every night", now: "First backup done, 84 GB" },
+    progress: {
+      kind: "change",
+      title: "Back up the photos every night",
+      now: "First backup done, 84 GB",
+    },
   },
   {
     project: "home-server",
     prompt: "Why is the disk filling up?",
     replies: ["Old logs: 61 GB of them. I now keep 14 days."],
     end: "completed",
-    progress: { title: "Find what fills the disk", now: "Old logs removed, 61 GB free again" },
+    progress: {
+      kind: "question",
+      title: "What fills the disk?",
+      now: "Old logs, 61 GB of them",
+      ask: { words: "Why is the disk filling up?", pictures: [] },
+      notes: [
+        {
+          title: "Answer",
+          text: "**Old logs: 61 GB** of them, since nothing ever deleted one. I now keep 14 days, and 61 GB are free again.",
+        },
+      ],
+    },
+  },
+  {
+    project: "home-server",
+    prompt: "Look after the server tonight",
+    replies: [
+      "The night is over. One thing needs a look: the certificate of the photo site ends in 9 days.",
+    ],
+    end: "completed",
+    progress: {
+      kind: "job",
+      title: "Night of 14 January",
+      now: "One certificate did not renew",
+      parts: [
+        {
+          name: "Backup",
+          state: "done",
+          now: "84 GB, one album restored to check",
+          minutesAgo: [310, 268],
+        },
+        {
+          name: "Updates",
+          state: "done",
+          now: "11 packages, no restart needed",
+          minutesAgo: [268, 262],
+        },
+        {
+          name: "Certificates",
+          state: "failed",
+          now: "The photo site's did not renew: port 80 is closed",
+          minutesAgo: [262, 261],
+        },
+        {
+          name: "Disk",
+          state: "done",
+          now: "61% full, 2% more than last week",
+          minutesAgo: [261, 260],
+        },
+        { name: "Logs", state: "done", now: "Nothing new", minutesAgo: [260, 254] },
+      ],
+    },
   },
 ];

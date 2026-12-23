@@ -13,10 +13,14 @@ import { unmarked } from "./blocks";
 import { Dot } from "./dot";
 import { Heading } from "./heading";
 import { useInbox } from "./inbox";
+import { allOver, KIND, kindOf, lasted, over, partsTitle } from "./kinds";
 import { Library } from "./library";
 import { dotColor, inkColor, type Press, thin, type Theme, type } from "./look";
 import { Marks } from "./marks";
 import { InboxPart } from "./messages";
+import { PartBar, PartBoard } from "./parts";
+import { MinutePart, ReportPart } from "./report";
+import { Severity } from "./severity";
 import { useMinute } from "./sidebar";
 import { Smooth } from "./smooth";
 import { linesOf, runs, stateOf, WORDS } from "./state";
@@ -48,9 +52,14 @@ export function Overview({
   const lines = linesOf(agent, asks);
   const progress = readProgress(agent.metadata);
   const ink = inkColor(theme, state);
+  // It waits for the user, and its work goes on beside that.
+  const aside = runs(agent) && state !== "working";
   const pad = compact ? 16 : 24;
   const tasks = progress.tasks?.length ?? 0;
   const props = { agentId, theme, compact };
+  const kind = kindOf(agent.metadata);
+  const { parts = [], notes = [], where, severity, report, ask } = progress;
+  const source = report ?? ask?.words;
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.surface0 }}
@@ -71,8 +80,16 @@ export function Overview({
           <View
             style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14 }}
           >
+            {kind ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Icon name={KIND[kind].icon} size={14} color={colors.accent} />
+                <Text style={{ ...look.meta, color: colors.accent, fontWeight: "700" }}>
+                  {KIND[kind].word}
+                </Text>
+              </View>
+            ) : null}
             {place?.project ? (
-              <Text style={{ ...look.meta, color: colors.accent, fontWeight: "600" }}>
+              <Text style={{ ...look.meta, color: colors.foreground, fontWeight: "600" }}>
                 {place.project}
               </Text>
             ) : null}
@@ -87,21 +104,36 @@ export function Overview({
           <Text selectable accessibilityRole="header" style={look.h1}>
             {lines.title}
           </Text>
+          {where || severity ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+              {where ? <Text style={look.h3}>{where}</Text> : null}
+              {severity ? <Severity severity={severity} theme={theme} large /> : null}
+            </View>
+          ) : null}
           <View style={{ flexDirection: "row", gap: 8 }}>
             <View style={{ paddingTop: 2 }}>
               <Dot state={state} theme={theme} />
             </View>
             <Text style={{ ...look.body, flex: 1 }}>
               <Text style={{ color: ink, fontWeight: "700" }}>{WORDS[state]}</Text>
-              {progress.now && runs(agent) ? (
-                <Text style={state === "working" ? null : { color: colors.foregroundMuted }}>
-                  {state === "working" ? "  " : ", and works on "}
+              {progress.now && state !== "failed" ? (
+                <Text style={aside ? { color: colors.foregroundMuted } : null}>
+                  {aside ? ", and works on " : "  "}
                   {unmarked(progress.now)}
                 </Text>
               ) : null}
             </Text>
           </View>
-          {tasks ? (
+          {parts.length ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <PartBar parts={parts} theme={theme} />
+              </View>
+              <Text style={{ ...look.fact, color: colors.foreground }}>
+                {`${over(parts)}/${parts.length}`}
+              </Text>
+            </View>
+          ) : tasks ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               <View style={{ flex: 1 }}>
                 <Bar done={progress.done ?? 0} total={tasks} live={runs(agent)} theme={theme} />
@@ -113,6 +145,21 @@ export function Overview({
           ) : null}
         </View>
         {inbox.length ? <InboxPart {...props} /> : null}
+        {parts.length ? (
+          <View style={{ gap: 14 }}>
+            <Heading icon="LayoutGrid" title={partsTitle(kind)} theme={theme} />
+            <PartBoard
+              parts={parts}
+              now={now}
+              theme={theme}
+              workspaceId={workspaceId}
+              navigation={navigation}
+            />
+          </View>
+        ) : null}
+        {kind && source ? <ReportPart {...props} kind={kind} source={source} /> : null}
+        {notes.length ? <Notes notes={notes} theme={theme} /> : null}
+        {report ? <MinutePart agentId={agentId} source={report} theme={theme} /> : null}
         {progress.stages?.length || tasks ? (
           <View style={{ gap: 14 }}>
             <Heading icon="Route" title="Where it stands" theme={theme} />
@@ -120,11 +167,39 @@ export function Overview({
           </View>
         ) : null}
         <Library {...props} workspaceId={workspaceId} navigation={navigation} />
-        {!inbox.length && !progress.stages?.length && !tasks ? (
+        {!inbox.length && !progress.stages?.length && !tasks && !parts.length && !notes.length ? (
           <Text style={look.quiet}>The agent said nothing of its progress yet.</Text>
         ) : null}
       </View>
     </ScrollView>
+  );
+}
+
+const NOTE_ICONS: readonly (readonly [RegExp, string])[] = [
+  [/cause|why|found/i, "Search"],
+  [/fix|change/i, "Wrench"],
+  [/proof|test|check/i, "ShieldCheck"],
+  [/answer/i, "Lightbulb"],
+];
+
+/** What the user comes back to read: the cause and the fix, or the answer. */
+function Notes({ notes, theme }: { notes: NonNullable<Progress["notes"]>; theme: Theme }) {
+  const look = type(theme);
+  return (
+    <View style={{ gap: 20 }}>
+      {notes.map(({ title, text }) => (
+        <View key={title} style={{ gap: 4 }}>
+          <Heading
+            icon={NOTE_ICONS.find(([name]) => name.test(title))?.[1] ?? "FileText"}
+            title={title}
+            theme={theme}
+          />
+          <Text selectable style={{ ...look.body, paddingLeft: 25 }}>
+            <Marks text={text} theme={theme} />
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -143,15 +218,6 @@ const iconOf = (stage: string) => STAGE_ICONS.find(([name]) => name.test(stage))
 
 const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const HOUR = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
-
-function lasted(from: string, to: number): string {
-  const minutes = Math.max(1, Math.round((to - Date.parse(from)) / 60_000));
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours < 24) return rest ? `${hours} h ${rest} min` : `${hours} h`;
-  return `${Math.floor(hours / 24)} d ${hours % 24} h`;
-}
 
 type Mark = "done" | "now" | "next";
 
@@ -411,18 +477,33 @@ const ring = (part: number, color: string, rest: string) => {
 /** Where the session stands, always in sight above the message box. It opens the overview. */
 export function ProgressPill({ agentId, workspaceId, theme }: PluginComposerPillItemProps) {
   const layout = useWorkspaceLayout(workspaceId);
-  const metadata = useAgent(agentId, (agent) => agent.metadata);
-  const { tasks = [], done = 0, stage, stages } = readProgress(metadata ?? {});
-  if (!tasks.length && !stages?.length) return null;
+  const metadata = useAgent(agentId, (agent) => agent.metadata) ?? {};
+  const { tasks = [], done = 0, stage, stages = [], parts = [] } = readProgress(metadata);
+  const kind = kindOf(metadata);
+  if (!tasks.length && !stages.length && !kind) return null;
   const building = tasks.length > 0 && done < tasks.length;
-  const at = stages && stage ? stages.indexOf(stage) : 0;
-  const part = tasks.length ? done / tasks.length : at / (stages?.length || 1);
+  const part = parts.length
+    ? over(parts) / parts.length
+    : tasks.length
+      ? done / tasks.length
+      : stage && stages.length
+        ? stages.indexOf(stage) / stages.length
+        : null;
+  const label = parts.length
+    ? `${over(parts)} of ${parts.length}${allOver(parts) ? " done" : ""}`
+    : building
+      ? `Task ${done + 1} of ${tasks.length}`
+      : (stage ?? (kind ? KIND[kind].word : "Overview"));
   return (
     <ComposerPill
-      icon={{
-        svg: ring(part, dotColor(theme, "working"), thin(theme.colors.foreground, 0.18)),
-      }}
-      label={building ? `Task ${done + 1} of ${tasks.length}` : (stage ?? "Overview")}
+      icon={
+        part === null && kind
+          ? KIND[kind].icon
+          : {
+              svg: ring(part ?? 0, dotColor(theme, "working"), thin(theme.colors.foreground, 0.18)),
+            }
+      }
+      label={label}
       title={building ? `${tasks[done]}. Opens the overview` : "Opens the overview"}
       onPress={() => {
         layout.open(

@@ -1,11 +1,11 @@
 import type { PluginComposerPillItemProps } from "@getpaseo/plugin/client";
 import { useAgent, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useEffect } from "react";
-import { readFeature } from "../shared/feature";
+import { opensOverview } from "./kinds";
 import { remember, remembered } from "./web";
 
 /**
- * Opens the overview as the first tab of a feature's workspace, once on each device: a tab that the
+ * Opens the overview as the first tab of a workspace that has more to show than its chat, once on each device: a tab that the
  * user closed stays closed. The chat stays in front. It draws nothing.
  */
 export function FirstTab({
@@ -14,7 +14,7 @@ export function FirstTab({
   layout: { compact },
 }: PluginComposerPillItemProps) {
   const layout = useWorkspaceLayout(workspaceId);
-  const works = useAgent(agentId, (agent) => readFeature(agent.metadata) !== null) ?? false;
+  const works = useAgent(agentId, (agent) => opensOverview(agent.metadata)) ?? false;
   useEffect(() => {
     // A phone shows one tab at a time: the pill of the progress is the way there.
     if (!works || compact) return;

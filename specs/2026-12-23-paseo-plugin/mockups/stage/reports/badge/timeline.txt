@@ -1,0 +1,21 @@
+    52.310 life state="active"
+    52.120 log INFO app: opened from the background
+    51.900 appeared List #today 0,96 390×640
+    51.480 log INFO sync: 3 changes received
+    48.210 press phase="start" name="Inbox"
+    48.090 press phase="end" name="Inbox"
+    47.950 panes open="inbox"
+    47.940 gone List #today
+    47.900 appeared List #inbox 0,96 390×640
+    41.600 log INFO sync: read of task 212 received
+    41.590 log ERROR badge: task 212 is not here yet, its read is dropped
+    33.040 press phase="start" name="Today"
+    32.950 press phase="end" name="Today"
+    32.800 panes open="today"
+    32.780 moved Badge "1" 214,34 18×18
+    20.400 life state="background"
+    12.150 life state="active"
+    11.300 press phase="start" name="Inbox"
+    11.210 press phase="end" name="Inbox"
+    11.100 panes open="inbox"
+     3.020 log INFO app: the phone was shaken
