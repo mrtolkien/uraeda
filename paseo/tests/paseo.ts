@@ -5,19 +5,34 @@ interface Session {
   id: string;
   updatedAt: string;
   metadata: Metadata;
+  cwd: string;
+  status: string;
 }
+const UPDATED = "2026-12-01T10:00:00Z";
 const later = () => new Promise((resolve) => setImmediate(resolve));
 
 /** Paseo's client, in memory: it keeps the metadata of sessions, and each call takes a moment. */
 export function fakePaseo(...sessions: (Partial<Session> & { id: string })[]) {
   const kept = new Map<string, Session>(
-    sessions.map((one) => [one.id, { updatedAt: "2026-12-01T10:00:00Z", metadata: {}, ...one }]),
+    sessions.map((one) => [
+      one.id,
+      { updatedAt: UPDATED, metadata: {}, cwd: "/", status: "idle", ...one },
+    ]),
   );
+  const listeners = new Map<string, (event: object) => void>();
+  let workspace = "running";
   const ref = (id: string) => {
     let seen: Metadata | undefined;
     return {
       get metadata() {
         return seen;
+      },
+      current: () => kept.get(id),
+      timeline: {
+        subscribe(listener: (event: object) => void) {
+          listeners.set(id, listener);
+          return () => listeners.delete(id);
+        },
       },
       async refresh() {
         await later();
@@ -33,8 +48,15 @@ export function fakePaseo(...sessions: (Partial<Session> & { id: string })[]) {
     };
   };
   const list = async () => ({ entries: [...kept.values()].map((agent) => ({ agent })) });
+  const workspaces = { ref: () => ({ refresh: async () => ({ status: workspace }) }) };
   return {
-    paseo: { agents: { ref, list } } as unknown as Paseo,
+    paseo: { agents: { ref, list }, workspaces } as unknown as Paseo,
     metadata: (id: string) => kept.get(id)!.metadata,
+    /** A row comes in the chat of a session. */
+    say: (id: string, item: object) => listeners.get(id)?.({ event: { type: "timeline", item } }),
+    /** The state of the only workspace, which Paseo works out from all that runs in it. */
+    setWorkspace(status: string) {
+      workspace = status;
+    },
   };
 }

@@ -332,7 +332,7 @@ sidebar shows as open. The row slides out before the mark is written.
 - Produces: `filesIn(folder)`, the files of a folder within its bounds, used by the report and by
   the feature's folder
 
-- [ ] **Tests**
+- [x] **Tests**
 
 - `a script's words reach the parts`: the real command run by `sh`, with a tab and a line break in
   its words, and a state in its own words, `ok`.
@@ -345,7 +345,7 @@ sidebar shows as open. The row slides out before the mark is written.
 - `only a picture that the overview lists can be read`: `../../` is refused.
 - `a branch finds its folder`: a feature, `change/<slug>`, and neither, in real git repositories.
 
-- [ ] **Implement**, then **validate and commit**
+- [x] **Implement**, then **validate and commit**
 
 - Run: `just paseo`; take the bound and the check of the path away once, and see their tests fail
 - Commit: `feat(paseo-plugin): bounds and tests for what the server reads`

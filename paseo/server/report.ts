@@ -1,8 +1,9 @@
 import type { AgentToolContext, PluginServerContext } from "@getpaseo/plugin/server";
-import { readdir, readFile, stat } from "node:fs/promises";
-import { basename, extname, join, resolve } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { basename, extname, resolve } from "node:path";
 import { readProgress } from "../shared/progress.ts";
 import { readReport, readReportFile, type Report } from "../shared/report.ts";
+import { filesIn } from "./walk.ts";
 
 export const PICTURES: Record<string, string> = {
   ".png": "image/png",
@@ -58,11 +59,7 @@ async function filesOf(agentId: string, paseo: AgentToolContext["paseo"]) {
   const { report, ask } = readProgress(ref.metadata ?? {});
   if (!report) return { ask, files: ask?.pictures ?? [] };
   const folder = resolve(ref.current()?.cwd ?? "/", report);
-  const inside = await readdir(folder, { withFileTypes: true, recursive: true });
-  const files = inside
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name))
-    .sort((a, b) => a.length - b.length || a.localeCompare(b));
+  const files = (await filesIn(folder)).sort((a, b) => a.length - b.length || a.localeCompare(b));
   return { ask, files, folder };
 }
 

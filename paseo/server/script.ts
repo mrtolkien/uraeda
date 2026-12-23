@@ -1,5 +1,5 @@
 import { type FSWatcher, watch } from "node:fs";
-import { chmod, mkdir, open, readdir, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, open, readdir, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KINDS, mergeParts, partInput, type Progress } from "../shared/progress.ts";
@@ -22,7 +22,7 @@ const TEXT = `#!/bin/sh
 [ -n "$PASEO_AGENT_ID" ] && [ "$#" -gt 1 ] || exit 0
 line=$(date +%s)
 for word in "$@"; do line="$line	$(printf '%s' "$word" | tr '\\t\\n' '  ')"; done
-printf '%s\\n' "$line" >> "$(dirname "$0")/said/$PASEO_AGENT_ID" 2>/dev/null
+{ printf '%s\\n' "$line" >> "$(dirname "$0")/said/$PASEO_AGENT_ID"; } 2>/dev/null
 exit 0
 `;
 
@@ -77,23 +77,25 @@ async function keep() {
 
 async function follow(): Promise<FSWatcher> {
   await keep();
-  /** How much of each file was read. What was said before the plugin started is already shown. */
+  /** How many bytes of each file were read. What was said before the plugin started is already shown. */
   const read = new Map<string, number>();
-  for (const name of await readdir(SAID)) read.set(name, (await sizeOf(name)) ?? 0);
+  for (const name of await readdir(SAID)) read.set(name, (await stat(join(SAID, name))).size);
   const busy = new Map<string, Promise<void>>();
 
   const take = async (agentId: string) => {
     const file = await open(join(SAID, agentId)).catch(() => null);
     if (!file) return;
     try {
-      const text = await file.readFile("utf8");
-      const end = text.lastIndexOf("\n") + 1;
+      const { size } = await file.stat();
       /** A file shorter than what was read is a new one: the old one was cleared. */
       const before = read.get(agentId) ?? 0;
-      const from = before > text.length ? 0 : before;
-      if (end <= from) return;
-      read.set(agentId, end);
-      const lines = text.slice(from, end).trim().split("\n");
+      const from = before > size ? 0 : before;
+      const { buffer } = await file.read({ buffer: Buffer.alloc(size - from), position: from });
+      // The last line can still be written.
+      const end = buffer.lastIndexOf("\n") + 1;
+      if (!end) return;
+      read.set(agentId, from + end);
+      const lines = buffer.toString("utf8", 0, end).trim().split("\n");
       await changeProgress(await heldPaseo, agentId, (before) => lines.reduce(withLine, before));
     } finally {
       await file.close();
@@ -106,14 +108,4 @@ async function follow(): Promise<FSWatcher> {
       .catch((error) => console.error("A script's progress was not shown", error));
     busy.set(name, next);
   });
-}
-
-async function sizeOf(name: string) {
-  const file = await open(join(SAID, name)).catch(() => null);
-  if (!file) return null;
-  try {
-    return (await file.readFile("utf8")).length;
-  } finally {
-    await file.close();
-  }
 }

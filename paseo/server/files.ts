@@ -1,11 +1,12 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { readdir, readFile, stat } from "node:fs/promises";
-import { basename, extname, join, relative, resolve } from "node:path";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { extname, relative, resolve, sep } from "node:path";
 import { readFeature } from "../shared/feature.ts";
 import { readFiles, readPicture, type Role } from "../shared/flow.ts";
 import { readProgress } from "../shared/progress.ts";
 import { PICTURES } from "./report.ts";
 import type { Paseo } from "./store.ts";
+import { filesIn } from "./walk.ts";
 
 const LARGEST = 10_000_000;
 const isPicture = (path: string) => extname(path).toLowerCase() in PICTURES;
@@ -36,11 +37,10 @@ export function answerFiles(server: PluginServerContext) {
     const feature = readFeature(metadata);
     if (!feature) return [];
     const folder = resolve(cwd, feature.folder);
-    const inside = await readdir(folder, { withFileTypes: true, recursive: true }).catch(() => []);
+    const files = await filesIn(folder).catch(() => []);
     const found = await Promise.all(
-      inside.map(async (entry) => {
-        const file = join(entry.parentPath, entry.name);
-        const role = entry.isFile() ? writerOf(relative(folder, file)) : undefined;
+      files.map(async (file) => {
+        const role = writerOf(relative(folder, file));
         return role
           ? [{ path: relative(cwd, file), role, changed: (await stat(file)).mtimeMs }]
           : [];
@@ -53,14 +53,15 @@ export function answerFiles(server: PluginServerContext) {
   server.handle(readPicture, async ({ agentId, path }, { paseo }) => {
     try {
       const { cwd, metadata } = await sessionOf(paseo, agentId);
-      const file = resolve(cwd, path);
-      const folder = readFeature(metadata)?.folder;
+      const asked = resolve(cwd, path);
       const named = readProgress(metadata).artifacts?.some(
-        ({ target }) => resolve(cwd, target) === file,
+        ({ target }) => resolve(cwd, target) === asked,
       );
-      const listed = folder && !relative(resolve(cwd, folder), file).startsWith("..");
+      const file = await realpath(asked);
+      const folder = readFeature(metadata)?.folder;
+      const listed = folder && file.startsWith((await realpath(resolve(cwd, folder))) + sep);
       if ((!named && !listed) || !isPicture(file) || (await stat(file)).size > LARGEST) return null;
-      const type = PICTURES[extname(basename(file)).toLowerCase()];
+      const type = PICTURES[extname(file).toLowerCase()];
       return `data:${type};base64,${(await readFile(file)).toString("base64")}`;
     } catch {
       return null;
