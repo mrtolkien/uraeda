@@ -1,0 +1,7 @@
+#!/bin/sh
+# Reads a due date, to try the rule.
+case "$*" in
+  "") echo "no date" ;;
+  "31 February") echo "refused: February has no day 31" ;;
+  *) echo "$* 2027" ;;
+esac

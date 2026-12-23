@@ -359,17 +359,18 @@ sidebar shows as open. The row slides out before the mark is written.
 
 **Interfaces:**
 
-- Produces: `just paseo-sandbox`, a Paseo apart from the human's, with the plugin and 17 sessions in
-  every state, its address printed; `--reset` starts again, and Ctrl+C stops it
+- Produces: `just paseo-sandbox`, a Paseo apart from the human's, with the plugin and 20 sessions in
+  every state, its address printed, built again at each start; Ctrl+C stops it
 
-- [ ] **Implement**
+- [x] **Implement**
 
 Its home folder is in `.sandbox-paseo/`. It never reads the human's Paseo, sets no plugin there, and
-takes a free port. It says what to install when `paseo` is missing.
+takes a port of its own, 4430, or a free one with `--port 0`. It says what to install when `paseo`
+is missing.
 
-- [ ] **Use it**: run it from a fresh clone, and open every kind of session.
+- [x] **Use it**: run it from a fresh clone, and open every kind of session.
 
-- [ ] **Validate and commit**
+- [x] **Validate and commit**
 
 - Run: `just paseo-sandbox`, twice at once; `just paseo`
 - Commit: `feat(paseo-plugin): sample sessions to look at every view`

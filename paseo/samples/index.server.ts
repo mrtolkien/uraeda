@@ -1,16 +1,21 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { resolve } from "node:path";
 import { stageProvider } from "./server/provider.ts";
 import { SCENES } from "./server/scenes.ts";
+
+const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+const sceneOf = (labels: Record<string, string> | undefined) =>
+  SCENES.find((item) => item.prompt === labels?.["stage"]);
 
 export default function contribute(server: PluginServerContext) {
   server.registerProvider(stageProvider());
   server.addHook("agent.turn.before", async ({ agent }, { paseo }) => {
     const ref = paseo.agents.ref(agent.id);
     await ref.refresh();
-    const scene = SCENES.find((item) => item.prompt === ref.current()?.labels?.["stage"]);
+    const scene = sceneOf(ref.current()?.labels);
     if (!scene?.progress || agent.metadata["uraeda.progress"]) return;
-    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-    const { startedHoursAgo, parts, ...progress } = scene.progress as {
+    const { startedHoursAgo, parts, ask, ...progress } = scene.progress as {
+      ask?: { words: string; pictures: string[] };
       parts?: { minutesAgo?: number[] }[];
       stages?: string[];
       startedHoursAgo?: number[];
@@ -18,6 +23,9 @@ export default function contribute(server: PluginServerContext) {
     await ref.setMetadata({
       "uraeda.progress": {
         ...progress,
+        ...(ask
+          ? { ask: { ...ask, pictures: ask.pictures.map((path) => resolve(agent.cwd, path)) } }
+          : {}),
         ...(parts
           ? {
               parts: parts.map(({ minutesAgo: [from, to] = [], ...part }) => ({
@@ -61,6 +69,16 @@ export default function contribute(server: PluginServerContext) {
           }
         : {}),
     });
+  });
+  // Its first turn alone: a message of yours brings it back, as it does any session.
+  server.addHook("agent.turn.after", async ({ agent }, { paseo }) => {
+    const ref = paseo.agents.ref(agent.id);
+    await ref.refresh();
+    const { "uraeda.turn": turn, "uraeda.read": read } = ref.metadata ?? {};
+    const hours = sceneOf(ref.current()?.labels)?.settledHoursAgo;
+    if (!hours || read) return;
+    const settled = { at: ago(hours), turn: (turn as { from: string }).from };
+    await ref.setMetadata({ "uraeda.read": { settled } });
   });
   return () => {};
 }

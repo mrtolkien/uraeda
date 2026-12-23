@@ -8,7 +8,10 @@ type Option = {
 
 /** Made-up sessions, one per state the views show. No name or text is a real session's. */
 export interface Scene {
+  /** Its folder in `projects/`. */
   project: string;
+  /** Where it works, in a worktree of its own: `main` by default. */
+  branch?: string;
   prompt: string;
   replies: string[];
   /** Put in the user's inbox during the turn, each before some commands. */
@@ -18,6 +21,8 @@ export interface Scene {
   ))[];
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
+  /** The human was done with it so many hours ago. */
+  settledHoursAgo?: number;
   subagents?: {
     stage: string;
     task: string;
@@ -293,6 +298,7 @@ export const SCENES: Scene[] = [
   },
   {
     project: "todo-app",
+    branch: "2027-01-08-recurring-tasks",
     prompt: "Build the plan of recurring tasks",
     replies: [REPEAT],
     end: "running",
@@ -333,6 +339,7 @@ export const SCENES: Scene[] = [
   },
   {
     project: "todo-app",
+    branch: "2027-01-05-sync-two-devices",
     prompt: "Build the sync between two devices. And what happens when both are offline?",
     replies: [
       `I read how the list is stored, and I start with the merge. This is what one edit does, from one device to the other:
@@ -415,7 +422,7 @@ The server only passes the changes on. If it is away, both devices keep theirs a
       severity: "ordinary",
       ask: {
         words: "the list flickers when i scroll fast, can you look?",
-        pictures: ["/tmp/uraeda-paseo-research/pictures/flicker.png"],
+        pictures: [".reports/flicker.png"],
       },
       notes: [
         {
@@ -589,5 +596,29 @@ The server only passes the changes on. If it is away, both devices keep theirs a
         { name: "Logs", state: "done", now: "Nothing new", minutesAgo: [260, 254] },
       ],
     },
+  },
+  {
+    project: "todo-app",
+    prompt: "Let me rename a list",
+    replies: ["A press on the name of a list now edits it. Pull request 47 is merged."],
+    end: "completed",
+    settledHoursAgo: 3,
+    progress: { kind: "change", title: "Rename a list", now: "Merged, pull request 47" },
+  },
+  {
+    project: "recipes",
+    prompt: "Share a recipe with a link",
+    replies: ["Each recipe has a link that opens it without an account. It is on the site."],
+    end: "completed",
+    settledHoursAgo: 26,
+    progress: { kind: "change", title: "Share a recipe by its link", now: "On the site" },
+  },
+  {
+    project: "home-server",
+    prompt: "Can the server stay awake for less?",
+    replies: ["Yes: it slept 14 hours a day last week, and it wakes for the backups."],
+    end: "completed",
+    settledHoursAgo: 80,
+    progress: { kind: "question", title: "How long the server sleeps", now: "14 hours a day" },
   },
 ];
