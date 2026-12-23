@@ -198,6 +198,9 @@ When the human talks with you, the same habits hold, smaller:
   session instead of a file: the same questions, each with its recommended answer, in small batches.
   There is no `clarifications-NN.md`: the spec carries what they decided, quoting their words, as
   [Spec](spec.md#read-the-humans-words) says.
+- **An answer given beside the chat is an answer.** A session host can carry a question, or a
+  comment on a passage, in an inbox of its own. What such an answer decides is written in the
+  feature's files at once, in the human's words, as one said in the chat: the inbox is no record.
 - **Views are changed as the human comments.** In a [UI iteration](ui.md), change the view at once,
   commit nothing per comment, and when they say it is right, set `views.md` approved and commit
   once.

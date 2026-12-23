@@ -384,7 +384,7 @@ is missing.
   `INSTALL.md`, `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `specs/guides/documentation.md`,
   `specs/guides/testing.md`, `specs/ui/paseo.md`
 
-- [ ] **Implement**
+- [x] **Implement**
 
 - The skill: an answer given in a tool's inbox that decides something is written in the feature's
   files, in the human's words, as one given in a chat.
@@ -393,10 +393,10 @@ is missing.
 - `AGENTS.md`: `paseo/`, its recipes, and Node for its checks alone.
 - The views' guide: a first version, that the human iterates on.
 
-- [ ] **Use it**: follow `INSTALL.md` in a test Paseo, from a Git copy of this branch: install,
+- [x] **Use it**: follow `INSTALL.md` in a test Paseo, from a Git copy of this branch: install,
       merge a change there, update.
 
-- [ ] **Validate and commit**
+- [x] **Validate and commit**
 
 - Run: `just specs`, `oxfmt --check`
 - Commit: `docs(paseo-plugin): how to install, use, and build it`

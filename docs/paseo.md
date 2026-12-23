@@ -1,0 +1,120 @@
+# The Paseo plugin
+
+[Paseo](https://paseo.sh) is an app that runs coding agents, on your computer and from your phone.
+Uraeda's plugin adds to it what you need to follow many sessions: comments inside a reply, an inbox
+to read and answer during a turn, a sidebar that says what each session needs, and an overview of
+where a feature stands.
+
+It works with every session, with or without a `specs/` folder, and shares nothing with
+[`ura`](cli.md): use either, or both. [INSTALL.md](../INSTALL.md#the-paseo-plugin) says how to
+install it. Its views are a first version, and will change.
+
+![The sidebar with sessions in every state, beside the overview of a feature at its build](images/paseo/overview.webp)
+
+## The sidebar
+
+Sessions are grouped by project, and what needs you comes first. Each row says what the session is
+for and what it does now, with its task while it builds.
+
+| Colour | State                                 |
+| ------ | ------------------------------------- |
+| Orange | it asks a question, or for permission |
+| Red    | it stopped on an error                |
+| Green  | it is ready, or has a message for you |
+| Blue   | it works                              |
+| Grey   | nothing new                           |
+
+- **A glow means that you have not looked yet.** It ends when you open the session. The colour stays
+  until you answer or the session goes on.
+- **The counts at the top open the next session** of that state at each press.
+- **Reports and jobs that ask for nothing fold into one line** per project. One that needs you
+  leaves it.
+
+**Settle a session when you are done with it**: press the check on its row, or ⇧⌘S with the session
+open (Ctrl+Shift+S on Linux and Windows). On a phone, hold the row. Settling stops nothing and
+deletes nothing. A settled session moves to "Settled", the folded line at the bottom of the sidebar,
+and comes back by itself when a turn starts in it. The same shortcut, or the arrow on its line,
+takes it back. With a file or a terminal in front, the shortcut is about every session of that
+workspace.
+
+"Archive" is behind the row's "…". It is Paseo's own archive, which stops the session's terminals
+and frees its worktree.
+
+## Comments inside a reply
+
+Press the button beside a paragraph, or select a few words and press ⇧⌘L, and write. The comment
+stays under its paragraph, and becomes a pill of the message box. Send as usual: the agent gets one
+message, with each passage quoted above its comment. A comment that you have not sent, even half
+written, is still there after a reload, and on your other devices.
+
+In a reply, a Mermaid block is drawn as a diagram, a file name shows its lines under the pointer,
+and a shell block can run in a terminal.
+
+## The inbox
+
+A turn can last hours. An agent puts in the inbox what you should not miss before it ends: an
+answer, a finding, or a question with its context, its options, and what speaks for and against
+each. You get a notification, unless you are looking at that session.
+
+Answer whenever you like: the agent goes on with what does not depend on your answer, and gets it in
+the turn that runs. A question still open when the turn ends stands under the last reply.
+
+<img src="images/paseo/question.webp" alt="A question with its context, and its answers with what speaks for and against each" width="420">
+
+## The overview
+
+The overview is a tab of the session, and opens first for a feature, a release, a build, a report, a
+fix, or a job. It shows what fits the kind:
+
+- **A feature**: one card for each step, with the files and pictures that it made above, and its
+  subagents under it. It finds the files of `specs/<branch>/` by itself.
+- **A release or a build**: each platform, with its state, its time, and its link.
+- **A report or a fix**: what the person wrote and their pictures, then the cause and the fix.
+- **A job or a question**: its parts, or the answer.
+
+## What agents are told
+
+The plugin gives four tools to every agent that Paseo starts, with a few lines on when to use them.
+They write only what you see in these views, and run without asking you:
+
+| Tool                     | What it does                                                     |
+| ------------------------ | ---------------------------------------------------------------- |
+| `set_title_and_progress` | says what the session is for, its step, its tasks, and its parts |
+| `send_user_message`      | puts an answer or a finding in the inbox                         |
+| `ask_user_question`      | asks a question without stopping the turn                        |
+| `close_user_question`    | takes back a question that was answered elsewhere                |
+
+It was tried with Claude Code. An agent that never calls them still has a row, with Paseo's title
+and its state.
+
+## A script that says where it is
+
+A release script can show each platform's state itself, while the agent waits for it. In any script
+that an agent runs:
+
+```sh
+say="${URAEDA_PROGRESS:-true}"          # outside of Paseo, it does nothing
+"$say" Android working "Builds"         # a part, its state, and what it does now
+"$say" Android done "In review" https://example.com/app
+"$say" Linux failed "libssl is missing"
+"$say" --now "Waits for the stores"     # the session's own line
+```
+
+The states are `waiting`, `working`, `done`, `failed`, and `skipped`. The command prints nothing and
+never fails, so it cannot stop the script. `--title` and `--kind` set the session's title and kind.
+
+## A report from a user
+
+When an agent works on a report that someone sent, it can name the report's folder, and the overview
+shows it. The plugin reads, up to 500 files and four levels deep:
+
+- a Markdown file, with the person's words first, then a list of facts such as `- Build: 2.3`
+- pictures and videos
+- `timeline.txt`, the last events before they sent it: the seconds left, what happened, and details,
+  as in `12.4 press name="Done"`
+
+## What it keeps
+
+All that the plugin keeps is on Paseo's own sessions, on your machine: progress, messages, answers,
+and comments. It goes with its session, and nothing is sent anywhere else. What decides something is
+still written in the feature's files, in git, by the agent.

@@ -1,15 +1,16 @@
 # Contributing to Uraeda
 
-Uraeda's tool is `ura`, one Rust binary over a Rust workspace. The
-[repository's layout](AGENTS.md#repository-layout) says what lives where, and the
-[stack](specs/decisions/stack.md) and [toolchain](specs/decisions/toolchain.md) decisions why.
-Uraeda builds itself with its own workflow: its files are in [`specs/`](specs/).
+Uraeda's tool is `ura`, one Rust binary over a Rust workspace. Beside it, `paseo/` holds a plugin
+for the app Paseo, in TypeScript. The [repository's layout](AGENTS.md#repository-layout) says what
+lives where, and the [stack](specs/decisions/stack.md) and [toolchain](specs/decisions/toolchain.md)
+decisions why. Uraeda builds itself with its own workflow: its files are in [`specs/`](specs/).
 
 ## Building
 
 Everything runs in the dev shell, `nix develop`, which pins every tool: Rust, `just`, cargo-nextest,
-the formatters, cargo-dist, and the hidden display. Nothing is installed in a checkout, and no check
-needs Node. Every check and build is a recipe of the [`justfile`](justfile), and `just` lists them:
+the formatters, cargo-dist, and the hidden display. Only the plugin's checks need Node, and install
+packages, in `paseo/node_modules/`. Every check and build is a recipe of the [`justfile`](justfile),
+and `just` lists them:
 
 ```sh
 nix develop                              # the dev shell; or `nix develop -c just <recipe>`
@@ -18,6 +19,7 @@ just check                               # everything builds: every crate with i
 just ready                               # before a push: every check and test, as CI runs them
 just fmt                                 # format Rust, Markdown, JSON, and TOML
 just test -p uraeda-core                 # the Rust tests, with cargo-nextest's arguments
+just paseo                               # the plugin: its types, its lints, and its tests
 just specs                               # ura check on specs/ and on the skill's example
 just lint                                # Clippy on the workspace, and the GitHub workflows
 just bench                               # the benchmarks of the specs' success criteria, on demand
@@ -49,6 +51,32 @@ build compiles only the workspace's crates ([`scripts/worktree-seed.sh`](scripts
 - [`crates/cli/`](crates/cli/): the `ura` binary.
 - [`crates/xtask/`](crates/xtask/): the repository's own tools: `just release`, and the tests of the
   toolchain's configuration.
+
+## The plugin
+
+[`paseo/`](paseo/) is a [Paseo plugin](https://paseo.sh/docs/plugins.md), and shares no code and no
+data with the crates. Paseo compiles it from its source: there is no build step, and nothing of
+`node_modules/` reaches a user.
+
+- `client/` draws the views, in React Native, for the desk, the browser, and the phone's app. Only
+  `client/web.ts` may touch the page.
+- `server/` runs in Paseo: the agents' tools, the record of turns and subagents, and what is read
+  from files.
+- `shared/` holds one definition for each kind of data that is stored, and the rules on it.
+- `samples/` is a second plugin, which plays made-up sessions for the sandbox.
+
+`just paseo` checks these boundaries too, and says what to do instead. To look at the views, start a
+Paseo of its own with the plugin of your checkout and a session in every state. It needs the `paseo`
+command, no account, and never touches your own Paseo:
+
+```sh
+just paseo-sandbox                                       # http://127.0.0.1:4430, until Ctrl+C
+just paseo-sandbox --port 0 --folder DIR                 # a second one, beside it
+paseo --home .sandbox-paseo/home plugin reload uraeda    # after a change
+```
+
+Look at every change at a desk's width and a phone's. Paseo's own app on a phone differs from a
+narrow browser: try there what opens a keyboard, a sheet, or a file.
 
 ## The sandbox
 
@@ -119,3 +147,6 @@ The agents' marks on `ura serve`'s pages are
 [Codicons](https://github.com/microsoft/vscode-codicons)' drawings, by Microsoft, under the Creative
 Commons Attribution 4.0 license (CC BY 4.0). Its other icons are [Lucide](https://lucide.dev)'s,
 under the ISC license.
+
+The plugin draws diagrams with [Pele](paseo/server/pele/), kept in the repository, under the MIT
+license.

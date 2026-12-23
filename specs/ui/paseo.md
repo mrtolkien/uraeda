@@ -3,6 +3,10 @@
 How the plugin's views look, move, and speak. Read it before you draw or change one. The human said
 all of this on views they had in front of them, in December 2026.
 
+It is a first version. The human approved the views as a start: "it's more that I want to iterate
+after once the core is done. Don't be too strict in your language." What they say next on a view
+changes this page.
+
 ## What the views are for
 
 > "The idea is really to see at a glance where this feature is at."

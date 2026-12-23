@@ -1,8 +1,9 @@
 # Installing Uraeda
 
-Uraeda has two parts: the skill, the workflow your agent follows, and `ura`, the command-line tool
-that checks the workflow's files and serves pages to answer and review on. Only the skill is needed.
-The [README](README.md#getting-started) has the quick install. This page has every way.
+Uraeda has three parts: the skill, the workflow your agent follows, `ura`, the command-line tool
+that checks the workflow's files and serves pages to answer and review on, and a plugin for the app
+Paseo. Only the skill is needed. The [README](README.md#getting-started) has the quick install. This
+page has every way.
 
 ## The skill
 
@@ -87,6 +88,26 @@ On the phone, open the address `ura serve` prints with that name in place of `12
 token answers for you: keep it to yourself, in your password manager. Its "Obsidian setup" page
 gives your phone a starter vault for your notes, which
 [the CLI's page](docs/cli.md#your-notes-on-your-phone) explains.
+
+## The Paseo plugin
+
+If your agents run in [Paseo](https://paseo.sh), 0.22.3 or later, the plugin brings Uraeda into it.
+Plugins are trusted code: they can use your files and commands as you can. Turn them on in Paseo's
+settings, on the "Plugins" page, then install this one on the machine where Paseo runs:
+
+```sh
+paseo plugin install github:mrtolkien/uraeda:paseo
+paseo plugin update uraeda                          # later, to get what was merged since
+```
+
+Then, in each app that you use, the phone's too:
+
+1. Press "Allow" when Paseo asks if the plugin may run in this app.
+2. Pick "Uraeda" in Settings > Sidebar, under "View".
+3. Pick "Uraeda Mocha" or "Uraeda Latte" in Settings > Appearance, if you like Catppuccin.
+
+A session that was open before gets the plugin's tools at its next message. The plugin needs neither
+`ura` nor a `specs/` folder. [Its page](docs/paseo.md) says what each view does.
 
 ## Coming from Uraeda 2
 
