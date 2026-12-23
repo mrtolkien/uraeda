@@ -24,6 +24,7 @@ import { PartLights } from "./parts";
 import { Severity } from "./severity";
 import { type Heights, Slide } from "./slide";
 import { Smooth } from "./smooth";
+import { remember, remembered } from "./web";
 import { age, linesOf, rankOf, runs, type State, stateOf, unchecked, WORDS } from "./state";
 
 type Props = PluginSidebarViewProps;
@@ -32,6 +33,15 @@ const shown = (agent: PluginAgentSnapshot) => !agent.background && !agent.parent
 function useAsking(): ReadonlySet<string> {
   const asking = useWorkspaces({ where: (workspace) => workspace.indicator === "needs_input" });
   return useMemo(() => new Set(asking.map((workspace) => workspace.key)), [asking]);
+}
+/** When each workspace came in its state. */
+function useEntered(): ReadonlyMap<string, string> {
+  const groups = useWorkspaces({ groupBy: (workspace) => workspace.statusEnteredAt ?? "" });
+  return useMemo(
+    () =>
+      new Map(groups.flatMap(({ key, items }) => items.map((item) => [item.key, key] as const))),
+    [groups],
+  );
 }
 /** Paseo names no agent while another tab is in front, such as the overview: its workspace then counts. */
 const isOpen = ({ active }: Props, { ref, workspace }: PluginAgentSnapshot) =>
@@ -57,7 +67,7 @@ export function Sessions(view: Props) {
         {groups.map((group) => (
           <View key={group.key} style={{ paddingBottom: 16 }}>
             {group.items[0] ? <ProjectHead first={group.items[0]} view={view} /> : null}
-            <ProjectRows workspaces={group.items} asking={asking} view={view} />
+            <ProjectRows id={group.key} workspaces={group.items} asking={asking} view={view} />
           </View>
         ))}
         <Archived view={view} active={groups.reduce((sum, group) => sum + group.items.length, 0)} />
@@ -66,15 +76,23 @@ export function Sessions(view: Props) {
   );
 }
 
+/** They come in number, and most of them ask for nothing until they are over. */
+const FOLDS = new Set<Kind | undefined>(["feedback", "job"]);
+
 function ProjectRows({
+  id,
   workspaces,
   asking,
   view,
 }: {
+  id: string;
   workspaces: readonly WorkspaceRef[];
   asking: ReadonlySet<string>;
   view: Props;
 }) {
+  const entered = useEntered();
+  const memory = `uraeda.fold.${id}`;
+  const [unfolded, setUnfolded] = useState(() => remembered(memory) === "open");
   const keys = useMemo(() => new Set(workspaces.map((workspace) => workspace.key)), [workspaces]);
   const [places] = useState(() => new Map<string, number>());
   const [heights] = useState<Heights>(() => new Map());
@@ -88,18 +106,145 @@ function ProjectRows({
     where: (agent) => shown(agent) && keys.has(agent.workspace.key),
     orderBy: (a, b) => place(a) - place(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
   });
-  const order = agents.map((agent) => agent.key);
+  const isCalm = (agent: PluginAgentSnapshot) => {
+    const state = stateWith(asking)(agent);
+    const since = entered.get(agent.workspace.key) || null;
+    return (
+      state === "working" ||
+      state === "quiet" ||
+      (state === "ready" && !unchecked(agent, { asks: false, since }))
+    );
+  };
+  // The open one stands alone, so that it is always in sight.
+  const calm = useAgents({
+    where: (agent) =>
+      shown(agent) &&
+      keys.has(agent.workspace.key) &&
+      FOLDS.has(kindOf(agent.metadata)) &&
+      isCalm(agent) &&
+      (unfolded || !isOpen(view, agent)),
+    groupBy: (agent) => `${kindOf(agent.metadata)} ${stateWith(asking)(agent)}`,
+  });
+  const folded = new Set(calm.flatMap(({ items }) => items.map((agent) => agent.key)));
+  const folds = folded.size > 1;
+  const alone = folds ? agents.filter((agent) => !folded.has(agent.key)) : agents;
+  const inside = folds && unfolded ? agents.filter((agent) => folded.has(agent.key)) : [];
+  const order = [...alone, ...(folds ? [{ key: FOLD }] : []), ...inside].map(({ key }) => key);
+  const row = (agent: AgentRef) => (
+    <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
+      <View style={{ paddingLeft: inside.includes(agent) ? 12 : 0 }}>
+        <SessionRow agent={agent} view={view} />
+      </View>
+    </Slide>
+  );
+  const many = (part: string) =>
+    calm.reduce(
+      (sum, { key, items }) => sum + (key.split(" ").includes(part) ? items.length : 0),
+      0,
+    );
   return (
     <Smooth>
-      {agents.map((agent) => (
-        <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
-          <SessionRow agent={agent} view={view} />
+      {alone.map(row)}
+      {folds ? (
+        <Slide key={FOLD} id={FOLD} order={order} heights={heights}>
+          <FoldRow
+            reports={many("feedback")}
+            jobs={many("job")}
+            working={many("working")}
+            open={unfolded}
+            press={() => {
+              remember(memory, unfolded ? "" : "open");
+              setUnfolded(!unfolded);
+            }}
+            view={view}
+          />
         </Slide>
-      ))}
+      ) : null}
+      {inside.map(row)}
       {workspaces.map((workspace) => (
         <EmptyRow key={workspace.key} workspace={workspace} view={view} />
       ))}
     </Smooth>
+  );
+}
+
+const FOLD = "fold";
+const count = (many: number, one: string) => (many ? `${many} ${one}${many === 1 ? "" : "s"}` : "");
+
+/** The reports and the jobs of a project that ask for nothing, in the room of one session. */
+function FoldRow({
+  reports,
+  jobs,
+  working,
+  open,
+  press,
+  view,
+}: {
+  reports: number;
+  jobs: number;
+  working: number;
+  open: boolean;
+  press(): void;
+  view: Props;
+}) {
+  const { colors } = view.theme;
+  const more = view.layout.compact ? 1 : 0;
+  const rest = reports + jobs - working;
+  const title = [count(reports, "report"), count(jobs, "job")].filter(Boolean).join(" and ");
+  const now = [working ? `${working} working` : "", rest ? `${rest} done` : ""]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <View style={{ paddingHorizontal: 6, paddingBottom: 2 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title}. ${now}`}
+        aria-expanded={open}
+        onPress={press}
+        style={({ hovered }: Press) => ({
+          flexDirection: "row",
+          gap: 8,
+          padding: 8,
+          paddingLeft: 6,
+          borderRadius: 8,
+          backgroundColor: hovered ? thin(colors.foreground, 0.05) : "transparent",
+        })}
+      >
+        <View style={{ width: 16, alignItems: "center", paddingTop: 3 }}>
+          <Icon name="Layers" size={14 + more} color={colors.foregroundMuted} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: colors.foregroundMuted,
+              fontSize: size(view.theme).base - 1 + more * 2,
+              lineHeight: 20 + more,
+              fontWeight: "500",
+            }}
+          >
+            {title}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: colors.foregroundMuted,
+              fontSize: size(view.theme).small + more,
+              lineHeight: 16 + more * 2,
+            }}
+          >
+            {now}
+          </Text>
+        </View>
+        <View style={{ paddingTop: 3 }}>
+          <Icon
+            name={open ? "ChevronDown" : "ChevronRight"}
+            size={14 + more}
+            color={colors.foregroundMuted}
+          />
+        </View>
+      </Pressable>
+    </View>
   );
 }
 

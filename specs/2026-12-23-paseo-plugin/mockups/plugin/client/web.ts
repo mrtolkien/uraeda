@@ -21,6 +21,7 @@ interface PageNode {
   readonly tagName: string;
   readonly parentElement: PageNode | null;
   scrollTop: number;
+  readonly scrollHeight: number;
   readonly textContent: string | null;
 }
 interface PageEvent {
@@ -132,6 +133,23 @@ export function bringInView(view: unknown): boolean {
   if (scroller) scrollUp(scroller, 2, page);
   node.scrollIntoView({ block: "center", behavior: "smooth" });
   return true;
+}
+
+const STILL = 5;
+
+/** Moves the pane as little as it takes to see all of a view, once the room of that view is open. */
+export function reveal(view: unknown) {
+  if (!page || !view) return;
+  const node = view as PageNode;
+  const scroller = scrollerOf(node, page);
+  let [height, frames] = [0, 0];
+  const look = () => {
+    frames = scroller?.scrollHeight === height ? frames + 1 : 0;
+    height = scroller?.scrollHeight ?? 0;
+    if (scroller && frames < STILL) requestAnimationFrame(look);
+    else node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+  look();
 }
 
 /** The longest that a card takes to open, with what is drawn in it a moment later. */

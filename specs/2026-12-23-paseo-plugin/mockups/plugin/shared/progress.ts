@@ -24,6 +24,11 @@ export const partInput = z.object({
   link: z.string().optional().describe("The address of its result: a store page, a pull request"),
 });
 
+const artifactInput = z.object({
+  target: z.string().describe("Its path in the project, or its address"),
+  title: z.string().optional().describe("Two to four words, when its file name says little"),
+});
+
 const noteInput = z.object({
   title: z.string().describe("A word or two: Cause, Fix, Proof, Answer"),
   text: z.string().describe("One to three sentences, with Markdown code and bold"),
@@ -65,11 +70,11 @@ export const progressInput = z.object({
     .describe(
       "What goes on side by side, such as the platforms of a release. All of them first, then only those that changed",
     ),
-  parts_file: z
-    .string()
+  artifacts: z
+    .array(artifactInput)
     .optional()
     .describe(
-      "The path of a JSON file with the same list of parts, which a script keeps up to date. The user sees it change while you wait for the script",
+      "What this stage made that the user can look at, as soon as it is there: a picture, a page, a document, a pull request. Only the new ones",
     ),
   notes: z
     .array(noteInput)
@@ -96,8 +101,17 @@ const partSchema = partInput.extend({
 });
 export type Part = z.output<typeof partSchema>;
 
+const artifactSchema = artifactInput.extend({
+  /** The stage that made it, written by the plugin. */
+  stage: z.string().optional(),
+});
+export type Artifact = z.output<typeof artifactSchema>;
+
 const progressSchema = progressInput.extend({
   parts: z.array(partSchema).optional(),
+  artifacts: z.array(artifactSchema).optional(),
+  /** The last `now` of each stage: what came out of it, once it is over. */
+  said: z.record(z.string(), z.string()).optional(),
   /** When each stage started, written by the plugin. */
   since: z.record(z.string(), z.string()).optional(),
   /** What the user wrote to start the session, and their pictures, written by the plugin. */

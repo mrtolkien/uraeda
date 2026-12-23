@@ -31,6 +31,18 @@ export default function contribute(server: PluginServerContext) {
           (startedHoursAgo ?? []).map((hours, index) => [progress.stages?.[index], ago(hours)]),
         ),
       },
+      ...(scene.subagents
+        ? {
+            "uraeda.subagents": scene.subagents.map(
+              ({ minutesAgo: [from, to], ...one }, index) => ({
+                id: `made-up-subagent-${index}`,
+                ...one,
+                at: ago(from! / 60),
+                ...(to ? { to: ago(to / 60) } : {}),
+              }),
+            ),
+          }
+        : {}),
       ...(scene.inbox
         ? {
             "uraeda.inbox": scene.inbox.map(({ hoursAgo, ...item }, index) => ({

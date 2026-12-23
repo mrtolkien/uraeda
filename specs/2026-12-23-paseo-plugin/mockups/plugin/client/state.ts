@@ -39,12 +39,12 @@ export function stateOf(agent: PluginAgentSnapshot, asks: boolean): State {
 
 /** Something waits for the user, and they did not open the session since. */
 export function unchecked(agent: PluginAgentSnapshot, { asks, since }: Around): boolean {
-  if (agent.requiresAttention) return true;
   const { checked } = readRead(agent.metadata);
   const times = [
     ...openQuestions(agent.metadata).map((question) => question.at),
     ...newMessages(agent.metadata).map((message) => message.at),
-    ...(asks ? [since ?? agent.updatedAt] : []),
+    // Paseo clears its own mark only when the chat is seen, and a session can open on its overview.
+    ...(asks || agent.requiresAttention ? [since ?? agent.updatedAt] : []),
   ];
   return times.some((time) => !checked || Date.parse(time) > Date.parse(checked));
 }

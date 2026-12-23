@@ -1,0 +1,35 @@
+import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { ASK_TOOL, CLOSE_TOOL, MESSAGE_TOOL } from "../shared/inbox";
+import { TOOL } from "../shared/progress";
+
+/** Paseo's own server carries the tools of every plugin: only these four are let through. */
+const SERVER = "paseo";
+const OWN = [TOOL, MESSAGE_TOOL, ASK_TOOL, CLOSE_TOOL];
+
+/** They only write what the user reads in the inbox, the sidebar, and the overview. */
+export function allowOwnTools(server: PluginServerContext) {
+  server.addHook("agent.create.before", async ({ request }) => {
+    const { toolPolicy } = request.config;
+    return {
+      ...request,
+      config: {
+        ...request.config,
+        toolPolicy: {
+          ...toolPolicy,
+          preapproved: [
+            ...(toolPolicy?.preapproved ?? []),
+            ...OWN.map((tool) => ({ kind: "mcp" as const, server: SERVER, tool })),
+          ],
+        },
+      },
+    };
+  });
+  // A session from before the plugin has no such policy.
+  server.addHook("agent.permission.before", async ({ agent, request }, { paseo }) => {
+    const { mcp } = request;
+    if (request.kind !== "tool" || mcp?.server !== SERVER || !OWN.includes(mcp.tool)) return;
+    await paseo.agents
+      .ref(agent.id)
+      .respondToPermission({ requestId: request.id, response: { behavior: "allow" } });
+  });
+}

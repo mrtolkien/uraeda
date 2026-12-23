@@ -4,7 +4,7 @@ import { basename, extname, join, resolve } from "node:path";
 import { readProgress } from "../shared/progress";
 import { readReport, readReportFile, type Report } from "../shared/report";
 
-const PICTURES: Record<string, string> = {
+export const PICTURES: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",

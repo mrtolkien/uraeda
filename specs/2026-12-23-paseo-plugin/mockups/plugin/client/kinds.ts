@@ -38,5 +38,6 @@ export function lasted(from: string, to: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (hours < 24) return rest ? `${hours} h ${rest} min` : `${hours} h`;
-  return `${Math.floor(hours / 24)} d ${hours % 24} h`;
+  const days = `${Math.floor(hours / 24)} d`;
+  return hours % 24 ? `${days} ${hours % 24} h` : days;
 }

@@ -6,19 +6,14 @@ status: awaiting-human
 
 > [!IMPORTANT]
 >
-> Views to look at, about 15 minutes: your second pass of comments, and the sessions that are not
-> Uraeda features.
+> Views to look at, about 15 minutes. The overview of a feature is the new one.
 >
-> - **Releases, feedback, and fixes** each have their own look, in the sidebar and in the overview.
->   One tool sets it, for any project.
-> - **Two kinds I added**: a question, whose answer stands in the sidebar, and a job, like a night's
->   run or a disk alert. They come from your last 100 sessions on one project.
-> - **One pill per comment** in the message box, **an overview** that opens as the first tab, and
->   **an archive** in every inbox.
-> - **Permissions, still open**: in Paseo's mode that asks before each tool, these tools ask too. I
->   would let them through, since they only write to the inbox, the sidebar, and the overview.
-> - **Not seen yet**: a real iPhone, a notification on its screen, a real agent's news reaching the
->   views, which waits for that permission, and any agent but Claude calling the tools.
+> - **The overview is now a canvas**: one card per step, what it made above it, its subagents under
+>   it, and a line from one to the next. A press on a card opens all of the step.
+> - **Reports and jobs fold** into one line per project, until one needs you.
+> - **A script can move the views itself**, with one command, while the agent waits.
+> - **No permission prompt** for the plugin's own tools. Seen with a real Claude session.
+> - **Not seen yet**: a real iPhone, a notification on its screen, and any agent but Claude.
 
 These views show the first of the three features, comments and the sidebar, for someone who follows
 many sessions on a Mac and steers from a phone. They come from the [proposal](proposal.md), the
@@ -60,8 +55,20 @@ Look first at the red one: a platform that failed says why, and is red in the si
 are the agent's, so a project with two platforms, or with none and three servers, looks the same.
 Once all are out, the sidebar goes back to one line.
 
-A release script often runs for half an hour while the agent waits and says nothing. So the script
-itself can write the state of each platform to a small file, which the views follow.
+### A script that moves the views
+
+A release script often runs for half an hour while the agent waits and says nothing. So each session
+gives its scripts one command, in `URAEDA_PROGRESS`: the name of the part, its state, what to say
+about it, and a link when there is one.
+
+```sh
+"${URAEDA_PROGRESS:-true}" Android working "Builds the package"
+"${URAEDA_PROGRESS:-true}" Android done "In review" https://play.google.com/console
+```
+
+The states are `waiting`, `working`, `done`, `failed`, and `skipped`. `--now "Signs the apps"`
+changes the session's own line. The command prints nothing and never fails, and outside of Paseo the
+line does nothing, so a script can keep it everywhere.
 
 ### Feedback
 
@@ -90,17 +97,38 @@ parts.
 
 ### The overview of a feature
 
-![The overview tab: the session's card, its inbox in small lines, the stages, and the tasks](mockups/overview.png)
+![The canvas: five steps done, the build open with its tasks, pictures above and subagents under](mockups/overview.png)
 
-Look first at the order: the card says what the session is and what it needs, in the colour of its
-state. Then come the inbox, the stages with the time each took, the tasks of the one that runs, and
-the files and links of the chat.
+Look first at the wide card: it is where the feature is, in the colour of its state. What is done is
+on its left, small, with the time it took and what came out of it. What is still to come is on its
+right, only drawn in dashes.
 
-It opens once for each workspace, before the chat's tab, and stays closed when you close it. "Task 5
-of 9", above the message box, opens it again. It never opens by itself on a phone, nor for a small
-change or a question.
+- **Above a card** is what the step made: its pictures as one pile, the newest on top, then its
+  files and links. They come from the feature's folder by themselves, and the agent can add others.
+- **Under a card** are its subagents: a line each while the step runs, then only their number.
+- **In the build's card** are its tasks: the one being built, the next ones, and the others folded.
 
-The agent writes the title, the stages, and the tasks, with `set_title_and_progress`.
+![A step opened: its four pictures larger, its file, and its subagent with the time it took](mockups/step.png)
+
+A press on a card or on its pile opens all of the step under the canvas. A press on a picture makes
+it larger, on a file opens it, and on a subagent opens its own chat beside.
+
+![Beside the chat, the same steps go from top to bottom](mockups/beside.png)
+
+The canvas never scrolls sideways. Where the seven steps do not fit side by side, beside a chat or
+on a phone, they go from top to bottom in the same order.
+
+Tug's canvas is a different thing: a desk where you place the windows of your sessions by hand. What
+is taken from Tug is its map of a cycle, where a card stands for a step. Three choices keep it
+readable at a glance:
+
+- a card is a step, never a task, so a build of thirty tasks still has seven cards;
+- you never place or move a card, so every feature is read the same way;
+- only the step that runs shows its detail, and the others wait for a press.
+
+The overview opens once for each workspace, before the chat's tab, and stays closed when you close
+it. "Task 5 of 9", above the message box, opens it again. It never opens by itself on a phone, nor
+for a small change or a question.
 
 ### The inbox
 
@@ -129,7 +157,13 @@ speaks for and against it. Colour is kept for the state, and for what you picked
 ### The sidebar
 
 Every picture shows it: sessions under their project, and in a project, what needs you first. The
-glow is now 5 pixels wide, and still breathes until you open the session. Nothing else moves.
+glow is 5 pixels wide, and breathes until you open the session, on its chat or on its overview.
+Nothing else moves.
+
+From two on, the reports and the jobs of a project are one line, "4 reports and 1 job", with how
+many work and how many are done. One that needs you, that failed, or that is done and not opened yet
+stands on its own line, out of the fold. A press unfolds the line, as in the picture of the report
+above.
 
 ### Comments
 
@@ -161,7 +195,7 @@ its suggestions of prompts, which call a model each time, and its card of what f
 
 ### The light theme
 
-![A report in the light theme, Catppuccin Latte](mockups/theme-light.png)
+![A feature that needs you in the light theme, Catppuccin Latte](mockups/theme-light.png)
 
 Catppuccin is the theme: Mocha in the dark, Latte in the light. On any other theme that you pick,
 the state colours stay Catppuccin's.
@@ -175,6 +209,8 @@ The same views, at 390 points wide.
 ![A question in the inbox on the phone](mockups/phone-question.png)
 
 ![The overview on the phone](mockups/phone-overview.png)
+
+![Further down, the step that runs, with its picture, its tasks, and its subagents](mockups/phone-canvas.png)
 
 ![A release on the phone](mockups/phone-release.png)
 
@@ -190,18 +226,16 @@ named there, since plugins cannot play one in that app.
 
 ## Persona walk
 
-A developer with thirteen sessions in three projects walked every view again: on a wide screen, with
-the sidebar at its narrowest, then at a phone's width, in both themes. The walk fixed:
+A developer with seventeen sessions in three projects walked every view again: on a wide screen,
+with the sidebar at its narrowest, beside a chat, then at a phone's width, in both themes. A real
+Claude session ran the tools, the command, and subagents. The walk fixed:
 
-- a sent comment was gone from the chat after a reload: it now has its own place under the message;
-- a question opened at the end of the chat left the screen, because Paseo follows the chat's end:
-  its title now stays where you pressed it;
-- "Show it in the chat", in an open comment, did nothing for the same reason;
-- "You answered" was larger than the question above it;
-- the inbox and an open comment had their title twice on the phone;
-- the tint behind a commented paragraph was cut inside a card;
-- two replies with the same words shared their comments;
-- the cause of a report was under the fold, below its long timeline;
-- a report that was fixed said "Ready" without saying what was done;
-- a platform alone on its line was twice as wide as the others;
-- in the narrowest sidebar, the severity left one letter of what the agent does.
+- a session opened on its overview kept its glow, because Paseo only counts the chat as read;
+- a step opened from the canvas was under the fold: the page now moves to it;
+- the running card was green as soon as a message waited: it stays blue while the step runs;
+- a step that the agent had not named in its list hid the whole canvas: it now takes its place;
+- a subagent that ended stayed "working": its end now comes from its own log;
+- on the phone, what a step said was cut after a few words: it takes two lines.
+
+A subagent in the background of an agent other than Claude shows no end of its own: it is closed
+with the turn.

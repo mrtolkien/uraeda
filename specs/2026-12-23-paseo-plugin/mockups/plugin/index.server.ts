@@ -1,16 +1,21 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { allowOwnTools } from "./server/allow";
 import { markFeatures } from "./server/feature";
+import { answerFiles } from "./server/files";
 import { askTool, closeTool, INBOX_INSTRUCTIONS, messageTool } from "./server/inbox";
-import { stopFollowing } from "./server/parts";
 import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress";
 import { answerReading } from "./server/reading";
 import { answerReports } from "./server/report";
+import { COMMAND, followScripts, SCRIPT } from "./server/script";
+import { recordSubagents } from "./server/subagents";
 import { comments, keepSent, SENT } from "./shared/comment";
 
 export default function contribute(server: PluginServerContext) {
+  allowOwnTools(server);
   markFeatures(server);
   answerReading(server);
   answerReports(server);
+  answerFiles(server);
   server.handle(comments.search, async () => ({ items: [] }));
   server.handle(keepSent, async ({ agentId, id, comments }, { paseo }) => {
     await paseo.agents.ref(agentId).timeline.append({
@@ -27,6 +32,7 @@ export default function contribute(server: PluginServerContext) {
     if (request.background || !tools) return;
     return {
       ...request,
+      env: { ...request.env, [COMMAND]: SCRIPT },
       tools: [...request.tools, progressTool, messageTool, askTool, closeTool],
       ...(appendSystemPrompt
         ? {
@@ -39,5 +45,10 @@ export default function contribute(server: PluginServerContext) {
         : {}),
     };
   });
-  return stopFollowing;
+  const stopRecording = recordSubagents(server);
+  const stopFollowing = followScripts();
+  return () => {
+    stopRecording();
+    stopFollowing();
+  };
 }

@@ -18,6 +18,13 @@ export interface Scene {
   ))[];
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
+  subagents?: {
+    stage: string;
+    task: string;
+    state: "working" | "apart" | "done" | "failed";
+    /** When it started, and when it ended. */
+    minutesAgo: number[];
+  }[];
   progress?: Record<string, unknown> & {
     /** When a part started and ended. */
     parts?: { minutesAgo?: number[]; [key: string]: unknown }[];
@@ -133,6 +140,13 @@ The rule is one function, \`crates/sync/src/merge.rs\`.`,
 The history view is not there yet: I build it next.`,
   },
 ];
+
+const subagent = (
+  stage: string,
+  task: string,
+  state: "working" | "apart" | "done" | "failed",
+  ...minutesAgo: number[]
+) => ({ stage, task, state, minutesAgo });
 
 const DELETED = {
   hoursAgo: 0,
@@ -268,6 +282,12 @@ export const SCENES: Scene[] = [
       title: "Read due dates by one rule",
       now: "Pull request 41 is open",
       stage: "Pull request",
+      artifacts: [{ target: "https://github.com/example/todo/pull/41", stage: "Pull request" }],
+      said: {
+        Proposal: "One rule for every date",
+        Questions: "A date with no year is the next one",
+        Build: "The parser is in the core",
+      },
       ...since(30, 29.5, 29, 28, 26, 25, 1),
     },
   },
@@ -278,10 +298,24 @@ export const SCENES: Scene[] = [
     end: "running",
     inbox: [LATE],
     commands: ["cargo nextest run -p reminders", 'rg -n "fn remind" crates'],
+    subagents: [
+      subagent("Questions", "How other apps repeat a task", "done", 4480, 4466),
+      subagent("Questions", "What a calendar file can say", "done", 4480, 4471),
+      subagent("Build", "Review the next day's rule", "done", 210, 196),
+      subagent("Build", "Try reminders on three time zones", "working", 9),
+    ],
     progress: {
       title: "Add recurring tasks",
       now: "Task 4: remind on the day",
       stage: "Build",
+      said: {
+        Proposal: "Tasks that come back by themselves",
+        Questions: "2 answers: days, weeks, months",
+        Views: "The menu, and the mark in the list",
+        Spec: "Approved, with one change",
+        Plan: "9 tasks",
+      },
+      artifacts: [{ target: "tries/repeat-menu.png", title: "The menu, built", stage: "Build" }],
       ...since(76, 75, 52, 49, 27, 26),
       tasks: [
         "Store how a task repeats",
@@ -324,11 +358,34 @@ The server only passes the changes on. If it is away, both devices keep theirs a
       "cargo nextest run -p sync merge",
       "cargo clippy -p sync",
     ],
+    subagents: [
+      subagent("Questions", "How four apps merge two edits", "done", 5810, 5782),
+      subagent("Questions", "What Automerge costs in size", "done", 5810, 5795),
+      subagent("Questions", "How the list is stored today", "done", 5809, 5801),
+      subagent("Views", "Walk the views as a new user", "done", 4600, 4571),
+      subagent("Spec", "Review the spec", "done", 3480, 3461),
+      subagent("Build", "Review the first copy", "done", 1300, 1282),
+      subagent("Build", "Test a lost connection", "done", 260, 238),
+      subagent("Build", "Try the merge on 1,000 edits", "working", 11),
+      subagent("Build", "Review the merge", "working", 3),
+    ],
     end: "running",
     progress: {
       title: "Sync the list between two devices",
       now: "Task 5: merge two edits of one field",
       stage: "Build",
+      said: {
+        Proposal: "One list, on every device",
+        Questions: "3 answers: both edits are kept",
+        Views: "4 views, the history is new",
+        Spec: "Approved",
+        Plan: "9 tasks, the merge comes fifth",
+      },
+      artifacts: [
+        { target: "tries/two-devices.png", title: "Two devices at work", stage: "Build" },
+        { target: "tries/back-online.png", title: "After a lost connection", stage: "Build" },
+        { target: "crates/sync/src/merge.rs", title: "The rule of the merge", stage: "Build" },
+      ],
       ...since(98, 97, 80, 74, 56, 52),
       tasks: [
         "Keep a history of each change",
@@ -366,6 +423,59 @@ The server only passes the changes on. If it is away, both devices keep theirs a
           text: "Each row **measures itself again** on every frame. In a fast scroll, a row is drawn at its old place first, then at its new one.",
         },
       ],
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/search",
+    replies: ["The search compares letters as they are typed. I look at how the names are stored."],
+    commands: ['rg -n "fn matches" crates'],
+    end: "running",
+    progress: {
+      kind: "feedback",
+      title: "Search misses names with an accent",
+      now: "Looks for the cause",
+      where: "Web",
+      severity: "ordinary",
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/import",
+    replies: ["The import stops at the first empty line. I write the fix."],
+    commands: ["cargo nextest run -p import"],
+    end: "running",
+    progress: {
+      kind: "feedback",
+      title: "Import stops at an empty line",
+      now: "Writes the fix",
+      where: "Windows",
+      severity: "serious",
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/contrast",
+    replies: ["The grey of the dates was too light. Pull request 49 is merged."],
+    end: "completed",
+    progress: {
+      kind: "feedback",
+      title: "Dates are hard to read in the sun",
+      now: "Merged, pull request 49",
+      where: "iPhone",
+      severity: "minor",
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "Update the dependencies",
+    replies: ["14 are behind, and 3 of them change how they are called."],
+    commands: ["cargo update --dry-run"],
+    end: "running",
+    progress: {
+      kind: "job",
+      title: "Update the dependencies",
+      now: "Runs the tests with 14 new ones",
     },
   },
   {
