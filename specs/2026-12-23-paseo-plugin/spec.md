@@ -1,5 +1,5 @@
 ---
-status: awaiting-human
+status: approved
 revision: 1
 clarifications: 1
 risk-tier: high
@@ -8,9 +8,9 @@ plan-review: false
 
 # Spec: Paseo plugin
 
-> [!IMPORTANT]
+> [!NOTE]
 >
-> Spec to review, about 25 minutes.
+> Approved on 2026-12-23.
 >
 > - You approve the views as you saw them, built as a tested plugin in `paseo/`. The prototype's
 >   code is the start. The components and the board of proposals stay features of their own.
