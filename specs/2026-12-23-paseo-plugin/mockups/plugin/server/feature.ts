@@ -16,7 +16,7 @@ async function folderOf(cwd: string): Promise<string | null> {
     const root = await git("rev-parse", "--show-toplevel");
     const branch = await git("branch", "--show-current");
     if (!branch) return null;
-    for (const folder of [`specs/${branch}`, `specs/changes/${branch}`]) {
+    for (const folder of [`specs/${branch}`, `specs/changes/${branch.replace(/^change\//, "")}`]) {
       const found = await stat(join(root, folder)).catch(() => null);
       if (found?.isDirectory()) return folder;
     }

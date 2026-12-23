@@ -15,8 +15,11 @@ export const KIND: Record<Kind, { icon: string; word: string }> = {
   job: { icon: "CalendarClock", word: "Job" },
 };
 
+const kindOfFolder = (folder: string | undefined): Kind | undefined =>
+  folder === undefined ? undefined : folder.startsWith("specs/changes/") ? "change" : "feature";
+
 export const kindOf = (metadata: Metadata): Kind | undefined =>
-  readProgress(metadata).kind ?? (readFeature(metadata) ? "feature" : undefined);
+  readProgress(metadata).kind ?? kindOfFolder(readFeature(metadata)?.folder);
 
 /** These have more to show than their chat: their overview opens by itself. */
 export const opensOverview = (metadata: Metadata) => {
