@@ -71,6 +71,7 @@ chat, the inbox, and the overview. The answer joins the running turn.
 The overview's picture shows it: sessions under their project, and in a project, what needs you
 first, then stopped, ready, working, and nothing new.
 
+- **The line at the top** counts each state, and a press opens the next session of that state.
 - **The glow** stays, and breathes slowly, until you open the session. Nothing else moves: a session
   that works is still.
 - **The open session keeps its place** until you leave it, so no row slides away under your pointer.
@@ -127,4 +128,5 @@ fixed:
 - a session lost its highlight and its place in the list while its overview was in front;
 - code in a question's title and answers was drawn as plain words;
 - an answered question stood above a message not read yet;
+- a session that stopped with an error was not counted in the line at the top of the sidebar;
 - the glow hid the first letters of a title in the light theme.

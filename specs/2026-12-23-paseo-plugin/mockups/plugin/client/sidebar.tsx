@@ -122,15 +122,24 @@ function Counts({ view, asking }: { view: Props; asking: ReadonlySet<string> }) 
     orderBy: ["lastActivityAt", "asc"],
   });
   const { colors } = view.theme;
-  const [narrow, setNarrow] = useState(false);
+  const [width, setWidth] = useState(320);
   const words: Partial<Record<State, (count: number) => string>> = {
     needs: (count) => (count === 1 ? "1 needs you" : `${count} need you`),
+    failed: (count) => `${count} stopped`,
     ready: (count) => `${count} ready`,
     working: (count) => `${count} working`,
   };
+  // "working" asks for nothing: it gives up its word first, then its place. "need you" keeps both.
+  const all = (["needs", "failed", "ready", "working"] as const).flatMap((state) => {
+    const items = groups.find((group) => group.key === state)?.items ?? [];
+    return items.length ? [{ state, items }] : [];
+  });
+  const each = width / Math.max(all.length, 1);
+  const counted = each < 56 ? all.filter(({ state }) => state !== "working") : all;
+  const bare = (state: State) => (state === "working" ? each < 89 : state !== "needs" && each < 76);
   return (
     <View
-      onLayout={(event) => setNarrow(event.nativeEvent.layout.width < 240)}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       style={{
         flexDirection: "row",
         gap: 4,
@@ -139,9 +148,7 @@ function Counts({ view, asking }: { view: Props; asking: ReadonlySet<string> }) 
         paddingBottom: 8,
       }}
     >
-      {(["needs", "ready", "working"] as const).map((state) => {
-        const items = groups.find((group) => group.key === state)?.items ?? [];
-        if (!items.length) return null;
+      {counted.map(({ state, items }) => {
         const label = words[state]!(items.length);
         const at = items.findIndex((agent) => agent.key === view.active.agent?.key);
         return (
@@ -181,7 +188,7 @@ function Counts({ view, asking }: { view: Props; asking: ReadonlySet<string> }) 
                 lineHeight: 16,
               }}
             >
-              {narrow && state !== "needs" ? items.length : label}
+              {bare(state) ? items.length : label}
             </Text>
           </Pressable>
         );
