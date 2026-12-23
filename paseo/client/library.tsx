@@ -8,12 +8,12 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
-import { readItems } from "../shared/inbox";
-import { Heading } from "./heading";
-import { accentInk, type Press, thin, type } from "./look";
-import { Smooth } from "./smooth";
-import { mermaidIn } from "./diagram";
-import { blocks, plain } from "./blocks";
+import { readItems } from "../shared/inbox.ts";
+import { Heading } from "./heading.tsx";
+import { accentInk, type Press, thin, type } from "./look.ts";
+import { Smooth } from "./smooth.tsx";
+import { mermaidIn } from "./diagram.tsx";
+import { blocks, plain } from "./blocks.ts";
 
 interface Kept {
   kind: "file" | "link" | "diagram";

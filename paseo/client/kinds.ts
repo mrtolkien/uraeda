@@ -1,5 +1,5 @@
-import { readFeature } from "../shared/feature";
-import { type Kind, type Part, readProgress } from "../shared/progress";
+import { readFeature } from "../shared/feature.ts";
+import { type Kind, type Part, readProgress } from "../shared/progress.ts";
 
 type Metadata = Readonly<Record<string, unknown>>;
 

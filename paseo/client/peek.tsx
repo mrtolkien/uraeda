@@ -2,10 +2,10 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Text, View } from "react-native";
-import { peekFile, peekPull } from "../shared/reading";
-import { accentInk, inkColor, MONO, size, type Theme, thin, type } from "./look";
-import type { State } from "./state";
-import type { Named } from "./web";
+import { peekFile, peekPull } from "../shared/reading.ts";
+import { accentInk, inkColor, MONO, size, type Theme, thin, type } from "./look.ts";
+import type { State } from "./state.ts";
+import type { Named } from "./web.ts";
 
 const FILE = /^((?:[\w@.~-]+\/)*[\w@.-]+\.[a-z]\w{0,7})(?::(\d+))?(?:[:-]\d+)?$/i;
 const PULL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+$/;

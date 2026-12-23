@@ -2,8 +2,8 @@ import { usePaseo, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { View } from "react-native";
-import { Button } from "./controls";
-import type { Theme } from "./look";
+import { Button } from "./controls.tsx";
+import type { Theme } from "./look.ts";
 
 const FENCE = /^\s*(?:```|~~~)\s*(bash|sh|zsh|shell)\s*\n([\s\S]*?)\n\s*(?:```|~~~)\s*$/;
 /** The commands of a shell block, or null for any other text. */

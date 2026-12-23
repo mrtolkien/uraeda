@@ -1,8 +1,8 @@
 import type { PluginComposerPillItemProps } from "@getpaseo/plugin/client";
 import { useAgent, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useEffect } from "react";
-import { opensOverview } from "./kinds";
-import { remember, remembered } from "./web";
+import { opensOverview } from "./kinds.ts";
+import { remember, remembered } from "./web.ts";
 
 /**
  * Opens the overview as the first tab of a workspace that has more to show than its chat, once on each device: a tab that the

@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { ASK_TOOL, CLOSE_TOOL, MESSAGE_TOOL } from "../shared/inbox";
-import { TOOL } from "../shared/progress";
+import { ASK_TOOL, CLOSE_TOOL, MESSAGE_TOOL } from "../shared/inbox.ts";
+import { TOOL } from "../shared/progress.ts";
 
 /** Paseo's own server carries the tools of every plugin: only these four are let through. */
 const SERVER = "paseo";

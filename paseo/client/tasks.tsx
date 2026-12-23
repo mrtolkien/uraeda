@@ -1,9 +1,9 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { inkColor, type Press, thin, type Theme, type } from "./look";
-import { Marks } from "./marks";
-import { Smooth } from "./smooth";
+import { inkColor, type Press, thin, type Theme, type } from "./look.ts";
+import { Marks } from "./marks.tsx";
+import { Smooth } from "./smooth.tsx";
 
 /** How many of the tasks to come are shown: the rest is a count. */
 const AHEAD = 3;

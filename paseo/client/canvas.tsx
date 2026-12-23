@@ -2,10 +2,10 @@ import { type PluginAgentPanelProps, useWorkspaceLayout } from "@getpaseo/plugin
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useRef, useState } from "react";
 import { Animated, type ImageLoadEvent, Linking, Pressable, Text, View } from "react-native";
-import type { Subagent } from "../shared/flow";
-import type { Progress } from "../shared/progress";
-import { unmarked } from "./blocks";
-import { lasted } from "./kinds";
+import type { Subagent } from "../shared/flow.ts";
+import type { Progress } from "../shared/progress.ts";
+import { unmarked } from "./blocks.ts";
+import { lasted } from "./kinds.ts";
 import {
   accentInk,
   dotColor,
@@ -15,13 +15,13 @@ import {
   type Theme,
   thin,
   type,
-} from "./look";
-import { shapeOf } from "./picture";
-import { Smooth } from "./smooth";
-import type { State } from "./state";
-import { ALONE, type Made, type Mark, type Step, usePicture } from "./steps";
-import { Tasks } from "./tasks";
-import { reveal } from "./web";
+} from "./look.ts";
+import { shapeOf } from "./picture.ts";
+import { Smooth } from "./smooth.tsx";
+import type { State } from "./state.ts";
+import { ALONE, type Made, type Mark, type Step, usePicture } from "./steps.ts";
+import { Tasks } from "./tasks.tsx";
+import { reveal } from "./web.ts";
 
 interface Shared {
   agentId: string;

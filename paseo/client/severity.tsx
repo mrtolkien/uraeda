@@ -1,7 +1,7 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
-import type { Progress } from "../shared/progress";
-import { size, type Theme, type } from "./look";
+import type { Progress } from "../shared/progress.ts";
+import { size, type Theme, type } from "./look.ts";
 
 type Level = NonNullable<Progress["severity"]>;
 const LOOK: Record<Level, { icon: string; word: string }> = {

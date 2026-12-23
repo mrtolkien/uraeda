@@ -1,7 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { open, stat } from "node:fs/promises";
-import { readSubagents, type Subagent } from "../shared/flow";
-import { changeSubagents, heldPaseo, holdPaseo, type Paseo } from "./store";
+import { readSubagents, type Subagent } from "../shared/flow.ts";
+import { changeSubagents, heldPaseo, holdPaseo, type Paseo } from "./store.ts";
 
 interface Call {
   type: string;

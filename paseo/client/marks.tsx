@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import { MONO, thin, type Theme } from "./look";
+import { MONO, thin, type Theme } from "./look.ts";
 
 /** An agent's short line inside a `Text`: its code and bold are drawn, and nothing else is read. */
 export function Marks({ text, theme }: { text: string; theme: Theme }) {

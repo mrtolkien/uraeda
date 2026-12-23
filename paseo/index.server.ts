@@ -1,16 +1,16 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { allowOwnTools } from "./server/allow";
-import { markFeatures } from "./server/feature";
-import { answerFiles } from "./server/files";
-import { askTool, closeTool, INBOX_INSTRUCTIONS, messageTool } from "./server/inbox";
-import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress";
-import { answerReading } from "./server/reading";
-import { answerReports } from "./server/report";
-import { COMMAND, followScripts, SCRIPT } from "./server/script";
-import { holdPaseo } from "./server/store";
-import { recordSubagents } from "./server/subagents";
-import { comments, keepSent, SENT } from "./shared/comment";
-import { hello } from "./shared/hello";
+import { allowOwnTools } from "./server/allow.ts";
+import { markFeatures } from "./server/feature.ts";
+import { answerFiles } from "./server/files.ts";
+import { askTool, closeTool, INBOX_INSTRUCTIONS, messageTool } from "./server/inbox.ts";
+import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress.ts";
+import { answerReading } from "./server/reading.ts";
+import { answerReports } from "./server/report.ts";
+import { COMMAND, followScripts, SCRIPT } from "./server/script.ts";
+import { holdPaseo } from "./server/store.ts";
+import { recordSubagents } from "./server/subagents.ts";
+import { comments, keepSent, SENT } from "./shared/comment.ts";
+import { hello } from "./shared/hello.ts";
 
 export default function contribute(server: PluginServerContext) {
   allowOwnTools(server);

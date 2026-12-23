@@ -1,14 +1,14 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
-import { type Kind, type Progress, readProgress } from "../shared/progress";
-import { unmarked } from "./blocks";
-import { Dot } from "./dot";
-import { KIND, kindOf, over } from "./kinds";
-import { accentInk, dotColor, inkColor, type Theme, thin, type } from "./look";
-import { PartBar } from "./parts";
-import { Severity } from "./severity";
-import { linesOf, runs, stateOf, WORDS } from "./state";
+import { type Kind, type Progress, readProgress } from "../shared/progress.ts";
+import { unmarked } from "./blocks.ts";
+import { Dot } from "./dot.tsx";
+import { KIND, kindOf, over } from "./kinds.ts";
+import { accentInk, dotColor, inkColor, type Theme, thin, type } from "./look.ts";
+import { PartBar } from "./parts.tsx";
+import { Severity } from "./severity.tsx";
+import { linesOf, runs, stateOf, WORDS } from "./state.ts";
 
 /** What Paseo says of the workspace that a session runs in. */
 export interface Surroundings {

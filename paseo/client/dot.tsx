@@ -1,7 +1,7 @@
 import { View } from "react-native";
-import { Glow } from "./glow";
-import { dotColor, thin, type Theme } from "./look";
-import { WORDS, type State } from "./state";
+import { Glow } from "./glow.tsx";
+import { dotColor, thin, type Theme } from "./look.ts";
+import { WORDS, type State } from "./state.ts";
 
 const BOX = 16;
 const DOT = 8;

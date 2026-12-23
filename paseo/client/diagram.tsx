@@ -12,10 +12,10 @@ import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Image, PanResponder, Platform, Text, View } from "react-native";
 import { z } from "zod";
-import { drawDiagram } from "../shared/reading";
-import { IconButton } from "./controls";
-import { accentInk, dotColor, type Theme, thin, type } from "./look";
-import { onWheel } from "./web";
+import { drawDiagram } from "../shared/reading.ts";
+import { IconButton } from "./controls.tsx";
+import { accentInk, dotColor, type Theme, thin, type } from "./look.ts";
+import { onWheel } from "./web.ts";
 
 const NAMES: Record<string, string> = {
   architecture: "Architecture",

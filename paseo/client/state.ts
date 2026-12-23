@@ -1,6 +1,6 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
-import { newMessages, openQuestions, readRead } from "../shared/inbox";
-import { readProgress } from "../shared/progress";
+import { newMessages, openQuestions, readRead } from "../shared/inbox.ts";
+import { readProgress } from "../shared/progress.ts";
 
 export type State = "needs" | "ready" | "working" | "failed" | "quiet";
 export const WORDS: Record<State, string> = {

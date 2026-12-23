@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
-import { nativeDriver } from "./look";
+import { nativeDriver } from "./look.ts";
 
 /** The height of each row of a list, by its key. */
 export type Heights = Map<string, number>;

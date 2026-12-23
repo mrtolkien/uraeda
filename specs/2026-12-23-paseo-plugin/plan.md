@@ -160,19 +160,19 @@ ruling.
 - Produces: `just paseo`, which installs the lock file's packages when they changed, checks types
   and limits, and runs `paseo/tests/*.test.ts`
 
-- [ ] **Split first: the ten long functions**
+- [x] **Split first: the ten long functions**
 
 Each by what it draws, with nothing changed on screen. Its own commit:
 `refactor(paseo-plugin): split the long views`.
 
-- [ ] **Implement**
+- [x] **Implement**
 
 Types as strict as the prototype's check. The linter holds the three limits, unused code, and two
 boundaries, each with its fix in its message: no DOM outside `client/web.ts`, no import that Paseo
 refuses. `ready` runs `just paseo`. Imports name their file with its ending, so Node runs them as
 they are.
 
-- [ ] **Validate and commit**
+- [x] **Validate and commit**
 
 - Run: `just paseo`, `cargo nextest run -p uraeda-xtask`; break each limit and boundary once, and
   see it fail

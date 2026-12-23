@@ -7,9 +7,9 @@ import {
   type Role,
   roleOf,
   type Subagent,
-} from "../shared/flow";
-import type { Progress } from "../shared/progress";
-import { lasted } from "./kinds";
+} from "../shared/flow.ts";
+import type { Progress } from "../shared/progress.ts";
+import { lasted } from "./kinds.ts";
 
 /** What a step made, that the user can look at. */
 export interface Made {

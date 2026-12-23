@@ -3,13 +3,13 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
-import type { Kind } from "../shared/progress";
-import { readReport, readReportFile, type Report } from "../shared/report";
-import { Heading } from "./heading";
-import { accentInk, dotColor, inkColor, type Press, type Theme, thin, type } from "./look";
-import { shapeOf } from "./picture";
-import { Smooth } from "./smooth";
-import { playsVideo, Video } from "./web";
+import type { Kind } from "../shared/progress.ts";
+import { readReport, readReportFile, type Report } from "../shared/report.ts";
+import { Heading } from "./heading.tsx";
+import { accentInk, dotColor, inkColor, type Press, type Theme, thin, type } from "./look.ts";
+import { shapeOf } from "./picture.ts";
+import { Smooth } from "./smooth.tsx";
+import { playsVideo, Video } from "./web.ts";
 
 const TITLES: Partial<Record<Kind, { icon: string; title: string }>> = {
   feedback: { icon: "MessageSquareQuote", title: "What they reported" },

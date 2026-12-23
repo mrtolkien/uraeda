@@ -9,7 +9,7 @@ import {
   type TextInputKeyPressEventData,
   View,
 } from "react-native";
-import { type Press, size, type Theme } from "./look";
+import { type Press, size, type Theme } from "./look.ts";
 
 interface GrowingProps {
   theme: Theme;

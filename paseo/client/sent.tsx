@@ -1,9 +1,9 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { Text, View } from "react-native";
 import type { z } from "zod";
-import type { sentSchema } from "../shared/comment";
-import { plain } from "./blocks";
-import { size, thin } from "./look";
+import type { sentSchema } from "../shared/comment.ts";
+import { plain } from "./blocks.ts";
+import { size, thin } from "./look.ts";
 
 /** A sent message with comments, short: each passage in one line, and the words about it. */
 export function SentComments({

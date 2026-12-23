@@ -2,11 +2,11 @@ import type { PluginAgentPanelProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
-import type { Part } from "../shared/progress";
-import { lasted } from "./kinds";
-import { dotColor, inkColor, type Press, size, thin, type Theme, type } from "./look";
-import { Marks } from "./marks";
-import type { State } from "./state";
+import type { Part } from "../shared/progress.ts";
+import { lasted } from "./kinds.ts";
+import { dotColor, inkColor, type Press, size, thin, type Theme, type } from "./look.ts";
+import { Marks } from "./marks.tsx";
+import type { State } from "./state.ts";
 
 type PartState = Part["state"];
 const STATE: Record<PartState, State> = {

@@ -34,7 +34,7 @@ check:
 # --- Once, at the end of a feature --------------------------------------------------------------
 
 # The full pass: every check of the repository.
-ready: fmt-check lint specs test
+ready: fmt-check lint specs test paseo
 
 # --- The parts ----------------------------------------------------------------------------------
 
@@ -59,6 +59,14 @@ lint-workflows:
 # The Rust tests: all of them, or cargo-nextest's arguments, `just test -p uraeda-core`.
 test *args:
     {{ heavy }} cargo nextest run "$@"
+
+# The plugin for Paseo, in `paseo/`: its types, its limits and boundaries, and its tests. The npm
+# packages its lock file pins are installed when that file changed, and serve these checks alone.
+paseo:
+    cmp -s paseo/package-lock.json paseo/node_modules/.checked-lock || (cd paseo && npm ci --ignore-scripts --no-audit --no-fund --loglevel error && cp package-lock.json node_modules/.checked-lock)
+    cd paseo && node_modules/.bin/tsc
+    cd paseo && oxlint --deny-warnings --report-unused-disable-directives
+    {{ isolated }} node --test 'paseo/tests/*.test.ts'
 
 # `ura check` on the specs and on the skill's example, following their links.
 specs:

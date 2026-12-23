@@ -6,7 +6,7 @@ import type {
 import { execCommand } from "@getpaseo/plugin/server";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { FEATURE, readFeature } from "../shared/feature";
+import { FEATURE, readFeature } from "../shared/feature.ts";
 
 /** The folder of `specs/` that has the name of the checked out branch. */
 async function folderOf(cwd: string): Promise<string | null> {

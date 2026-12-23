@@ -4,11 +4,11 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { readProgress } from "../shared/progress";
-import { unmarked } from "./blocks";
-import { type Press, size, thin } from "./look";
-import { Smooth } from "./smooth";
-import { age } from "./state";
+import { readProgress } from "../shared/progress.ts";
+import { unmarked } from "./blocks.ts";
+import { type Press, size, thin } from "./look.ts";
+import { Smooth } from "./smooth.tsx";
+import { age } from "./state.ts";
 
 const STEP = 8;
 

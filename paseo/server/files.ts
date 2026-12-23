@@ -1,11 +1,11 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, extname, join, relative, resolve } from "node:path";
-import { readFeature } from "../shared/feature";
-import { readFiles, readPicture, type Role } from "../shared/flow";
-import { readProgress } from "../shared/progress";
-import { PICTURES } from "./report";
-import type { Paseo } from "./store";
+import { readFeature } from "../shared/feature.ts";
+import { readFiles, readPicture, type Role } from "../shared/flow.ts";
+import { readProgress } from "../shared/progress.ts";
+import { PICTURES } from "./report.ts";
+import type { Paseo } from "./store.ts";
 
 const LARGEST = 10_000_000;
 const isPicture = (path: string) => extname(path).toLowerCase() in PICTURES;

@@ -1,7 +1,7 @@
 import { useAgent, usePaseo } from "@getpaseo/plugin/client";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { INBOX, type Item, READ, type Read, readItems, readRead } from "../shared/inbox";
-import { message } from "./comments";
+import { INBOX, type Item, READ, type Read, readItems, readRead } from "../shared/inbox.ts";
+import { message } from "./comments.ts";
 
 export function useInbox(agentId: string) {
   const paseo = usePaseo();

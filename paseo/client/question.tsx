@@ -1,16 +1,16 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { Question as Asked } from "../shared/inbox";
-import { unmarked } from "./blocks";
-import { Button, Growing, hideKeyboard } from "./controls";
-import { type Entry, setPick, usePick } from "./inbox";
-import { Heading } from "./heading";
-import { accentInk, dotColor, inkColor, MONO, type Press, type Theme, thin, type } from "./look";
-import { Marks } from "./marks";
-import { Paragraphs } from "./reply";
-import { Sheet, useSheets } from "./sheet";
-import { Smooth } from "./smooth";
+import type { Question as Asked } from "../shared/inbox.ts";
+import { unmarked } from "./blocks.ts";
+import { Button, Growing, hideKeyboard } from "./controls.tsx";
+import { type Entry, setPick, usePick } from "./inbox.ts";
+import { Heading } from "./heading.tsx";
+import { accentInk, dotColor, inkColor, MONO, type Press, type Theme, thin, type } from "./look.ts";
+import { Marks } from "./marks.tsx";
+import { Paragraphs } from "./reply.tsx";
+import { Sheet, useSheets } from "./sheet.tsx";
+import { Smooth } from "./smooth.tsx";
 
 const letter = (index: number) => String.fromCharCode(65 + index);
 

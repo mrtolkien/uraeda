@@ -1,6 +1,6 @@
 import { Modal } from "@getpaseo/plugin/client/ui";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
-import { hideKeyboard } from "./controls";
+import { hideKeyboard } from "./controls.tsx";
 
 /** True in what is already a sheet, like the inbox on a phone: nothing opens a second one there. */
 export const InSheet = createContext(false);

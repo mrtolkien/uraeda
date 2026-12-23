@@ -6,13 +6,13 @@ import { useAgent, useComposers, useRpc, useWorkspace } from "@getpaseo/plugin/c
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Platform, Text, useWindowDimensions, View } from "react-native";
-import { comments as source, keepSent } from "../shared/comment";
-import { plain, plainLines } from "./blocks";
-import { attached, type Comment, setDraft, useComments, viewOf } from "./comments";
-import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls";
-import { Heading } from "./heading";
-import { accentInk, thin, type } from "./look";
-import { bringInView, lineWith, watchChips } from "./web";
+import { comments as source, keepSent } from "../shared/comment.ts";
+import { plain, plainLines } from "./blocks.ts";
+import { attached, type Comment, setDraft, useComments, viewOf } from "./comments.ts";
+import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
+import { Heading } from "./heading.tsx";
+import { accentInk, thin, type } from "./look.ts";
+import { bringInView, lineWith, watchChips } from "./web.ts";
 
 /** How many letters a chip shows: fewer when several share the line, and never a few alone. */
 const LONGEST = 28;

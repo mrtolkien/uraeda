@@ -1,7 +1,7 @@
 import { useAgent, usePaseo } from "@getpaseo/plugin/client";
 import { createContext, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
-import type { sentSchema } from "../shared/comment";
+import type { sentSchema } from "../shared/comment.ts";
 
 /** Kept on the agent: a comment written on the Mac is on the phone, and a restart keeps it. */
 const KEY = "uraeda.comments";

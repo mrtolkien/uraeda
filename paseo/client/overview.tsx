@@ -8,21 +8,21 @@ import {
 import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { type Progress, readProgress } from "../shared/progress";
-import { SessionCard } from "./card";
-import { Canvas, fitsFlat } from "./canvas";
-import { Heading } from "./heading";
-import { useInbox } from "./inbox";
-import { allOver, KIND, kindOf, over, partsTitle } from "./kinds";
-import { Library } from "./library";
-import { dotColor, type Theme, thin, type } from "./look";
-import { Marks } from "./marks";
-import { InboxPart } from "./messages";
-import { PartBoard } from "./parts";
-import { MinutePart, ReportPart } from "./report";
-import { useMinute } from "./sidebar";
-import { runs, stateOf } from "./state";
-import { ALONE, type Step, useSteps } from "./steps";
+import { type Progress, readProgress } from "../shared/progress.ts";
+import { SessionCard } from "./card.tsx";
+import { Canvas, fitsFlat } from "./canvas.tsx";
+import { Heading } from "./heading.tsx";
+import { useInbox } from "./inbox.ts";
+import { allOver, KIND, kindOf, over, partsTitle } from "./kinds.ts";
+import { Library } from "./library.tsx";
+import { dotColor, type Theme, thin, type } from "./look.ts";
+import { Marks } from "./marks.tsx";
+import { InboxPart } from "./messages.tsx";
+import { PartBoard } from "./parts.tsx";
+import { MinutePart, ReportPart } from "./report.tsx";
+import { useMinute } from "./sidebar.tsx";
+import { runs, stateOf } from "./state.ts";
+import { ALONE, type Step, useSteps } from "./steps.ts";
 
 /** From this width on, the inbox is beside the session's card. */
 const BESIDE = 900;

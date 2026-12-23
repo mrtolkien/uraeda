@@ -1,8 +1,8 @@
 import type { AgentToolContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
-import { readProgress } from "../shared/progress";
-import { readReport, readReportFile, type Report } from "../shared/report";
+import { readProgress } from "../shared/progress.ts";
+import { readReport, readReportFile, type Report } from "../shared/report.ts";
 
 export const PICTURES: Record<string, string> = {
   ".png": "image/png",

@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Platform, type PressableStateCallbackType } from "react-native";
-import { LATTE, MOCHA, PALETTES } from "./palettes";
-import type { State } from "./state";
+import { LATTE, MOCHA, PALETTES } from "./palettes.ts";
+import type { State } from "./state.ts";
 
 export type Theme = PluginTheme;
 

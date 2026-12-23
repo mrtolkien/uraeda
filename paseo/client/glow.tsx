@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Animated, Image } from "react-native";
-import { useBreath } from "./breath";
-import { GLOW, HALO } from "./glow-image";
-import { dotColor, type Theme } from "./look";
-import type { State } from "./state";
+import { useBreath } from "./breath.ts";
+import { GLOW, HALO } from "./glow-image.ts";
+import { dotColor, type Theme } from "./look.ts";
+import type { State } from "./state.ts";
 
 /** The light around the dot of what waits to be checked: it breathes, and fades out once checked. */
 export function Glow({ state, on, theme }: { state: State; on: boolean; theme: Theme }) {

@@ -11,7 +11,7 @@ import {
   messageInput,
   openQuestions,
   readItems,
-} from "../shared/inbox";
+} from "../shared/inbox.ts";
 
 export const INBOX_INSTRUCTIONS = `The session has an inbox, which the user reads at any time, also while your turn runs. Your own words between commands scroll away: write them as you always do, and put in the inbox what the user must not miss.
 - ${MESSAGE_TOOL}: the answer to a question they asked together with some work, as soon as you know it, or a finding that could change what they want. Never progress. Do not repeat it in your last reply.

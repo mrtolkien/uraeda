@@ -95,7 +95,14 @@ fn run_commands(workflow: &str) -> Vec<String> {
 fn ready_runs_every_check_and_ci_runs_ready() {
     let recipes = recipes(&read("justfile"));
     let ready = runs(&recipes, "ready");
-    let checks = ["fmt-check", "lint", "lint-workflows", "specs", "test"];
+    let checks = [
+        "fmt-check",
+        "lint",
+        "lint-workflows",
+        "specs",
+        "test",
+        "paseo",
+    ];
     for check in checks {
         assert!(ready.contains(check), "`just ready` does not run `{check}`");
     }
@@ -212,10 +219,15 @@ fn every_library_crate_turns_its_doctests_off() {
     assert!(libraries >= 4, "the crates were not read: {libraries}");
 }
 
-/// Whether a recipe's line runs the Rust tests.
+/// Whether a recipe's line runs tests: the Rust ones, or those of the plugin for Paseo.
 fn runs_tests(line: &str) -> bool {
-    let rust = ["cargo nextest", "cargo test", "cargo llvm-cov nextest"];
-    rust.iter().any(|runner| line.contains(runner))
+    let runners = [
+        "cargo nextest",
+        "cargo test",
+        "cargo llvm-cov nextest",
+        "node --test",
+    ];
+    runners.iter().any(|runner| line.contains(runner))
 }
 
 // Ruling R356: a run that is not a person's use of `ura` has data, configuration, cache, and
@@ -234,7 +246,7 @@ fn every_recipe_that_runs_tests_is_isolated_and_the_heavy_ones_take_a_slot() {
             );
         }
     }
-    assert!(seen >= 4, "the recipes' test lines were not read: {seen}");
+    assert!(seen >= 5, "the recipes' test lines were not read: {seen}");
     let heavy = [
         ("lint", "cargo clippy"),
         ("test", "cargo nextest"),

@@ -2,8 +2,8 @@ import { type FSWatcher, watch } from "node:fs";
 import { chmod, mkdir, open, readdir, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { KINDS, mergeParts, partInput, type Progress } from "../shared/progress";
-import { changeProgress, heldPaseo } from "./store";
+import { KINDS, mergeParts, partInput, type Progress } from "../shared/progress.ts";
+import { changeProgress, heldPaseo } from "./store.ts";
 
 /** A script finds the command here: `"${URAEDA_PROGRESS:-true}" Android working "Builds"`. */
 export const COMMAND = "URAEDA_PROGRESS";

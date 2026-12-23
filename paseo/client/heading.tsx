@@ -1,7 +1,7 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
-import { accentInk, type Theme, type } from "./look";
+import { accentInk, type Theme, type } from "./look.ts";
 
 /** A part of a view: its icon and its size say that something new starts. */
 export function Heading({

@@ -1,7 +1,7 @@
 import type { AgentToolContext } from "@getpaseo/plugin/server";
-import { readFeature } from "../shared/feature";
-import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow";
-import { type Progress, PROGRESS, readProgress } from "../shared/progress";
+import { readFeature } from "../shared/feature.ts";
+import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow.ts";
+import { type Progress, PROGRESS, readProgress } from "../shared/progress.ts";
 
 export type Paseo = AgentToolContext["paseo"];
 type Metadata = Readonly<Record<string, unknown>>;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing } from "react-native";
-import { nativeDriver } from "./look";
+import { nativeDriver } from "./look.ts";
 
 /** One breath, from full light down to half and back, ends where it starts: the loop never jumps. */
 const BREATH = 3200;
@@ -46,7 +46,6 @@ export function useBreath(on: boolean, gone?: () => void) {
       run?.stop();
     };
     // `gone` runs once at the end of a light, and may be a new function at each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [light, breath, on]);
   return shown;
 }

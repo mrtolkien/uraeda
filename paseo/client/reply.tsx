@@ -12,7 +12,7 @@ import {
 } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
-import { type Block, blocks, plain, plainLines } from "./blocks";
+import { type Block, blocks, plain, plainLines } from "./blocks.ts";
 import {
   type Comment,
   type Draft,
@@ -23,15 +23,15 @@ import {
   setDraft,
   useComments,
   useDrafts,
-} from "./comments";
-import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls";
-import { Diagram, mermaidIn } from "./diagram";
-import { accentInk, type Press, size, type Theme, thin, type } from "./look";
-import { canPeek, Peek } from "./peek";
-import { Sheet, useSheets } from "./sheet";
-import { Smooth } from "./smooth";
-import { RunInTerminal } from "./terminal";
-import { type Named, namedUnder, selectedIn } from "./web";
+} from "./comments.ts";
+import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
+import { Diagram, mermaidIn } from "./diagram.tsx";
+import { accentInk, type Press, size, type Theme, thin, type } from "./look.ts";
+import { canPeek, Peek } from "./peek.tsx";
+import { Sheet, useSheets } from "./sheet.tsx";
+import { Smooth } from "./smooth.tsx";
+import { RunInTerminal } from "./terminal.tsx";
+import { type Named, namedUnder, selectedIn } from "./web.ts";
 
 export const replySchema = z.object({
   text: z.string(),

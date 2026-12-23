@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { stageProvider } from "./server/provider";
-import { SCENES } from "./server/scenes";
+import { stageProvider } from "./server/provider.ts";
+import { SCENES } from "./server/scenes.ts";
 
 export default function contribute(server: PluginServerContext) {
   server.registerProvider(stageProvider());

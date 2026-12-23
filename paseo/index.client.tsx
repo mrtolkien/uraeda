@@ -1,18 +1,18 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { CommentChips } from "./client/chips";
-import { readMessage } from "./client/comments";
-import { DiagramPanel, diagramParams } from "./client/diagram";
-import { FirstTab } from "./client/first-tab";
-import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages";
-import { Overview, ProgressPill } from "./client/overview";
-import { PALETTES } from "./client/palettes";
-import { commentOnSelection, Reply, replySchema } from "./client/reply";
-import { SentComments } from "./client/sent";
-import { Sessions } from "./client/sidebar";
-import { comments, SENT, sentSchema } from "./shared/comment";
-import { hello } from "./shared/hello";
-import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox";
-import { TOOL } from "./shared/progress";
+import { CommentChips } from "./client/chips.tsx";
+import { readMessage } from "./client/comments.ts";
+import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
+import { FirstTab } from "./client/first-tab.tsx";
+import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
+import { Overview, ProgressPill } from "./client/overview.tsx";
+import { PALETTES } from "./client/palettes.ts";
+import { commentOnSelection, Reply, replySchema } from "./client/reply.tsx";
+import { SentComments } from "./client/sent.tsx";
+import { Sessions } from "./client/sidebar.tsx";
+import { comments, SENT, sentSchema } from "./shared/comment.ts";
+import { hello } from "./shared/hello.ts";
+import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
+import { TOOL } from "./shared/progress.ts";
 
 export default function contribute(client: PluginClientContext) {
   client.rpc(hello, {}).catch((error) => console.error("The plugin was not greeted", error));

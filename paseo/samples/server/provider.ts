@@ -11,7 +11,7 @@ import {
   type ProviderRegistration,
   type ProviderSessionConfig,
 } from "@getpaseo/plugin/server/provider";
-import { type Scene, SCENES } from "./scenes";
+import { type Scene, SCENES } from "./scenes.ts";
 
 const CAPABILITIES = [
   "prompt.message",
