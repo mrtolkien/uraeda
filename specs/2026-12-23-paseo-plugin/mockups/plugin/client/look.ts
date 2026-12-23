@@ -1,24 +1,29 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Platform, type PressableStateCallbackType } from "react-native";
+import { LATTE, MOCHA, PALETTES } from "./palettes";
 import type { State } from "./state";
 
 export type Theme = PluginTheme;
-
-/** Paseo's own colours for a session's dot, which a plugin's theme leaves out. */
-const DOTS = {
-  dark: { needs: "#db932e", ready: "#35c264", working: "#5caaf6", failed: "#f7796d" },
-  light: { needs: "#b37824", ready: "#299f51", working: "#268ae0", failed: "#f12e2f" },
-};
 
 export function isDark(theme: Theme): boolean {
   const [red = 0, green = 0, blue = 0] = channels(theme.colors.surface0) ?? [];
   return red * 0.3 + green * 0.6 + blue * 0.1 < 128;
 }
 
+/** A state's colour: the active theme's when it is one of ours, or else Catppuccin's. */
 export function dotColor(theme: Theme, state: State): string {
-  return state === "quiet"
-    ? theme.colors.foregroundMuted
-    : DOTS[isDark(theme) ? "dark" : "light"][state];
+  if (state === "quiet") return theme.colors.foregroundMuted;
+  const surface = channels(theme.colors.surface0)?.join();
+  const own = PALETTES.find((palette) => channels(palette.colors.background)?.join() === surface);
+  return (own ?? (isDark(theme) ? MOCHA : LATTE)).status[state];
+}
+
+/** The same colour for words: on a light theme it is darkened, so that small text can be read. */
+export function inkColor(theme: Theme, state: State): string {
+  const color = dotColor(theme, state);
+  if (state === "quiet" || isDark(theme)) return color;
+  const from = channels(color);
+  return from ? `rgb(${from.map((part) => Math.round(part * 0.66)).join(", ")})` : color;
 }
 
 /** A colour of the theme, thinned. Themes give hex or rgb: anything else stays as it is. */

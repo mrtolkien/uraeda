@@ -240,7 +240,7 @@ function openSession(
 async function promptSession(
   input: Extract<ProviderInput, { type: "session.prompt" }>,
   state: ExampleState,
-): void {
+): Promise<void> {
   const session = requireSession(state, input.sessionId);
   if (input.prompt.delivery === "steer") {
     if (!session.activeTurnId) {
@@ -326,19 +326,6 @@ async function promptSession(
       detail: { type: "unknown", input: {}, output: "Shown." },
     },
   });
-  const words = reply.split(/(?<= )/);
-  for (let i = 12; i < words.length + 12; i += 12) {
-    state.emit({
-      type: "timeline.item",
-      sessionId: input.sessionId,
-      item: {
-        type: "assistant_message",
-        id: `assistant-${session.turn}`,
-        text: words.slice(0, i).join(""),
-      },
-    });
-    await new Promise((resolve) => setTimeout(resolve, 60));
-  }
   const call = (id: string, name: string, detail: object) =>
     state.emit({
       type: "timeline.item",
@@ -353,16 +340,38 @@ async function promptSession(
         detail,
       } as never,
     });
-  scene?.messages?.forEach(({ about, message }, index) => {
-    call(`message-${index}`, "send_user_message", {
-      type: "unknown",
-      input: { about, message },
-      output: "The user sees it.",
+  const fillInbox = () =>
+    scene?.inbox?.forEach(({ hoursAgo: _, ...input }, index) => {
+      call(`inbox-${index}`, "question" in input ? "ask_user_question" : "send_user_message", {
+        type: "unknown",
+        input,
+        output: "It is in the inbox.",
+      });
+      scene.commands?.forEach((command, at) =>
+        call(`command-${index}-${at}`, "Shell", {
+          type: "shell",
+          command,
+          output: "",
+          exitCode: 0,
+        }),
+      );
     });
-    scene.commands?.forEach((command, at) =>
-      call(`command-${index}-${at}`, "Shell", { type: "shell", command, output: "", exitCode: 0 }),
-    );
-  });
+  // A finished session ends with its reply, and a running one goes on after it.
+  if (scene?.end === "completed") fillInbox();
+  const words = reply.split(/(?<= )/);
+  for (let i = 12; i < words.length + 12; i += 12) {
+    state.emit({
+      type: "timeline.item",
+      sessionId: input.sessionId,
+      item: {
+        type: "assistant_message",
+        id: `assistant-${session.turn}`,
+        text: words.slice(0, i).join(""),
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  }
+  if (scene?.end !== "completed") fillInbox();
   if (scene?.end === "running") return;
   if (scene?.end === "permission") {
     state.emit({

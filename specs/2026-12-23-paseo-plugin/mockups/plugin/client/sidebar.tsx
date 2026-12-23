@@ -11,13 +11,17 @@ import {
 import { Icon, ProjectIcon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { AppState, Pressable, Text, View } from "react-native";
+import { READ, readRead } from "../shared/inbox";
+import { Archived } from "./archived";
 import { unmarked } from "./blocks";
+import { Button } from "./controls";
 import { Dot } from "./dot";
-import { type Press, size, dotColor, thin } from "./look";
-import { Button } from "./reply";
+import { Glow } from "./glow";
+import { dotColor, inkColor, type Press, size, thin } from "./look";
+import { Slide } from "./slide";
 import { Smooth } from "./smooth";
-import { age, linesOf, type State, stateOf, unseenOf, WORDS } from "./state";
+import { age, linesOf, rankOf, runs, type State, stateOf, unchecked, WORDS } from "./state";
 
 type Props = PluginSidebarViewProps;
 const shown = (agent: PluginAgentSnapshot) => !agent.background && !agent.parentAgent;
@@ -26,19 +30,22 @@ function useAsking(): ReadonlySet<string> {
   const asking = useWorkspaces({ where: (workspace) => workspace.indicator === "needs_input" });
   return useMemo(() => new Set(asking.map((workspace) => workspace.key)), [asking]);
 }
+/** Paseo names no agent while another tab is in front, such as the overview: its workspace then counts. */
+const isOpen = ({ active }: Props, { ref, workspace }: PluginAgentSnapshot) =>
+  active.agent ? active.agent.key === ref.key : active.workspace?.key === workspace.key;
 const stateWith = (asking: ReadonlySet<string>) => (agent: PluginAgentSnapshot) =>
   stateOf(agent, asking.has(agent.workspace.key));
-const ORDER: readonly State[] = ["needs", "ready", "failed", "working", "quiet"];
 
-/** Sessions under their project, newest first. A row never moves because its state changed. */
-export function SessionsByProject(view: Props) {
+/** Sessions under their project. In a project, what waits for the user is at the top. */
+export function Sessions(view: Props) {
   const groups = useWorkspaces({
     orderBy: ["createdAt", "desc"],
     groupBy: (workspace) => workspace.projectId ?? workspace.directory,
   });
+  const asking = useAsking();
   return (
     <View style={{ flex: 1 }}>
-      <Counts view={view} />
+      <Counts view={view} asking={asking} />
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: view.layout.compact ? 96 : 12 }}
@@ -47,54 +54,47 @@ export function SessionsByProject(view: Props) {
         {groups.map((group) => (
           <View key={group.key} style={{ paddingBottom: 12 }}>
             {group.items[0] ? <ProjectHead first={group.items[0]} view={view} /> : null}
-            {group.items.map((workspace) => (
-              <WorkspaceRows key={workspace.key} workspace={workspace} view={view} />
-            ))}
+            <ProjectRows workspaces={group.items} asking={asking} view={view} />
           </View>
         ))}
+        <Archived view={view} active={groups.reduce((sum, group) => sum + group.items.length, 0)} />
       </ScrollView>
     </View>
   );
 }
 
-/** The same rows, gathered by what they want from the user. */
-export function SessionsByState(view: Props) {
-  const asking = useAsking();
-  const groups = useAgents({
-    where: shown,
-    groupBy: stateWith(asking),
-    orderBy: ["lastActivityAt", "desc"],
+function ProjectRows({
+  workspaces,
+  asking,
+  view,
+}: {
+  workspaces: readonly WorkspaceRef[];
+  asking: ReadonlySet<string>;
+  view: Props;
+}) {
+  const keys = useMemo(() => new Set(workspaces.map((workspace) => workspace.key)), [workspaces]);
+  const [places] = useState(() => new Map<string, number>());
+  // The open session keeps its place: a row that you press never slides away under the pointer.
+  const place = (agent: PluginAgentSnapshot) => {
+    const { key } = agent.ref;
+    if (!isOpen(view, agent) || !places.has(key)) places.set(key, rankOf(stateWith(asking)(agent)));
+    return places.get(key) ?? 0;
+  };
+  const agents = useAgents({
+    where: (agent) => shown(agent) && keys.has(agent.workspace.key),
+    orderBy: (a, b) => place(a) - place(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
   });
-  const { colors } = view.theme;
   return (
-    <ScrollView
-      style={{ flex: 1 }}
-      contentContainerStyle={{ paddingBottom: view.layout.compact ? 96 : 12 }}
-    >
-      {groups.length ? null : <NoSession view={view} />}
-      {ORDER.map((state) => {
-        const items = groups.find((group) => group.key === state)?.items ?? [];
-        return items.length ? (
-          <View key={state} style={{ paddingBottom: 12 }}>
-            <Text
-              accessibilityRole="header"
-              style={{
-                color: colors.foregroundMuted,
-                fontSize: size(view.theme).small,
-                lineHeight: 16,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-              }}
-            >
-              {WORDS[state]} {items.length}
-            </Text>
-            {items.map((agent) => (
-              <SessionRow key={agent.key} agent={agent} view={view} withProject />
-            ))}
-          </View>
-        ) : null;
-      })}
-    </ScrollView>
+    <Smooth>
+      {agents.map((agent, index) => (
+        <Slide key={agent.key} at={index}>
+          <SessionRow agent={agent} view={view} />
+        </Slide>
+      ))}
+      {workspaces.map((workspace) => (
+        <EmptyRow key={workspace.key} workspace={workspace} view={view} />
+      ))}
+    </Smooth>
   );
 }
 
@@ -115,15 +115,10 @@ function NoSession({ view }: { view: Props }) {
 }
 
 /** What waits, in one line. A press opens the next session of that state, and the next one after it. */
-function Counts({ view }: { view: Props }) {
-  const asking = useAsking();
+function Counts({ view, asking }: { view: Props; asking: ReadonlySet<string> }) {
   const groups = useAgents({
     where: shown,
-    // A message sent during a turn waits to be read, as a finished session does.
-    groupBy: (agent) => {
-      const state = stateWith(asking)(agent);
-      return state === "working" && unseenOf(agent) ? "ready" : state;
-    },
+    groupBy: stateWith(asking),
     orderBy: ["lastActivityAt", "asc"],
   });
   const { colors } = view.theme;
@@ -289,18 +284,13 @@ function IconButton({
   );
 }
 
-function WorkspaceRows({ workspace, view }: { workspace: WorkspaceRef; view: Props }) {
-  const agents = useAgents({
-    where: (agent) => shown(agent) && agent.workspace.key === workspace.key,
-    orderBy: "createdAt",
-  });
-  if (!agents.length) return <EmptyRow workspace={workspace} view={view} />;
-  return agents.map((agent) => <SessionRow key={agent.key} agent={agent} view={view} />);
-}
-
 /** A workspace with no session, such as a terminal alone: it must stay in reach. */
 function EmptyRow({ workspace, view }: { workspace: WorkspaceRef; view: Props }) {
   const name = useWorkspace(workspace, (item) => item.title ?? item.name);
+  const agents = useAgents({
+    where: (agent) => shown(agent) && agent.workspace.key === workspace.key,
+  });
+  if (agents.length) return null;
   return (
     <Row
       view={view}
@@ -315,47 +305,51 @@ function EmptyRow({ workspace, view }: { workspace: WorkspaceRef; view: Props })
   );
 }
 
-function SessionRow({
-  agent: ref,
-  view,
-  withProject,
-}: {
-  agent: AgentRef;
-  view: Props;
-  withProject?: boolean;
-}) {
+function SessionRow({ agent: ref, view }: { agent: AgentRef; view: Props }) {
   const agent = useAgent(ref);
-  return agent ? <FilledRow agent={agent} view={view} withProject={withProject} /> : null;
+  return agent ? <FilledRow agent={agent} view={view} /> : null;
 }
 
-function FilledRow({
-  agent,
-  view,
-  withProject,
-}: {
-  agent: PluginAgentSnapshot;
-  view: Props;
-  withProject?: boolean;
-}) {
-  const project = useWorkspace(agent.workspace, (workspace) => workspace.projectDisplayName);
-  const asks =
-    useWorkspace(agent.workspace, (workspace) => workspace.indicator === "needs_input") ?? false;
+function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props }) {
+  const paseo = usePaseo();
+  const around = useWorkspace(agent.workspace, (workspace) => ({
+    asks: workspace.indicator === "needs_input",
+    since: workspace.statusEnteredAt,
+  })) ?? { asks: false, since: null };
   const now = useMinute();
-  const lines = linesOf(agent, asks);
-  const from = withProject && project ? `${project} · ` : "";
+  const lines = linesOf(agent, around.asks);
+  const active = isOpen(view, agent);
+  const waits = unchecked(agent, around);
+  // Opening the session is the check: its glow goes, on every device.
+  useEffect(() => {
+    if (!active || !waits) return;
+    const check = () => {
+      if (AppState.currentState !== "active") return;
+      const read = readRead(agent.metadata);
+      void paseo.agents
+        .ref(agent.ref)
+        .setMetadata({ [READ]: { ...read, checked: new Date().toISOString() } });
+    };
+    const timer = setTimeout(check, 400);
+    const back = AppState.addEventListener("change", check);
+    return () => {
+      clearTimeout(timer);
+      back.remove();
+    };
+  }, [active, agent.metadata, agent.ref, paseo, waits]);
   return (
     <Row
       view={view}
       state={lines.state}
       title={lines.title}
-      unseen={lines.unseen && from + lines.unseen}
-      now={from + lines.now}
+      now={lines.now}
       quiet={!lines.said}
-      fraction={lines.fraction}
+      live={runs(agent)}
+      glows={waits && !active}
       done={lines.done}
       total={lines.total}
       age={age(agent.lastActivityAt, now)}
-      active={view.active.agent?.key === agent.ref.key}
+      active={active}
       onPress={() => view.navigation.openAgent(agent.ref)}
       workspace={agent.workspace}
     />
@@ -367,10 +361,9 @@ interface RowProps {
   state: State;
   title: string;
   now: string;
-  /** What a message sent during the turn is about, until it is seen. */
-  unseen?: string | null;
   quiet?: boolean;
-  fraction?: string | null;
+  live?: boolean;
+  glows?: boolean;
   done?: number;
   total?: number;
   age?: string;
@@ -385,9 +378,9 @@ function Row({
   state,
   title,
   now,
-  unseen,
   quiet,
-  fraction,
+  live = false,
+  glows = false,
   done = 0,
   total = 0,
   age: since,
@@ -408,7 +401,8 @@ function Row({
       setRefused(error instanceof Error ? error.message : String(error));
     }
   };
-  const wants = state === "needs" || state === "failed";
+  const building = total > 0 && done < total;
+  const calls = state === "needs" || state === "ready" || state === "failed";
   const strong = state !== "quiet" || active;
   const more = view.layout.compact ? 1 : 0;
   const line = {
@@ -422,10 +416,13 @@ function Row({
       onPointerLeave={() => setOver(false)}
       style={{ paddingHorizontal: 6, paddingBottom: 2 }}
     >
+      <View style={{ position: "absolute", left: 6, right: 6, top: 0, bottom: 2 }}>
+        <Glow state={state} on={glows} theme={view.theme} />
+      </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${WORDS[state]}: ${unseen ? `For you: ${unseen}` : now}`}
-        accessibilityState={{ selected: active }}
+        accessibilityLabel={`${title}. ${WORDS[state]}: ${now}`}
+        aria-selected={active}
         onPress={onPress}
         style={{
           flexDirection: "row",
@@ -441,7 +438,7 @@ function Row({
         }}
       >
         <View style={{ paddingTop: 2 }}>
-          <Dot state={state} theme={view.theme} unseen={Boolean(unseen)} />
+          <Dot state={state} theme={view.theme} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
@@ -471,25 +468,16 @@ function Row({
               style={{
                 ...line,
                 flex: 1,
-                color:
-                  state === "needs"
-                    ? colors.statusWarning
-                    : state === "failed"
-                      ? colors.statusDanger
-                      : unseen
-                        ? dotColor(view.theme, "ready")
-                        : colors.foregroundMuted,
+                color: inkColor(view.theme, calls ? state : "quiet"),
               }}
             >
-              {unmarked(unseen ?? now)}
+              {unmarked(now)}
             </Text>
-            {fraction && !wants ? (
-              <Text style={{ ...line, color: colors.foregroundMuted }}>{fraction}</Text>
+            {building ? (
+              <Text style={{ ...line, color: colors.foregroundMuted }}>{`${done}/${total}`}</Text>
             ) : null}
           </View>
-          {fraction ? (
-            <Track done={done} total={total} live={state === "working"} view={view} />
-          ) : null}
+          {building ? <Track done={done} total={total} live={live} view={view} /> : null}
         </View>
       </Pressable>
       {over && !view.layout.compact ? (
@@ -564,7 +552,7 @@ function Track({
   );
 }
 
-function useMinute(): number {
+export function useMinute(): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);

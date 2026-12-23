@@ -1,9 +1,8 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
-import { Icon, Markdown, TextInput } from "@getpaseo/plugin/client/ui";
+import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import { useMemo, useState } from "react";
 import {
   type NativeSyntheticEvent,
-  Platform,
   Pressable,
   Text,
   type TextInputKeyPressEventData,
@@ -13,6 +12,7 @@ import { z } from "zod";
 import { type Block, blocks, plain } from "./blocks";
 import { type Comment, type Draft, draftAt, setDraft, useComments, useDrafts } from "./comments";
 import { type Press, size, thin, type Theme } from "./look";
+import { Button, Growing, IconButton } from "./controls";
 import { Smooth } from "./smooth";
 
 export const replySchema = z.object({ text: z.string(), phase: z.enum(["streaming", "complete"]) });
@@ -322,13 +322,7 @@ function Field({ theme, compact, words, off, change, close }: FieldProps) {
       close("keep");
     }
   };
-  const { small, base } = size(theme);
-  const type = {
-    padding: 12,
-    paddingBottom: 4,
-    fontSize: compact ? 16 : base,
-    lineHeight: compact ? 23 : 21,
-  };
+  const { small } = size(theme);
   return (
     <View style={{ paddingTop: 8 }}>
       <View
@@ -339,32 +333,16 @@ function Field({ theme, compact, words, off, change, close }: FieldProps) {
           backgroundColor: colors.surface1,
         }}
       >
-        <View style={{ minHeight: 64 }}>
-          {/* The same words, unseen, give the field its height: it grows and never scrolls. */}
-          <Text aria-hidden style={{ ...type, opacity: 0 }}>{`${words}\u200b`}</Text>
-          <TextInput
-            autoFocus
-            multiline
-            scrollEnabled={false}
-            accessibilityLabel="Your comment"
-            value={words}
-            onChangeText={change}
-            onKeyPress={press}
-            placeholder="Write a comment"
-            placeholderTextColor={colors.foregroundMuted}
-            style={{
-              ...type,
-              position: "absolute",
-              left: 0,
-              right: 0,
-              top: 0,
-              bottom: 0,
-              color: colors.foreground,
-              textAlignVertical: "top",
-              ...(Platform.OS === "web" ? { outlineWidth: 0, overflow: "hidden" } : {}),
-            }}
-          />
-        </View>
+        <Growing
+          autoFocus
+          theme={theme}
+          compact={compact}
+          label="Your comment"
+          placeholder="Write a comment"
+          words={words}
+          change={change}
+          press={press}
+        />
         <View
           style={{
             flexDirection: "row",
@@ -393,81 +371,5 @@ function Field({ theme, compact, words, off, change, close }: FieldProps) {
         </View>
       </View>
     </View>
-  );
-}
-
-function IconButton({
-  icon,
-  label,
-  theme,
-  onPress,
-}: {
-  icon: string;
-  label: string;
-  theme: Theme;
-  onPress(): void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={8}
-      onPress={onPress}
-      style={({ hovered }: Press) => ({
-        width: 28,
-        height: 28,
-        borderRadius: 6,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: hovered ? theme.colors.surface2 : "transparent",
-      })}
-    >
-      <Icon name={icon} size={14} color={theme.colors.foregroundMuted} />
-    </Pressable>
-  );
-}
-
-export function Button({
-  label,
-  icon,
-  theme,
-  strong,
-  tall,
-  off,
-  onPress,
-}: {
-  label: string;
-  icon?: string;
-  theme: Theme;
-  strong?: boolean;
-  tall?: boolean;
-  off?: boolean;
-  onPress(): void;
-}) {
-  const { colors } = theme;
-  const ink = strong ? colors.accentForeground : colors.foreground;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={off}
-      onPress={onPress}
-      style={({ hovered }: Press) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        height: tall ? 40 : 28,
-        paddingHorizontal: 12,
-        borderRadius: 7,
-        borderWidth: strong ? 0 : 1,
-        borderColor: colors.border,
-        opacity: off ? 0.45 : 1,
-        backgroundColor: strong ? colors.accent : hovered ? colors.surface2 : "transparent",
-      })}
-    >
-      {icon ? <Icon name={icon} size={15} color={ink} /> : null}
-      <Text style={{ color: ink, fontSize: size(theme).small + 1, fontWeight: "500" }}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }

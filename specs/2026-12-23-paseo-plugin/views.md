@@ -6,24 +6,26 @@ status: awaiting-human
 
 > [!IMPORTANT]
 >
-> Views to look at, about 10 minutes.
+> Views to look at again, about 10 minutes: they hold your first pass of comments.
 >
-> - **Messages during a turn**, the one you asked for on 2026-12-23: the agent calls
->   `send_user_message`, you get a green card, a notification, and a green row in the sidebar.
-> - **A question no longer waits for the turn's end**: the agent asks at once, and goes on with the
->   work that does not depend on your answer.
-> - **What you send joins the running turn**, a comment or an answer, instead of waiting for its end
->   or stopping it.
-> - **The sidebar by project, or by state**: one variant is open, and I would keep "by project".
-> - **Not seen yet**: a real iPhone, a notification on its screen, and any agent but Claude calling
->   the two tools.
+> - **The inbox** holds each session's questions and messages, apart from the chat, and lights up
+>   until you read them.
+> - **A question in the app** has the context, an example, and what speaks for and against each
+>   answer.
+> - **The overview** of a session: its inbox, then where the work stands.
+> - **The theme** is open between two: I would keep Catppuccin Mocha over Rosé Pine.
+> - **Permissions**: in Paseo's mode that asks before each tool, these tools ask too. I would let
+>   them through, since they only write to the inbox and the overview.
+> - **Not seen yet**: a real iPhone, a notification on its screen, an agent taking back a question
+>   it no longer needs, and any agent but Claude calling the tools.
 
 These views show the first of the three features, comments and the sidebar, for someone who follows
 many sessions on a Mac and steers from a phone. They come from the [proposal](proposal.md), the
 [discovery](discovery-01.md), and your [answers](clarifications-01.md).
 
 The pictures are the real plugin in a real Paseo, with made-up sessions. To use it in your own
-Paseo, run this from the feature's worktree, then pick "Uraeda: by project" in Settings > Sidebar:
+Paseo, run this from the feature's worktree, then pick "Uraeda" in Settings > Sidebar, and "Uraeda
+Mocha" in Settings > Appearance:
 
 ```sh
 paseo plugin install "$PWD/specs/2026-12-23-paseo-plugin/mockups/plugin"
@@ -31,79 +33,98 @@ paseo plugin install "$PWD/specs/2026-12-23-paseo-plugin/mockups/plugin"
 
 ## Views
 
-### Messages during a turn
+### The overview
 
-![A session that has worked for two days, with two green cards between its commands](mockups/message.png)
+![Three columns: the sidebar, a running session's chat, and its overview with the inbox and the stages](mockups/overview.png)
 
-Look first at the third row of the sidebar: green says that something is there to read, while the
-session still works. The two cards are what the agent said 21 hours ago and just now.
+Look first at the right side: what the session is, its bar, its inbox, then the stages with the time
+each took, and the tasks of the one that runs. "Task 5 of 9", above the message box, opens it beside
+the chat or as a tab.
 
-The pill above the message box opens every message of the turn, newest first, so nothing is searched
-for between the commands. Each paragraph takes a comment, as in a reply.
+The agent writes the title, the stages, and the tasks itself, with `set_title_and_progress`. A
+session that gave none shows its inbox alone.
 
-![The list of messages, open above the message box](mockups/messages-list.png)
+### The inbox
 
-A message counts as read once its card has been on screen for a second and a half. The list is
-emptied when your next turn starts, and the cards stay in the chat.
+![The inbox open above the message box, with one message not read yet and an answered question](mockups/inbox.png)
+
+Look first at the pill: green while a message is not read, orange while a question waits, and grey
+otherwise. What is new comes first. The agent puts something there with `send_user_message` or
+`ask_user_question`, during its turn, and goes on working. What it writes between its commands stays
+in the chat as before.
+
+![A finished session: the last reply, then the question and the message that still wait under it](mockups/turn-over.png)
+
+Paseo folds a finished turn down to its last reply, cards included. So what you did not answer or
+read then stands under that reply, one line each, and opens in place.
+
+### A question
+
+![A question with its context, a table on real tasks, and three answers with their pros and cons](mockups/question.png)
+
+Look first at the order: what exists, an example, why it matters, then the answers. You press one,
+add words if you want, and send, or answer in your own words alone. The card is the same in the
+chat, the inbox, and the overview. The answer joins the running turn.
+
+### The sidebar
+
+The overview's picture shows it: sessions under their project, and in a project, what needs you
+first, then stopped, ready, working, and nothing new.
+
+- **The glow** stays, and breathes slowly, until you open the session. Nothing else moves: a session
+  that works is still.
+- **The open session keeps its place** until you leave it, so no row slides away under your pointer.
+- **The archive** is folded at the end of the list. A press on a session opens Paseo's own page,
+  with "Unarchive".
+
+![The end of the sidebar, with the archive open on three sessions](mockups/archived.png)
 
 ### Comments
 
 ![A comment being written under a paragraph of a reply](mockups/comment-open.png)
 
-Look first at where the field opens: under the paragraph, which stays readable. "Send 2 comments"
-sends them all, with what you typed in the message box and any field still open.
-
 ![The comments once sent: each stays under its paragraph, and the message quotes each passage](mockups/comments-sent.png)
 
-A sent comment stays under its paragraph. Unsent ones are kept when the app reloads, and on your
-other devices.
+They work as in the first draft, in the new theme.
 
-### A question
+### The theme
 
-![The question card at the end of a reply, with what was found, tried, and guessed, and two answers](mockups/question.png)
+- **A, Catppuccin, the one I would keep**: Mocha in the dark, as in every picture above, and Latte
+  in the light. It has a true orange, green, blue, and red, so each state has its own colour.
 
-Look first at the two answers: a press sends one. You can also type your own in the message box. The
-card is the same when the agent goes on working, and then says so.
+  ![The light theme, Catppuccin Latte](mockups/theme-light.png)
 
-### The sidebar
+- **B, Rosé Pine.** It is softer, but it has no green: "ready" and "working" are two blues, hard to
+  tell apart in the list.
 
-- **A, by project, the one I would keep.** A row never moves, so you find a session where you left
-  it. The three counts at the top say what waits, and a press on one opens the next session.
+  ![The dark theme, Rosé Pine](mockups/theme-rose-pine.png)
 
-  ![The sidebar by project: three projects, with a dot, a title, and a line for each session](mockups/sidebar-by-project.png)
-
-- **B, by state.** What needs you is always at the top, but rows jump each time a session changes.
-
-  ![The sidebar by state: needs you, ready, stopped, and working](mockups/sidebar-by-state.png)
-
-The colour says what you can do: orange needs you, green is there to read, blue works, red stopped,
-and a hollow dot has nothing new. A dot that pulses belongs to an agent that still runs. The agent
-writes both lines itself, with `set_title_and_progress`.
+The status colours follow the theme you pick, and are Catppuccin's on any theme that is not one of
+these.
 
 ### The phone
 
-The same views, at 390 points wide. Look first at the comment: a tap on a paragraph offers it, since
-a phone has no pointer.
+The same views, at 390 points wide.
+
+![The sidebar on the phone](mockups/phone-sidebar.png)
+
+![A question in the inbox on the phone](mockups/phone-question.png)
+
+![The overview on the phone](mockups/phone-overview.png)
 
 ![A comment written on the phone](mockups/phone-comment.png)
 
-![The messages of a turn on the phone](mockups/phone-message.png)
-
-![The question card on the phone](mockups/phone-question.png)
-
-![The sidebar on the phone, in the light theme](mockups/phone-sidebar.png)
-
 ## Persona walk
 
-A developer with nine sessions in three projects walked every view: on a wide screen with a mouse
-and a keyboard, then at a phone's width by touch, in both themes. A real agent was also given a
-question and some work together: it answered the question first, then went on. The walk fixed:
+A developer with nine sessions in three projects walked every view again: on a wide screen, with the
+sidebar at its widest and its narrowest, then at a phone's width, in the four themes. A real agent
+was given work with a decision in it: it asked, went on, and built the answer it got. The walk
+fixed:
 
-- a comment closed with esc lost its words: they now come back when the field opens again;
-- a comment in an open field was not sent with the others: it now is;
-- archiving a session with unsaved work did nothing: the row now says why, with "Keep" and "Archive
-  anyway";
-- the archive button covered long titles, and the counts were cut in a narrow sidebar;
-- the open session was not marked in the light theme;
-- notes and fields jumped open: they now slide, in about 150 ms;
-- in the sidebar by state, a session with a new message lost its project's name.
+- a question and a message were gone from the chat once the turn ended, in Paseo's fold;
+- the light of the glow jumped at each breath instead of coming back slowly;
+- the light of the pill was cut square, and spilled on the pill beside it;
+- a session lost its highlight and its place in the list while its overview was in front;
+- code in a question's title and answers was drawn as plain words;
+- an answered question stood above a message not read yet;
+- the glow hid the first letters of a title in the light theme.

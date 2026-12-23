@@ -36,10 +36,10 @@ export function blocks(text: string): Block[] {
   return out;
 }
 
-/** The first words of a passage, without its marks, to name it in one line. */
 /** An agent's short line, where Markdown is not drawn. */
 export const unmarked = (line: string) => line.replace(/`|\*\*/g, "");
 
+/** The first words of a passage, without its marks, to name it in one line. */
 export function plain(passage: string): string {
   const first = passage.split("\n").find((line) => line.trim() && !FENCE.test(line)) ?? "";
   return first

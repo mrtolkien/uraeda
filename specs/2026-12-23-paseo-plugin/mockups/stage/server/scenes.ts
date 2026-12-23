@@ -1,10 +1,21 @@
+type Option = {
+  answer: string;
+  effect: string;
+  pros: string[];
+  cons: string[];
+  recommended?: string;
+};
+
 /** Made-up sessions, one per state the views show. No name or text is a real session's. */
 export interface Scene {
   project: string;
   prompt: string;
   replies: string[];
-  /** Said to the user during the turn, each before some commands. */
-  messages?: { about: string; message: string; hoursAgo: number }[];
+  /** Put in the user's inbox during the turn, each before some commands. */
+  inbox?: ({ hoursAgo: number } & (
+    | { about: string; message: string }
+    | { question: string; why: string; context: string; options: Option[] }
+  ))[];
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
   progress?: Record<string, unknown>;
@@ -39,9 +50,50 @@ I did not change how a repeating task finds its next day. It still counts from t
 
 See \`crates/core/src/due.rs\` for the rule and its cases.`;
 
-const REPEAT = `The repeat menu works, and every case of the spec passes, except one that the spec does not settle.
+const REPEAT = `The repeat menu works, and every case of the spec passes, except one that the spec does not settle. I asked you about it, and I go on with the reminders.`;
 
-A task due on Monday that you complete on Wednesday can repeat in two ways. Both are one line of code, and they feel different after a late week.`;
+const LATE = {
+  hoursAgo: 3,
+  question: "When a late task repeats, which day does it count from?",
+  why: "It decides where every repeating task lands after a late week. Changing it later moves tasks that you already rely on.",
+  context: `The spec says “every Monday”, and never speaks of a task that is done late.
+
+Example: “Water the plants” repeats every Monday. It was due on Monday 4 January, and you do it on Wednesday 6 January.
+
+I ran both rules on your list of last month, and 4 of its 31 tasks change day:
+
+| Task | From the due day | From the day you did it |
+| --- | --- | --- |
+| Water the plants | Mon 11 Jan | Wed 13 Jan |
+| Take the bins out | Thu 7 Jan | Fri 8 Jan |
+| Call home | Sun 10 Jan | Tue 12 Jan |
+| Clean the filter | Fri 5 Feb | Mon 8 Feb |`,
+  options: [
+    {
+      answer: "Count from the due day",
+      effect: "The plants come back on Monday 11 January.",
+      pros: ["“Every Monday” stays on Mondays, however late you are."],
+      cons: ["A task done on Sunday can come back the next morning."],
+      recommended: "Three of the four tasks are tied to a day of the week, like the bins.",
+    },
+    {
+      answer: "Count from the day you did it",
+      effect: "The plants come back on Wednesday 13 January.",
+      pros: ["You always get the whole week between two."],
+      cons: ["The day drifts: after a late month, the bins are on Saturday."],
+    },
+    {
+      answer: "Let each task say which one it uses",
+      effect: "The plants keep Mondays, and the filter counts from the day you cleaned it.",
+      pros: ["Both kinds of task are right."],
+      cons: ["One more choice to make on every repeating task."],
+    },
+  ],
+};
+
+const STAGES = ["Proposal", "Questions", "Views", "Spec", "Plan", "Build", "Pull request"];
+/** Hours since each stage started. */
+const since = (...hours: number[]) => ({ stages: STAGES, startedHoursAgo: hours });
 
 const OFFLINE = [
   {
@@ -66,6 +118,35 @@ The history view is not there yet: I build it next.`,
   },
 ];
 
+const DELETED = {
+  hoursAgo: 0,
+  question: "How long should a photo you delete stay in the backup?",
+  why: "It decides how long you can undo a mistake, and how fast the disk fills. A longer time only helps from the day you set it.",
+  context: `The backup now copies every photo, and keeps what you delete until you say otherwise.
+
+I measured your last three months: you delete about 2 GB a month, and the disk has 410 GB free.
+
+| Kept for | Space it takes | Undo a mistake of |
+| --- | --- | --- |
+| 30 days | 2 GB | last month |
+| 1 year | 24 GB | last summer |`,
+  options: [
+    {
+      answer: "Keep them for a year",
+      effect: "A photo deleted by mistake in July can still come back at Christmas.",
+      pros: ["It covers a mistake that you notice late", "24 GB is 6% of the free space"],
+      cons: ["A photo that you want gone stays there for a year"],
+      recommended: "The space costs you nothing today, and a lost photo cannot be made again.",
+    },
+    {
+      answer: "Keep them for 30 days",
+      effect: "A photo deleted in July is gone for good in August.",
+      pros: ["What you delete is soon gone everywhere"],
+      cons: ["A mistake noticed after a month cannot be undone"],
+    },
+  ],
+};
+
 export const SCENES: Scene[] = [
   {
     project: "todo-app",
@@ -75,45 +156,41 @@ export const SCENES: Scene[] = [
     progress: {
       title: "Read due dates by one rule",
       now: "Pull request 41 is open",
-      done: 6,
-      total: 6,
+      stage: "Pull request",
+      ...since(30, 29.5, 29, 28, 26, 25, 1),
     },
   },
   {
     project: "todo-app",
     prompt: "Build the plan of recurring tasks",
     replies: [REPEAT],
-    end: "completed",
+    end: "running",
+    inbox: [LATE],
+    commands: ["cargo nextest run -p reminders", 'rg -n "fn remind" crates'],
     progress: {
       title: "Add recurring tasks",
-      now: "Repeat menu",
+      now: "Task 4: remind on the day",
+      stage: "Build",
+      ...since(76, 75, 52, 49, 27, 26),
+      tasks: [
+        "Store how a task repeats",
+        "Work out the next day",
+        "Choose it in the repeat menu",
+        "Remind on the day",
+        "Skip one time",
+        "End after a date",
+        "Show the repeats in the list",
+        "Say it in the documentation",
+        "Try it as a user",
+      ],
       done: 3,
-      total: 9,
-      ask: {
-        question:
-          "When a late task repeats, does it count from its due day or from the day you did it?",
-        found: "The spec says “every Monday”, and never speaks of a late task.",
-        tried: "Both rules, on your list of last month: 4 of 31 tasks change day.",
-        guessed: "From the due day, so “every Monday” stays on Mondays.",
-        options: [
-          {
-            label: "From the due day",
-            effect: "Monday stays Monday, however late you are.",
-            recommended: true,
-          },
-          {
-            label: "From the day you did it",
-            effect: "Done on Wednesday, it comes back next Wednesday.",
-          },
-        ],
-      },
     },
   },
   {
     project: "todo-app",
     prompt: "Build the sync between two devices. And what happens when both are offline?",
     replies: ["I read how the list is stored, and I start with the merge."],
-    messages: OFFLINE,
+    inbox: OFFLINE,
     commands: [
       "cargo nextest run -p sync",
       'rg -n "fn merge" crates',
@@ -124,8 +201,20 @@ export const SCENES: Scene[] = [
     progress: {
       title: "Sync the list between two devices",
       now: "Task 5: merge two edits of one field",
+      stage: "Build",
+      ...since(98, 97, 80, 74, 56, 52),
+      tasks: [
+        "Keep a history of each change",
+        "Send the first copy in one piece",
+        "Send the changes that follow",
+        "Go on after a lost connection",
+        "Merge two edits of one field",
+        "Show who changed what",
+        "Undo a change that came from elsewhere",
+        "Say it in the documentation",
+        "Try it on two real devices",
+      ],
       done: 4,
-      total: 9,
     },
   },
   {
@@ -149,8 +238,8 @@ export const SCENES: Scene[] = [
     progress: {
       title: "Print a recipe on one page",
       now: "Fetch the fonts for the print view",
+      tasks: ["Lay the page out", "Fetch the fonts", "Fit long recipes", "Try three printers"],
       done: 1,
-      total: 4,
     },
   },
   {
@@ -163,7 +252,19 @@ export const SCENES: Scene[] = [
   {
     project: "home-server",
     prompt: "Back up the photos every night",
-    replies: ["The backup runs at 03:00, and I restored one album from it to check."],
+    replies: [
+      "The backup runs every night at 03:00. The first one took 40 minutes, for 84 GB, and I restored one album from it to check: all 212 photos are the same.\n\nOne choice is yours, and nothing waits for it: until you answer, the backup keeps what you delete.",
+    ],
+    inbox: [
+      {
+        hoursAgo: 0,
+        about: "Two albums are on your phone alone",
+        message:
+          "**Lisbon** and **Garden** were never copied to the server, so no backup has them yet. Open the photo app at home once, and tonight's backup takes them.",
+      },
+      DELETED,
+    ],
+    commands: ["restic backup /srv/photos", "restic check --read-data-subset=5%"],
     end: "completed",
     progress: { title: "Back up the photos every night", now: "First backup done, 84 GB" },
   },

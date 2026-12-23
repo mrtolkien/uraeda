@@ -1,20 +1,25 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { readMessage, sentSchema } from "./client/comments";
-import { MessageCard, MessagePill } from "./client/messages";
-import { Question } from "./client/question";
+import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages";
+import { Overview, ProgressPill } from "./client/overview";
+import { PALETTES } from "./client/palettes";
 import { Reply, replySchema } from "./client/reply";
 import { SendPill, SentComments } from "./client/send";
-import { SessionsByProject, SessionsByState } from "./client/sidebar";
-import { MESSAGE_TOOL, messageInput } from "./shared/messages";
+import { Sessions } from "./client/sidebar";
+import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox";
 import { TOOL } from "./shared/progress";
 
 export default function contribute(client: PluginClientContext) {
-  client.addSidebarView({
-    id: "sessions",
-    title: "Uraeda: by project",
-    Component: SessionsByProject,
+  client.addSidebarView({ id: "sessions", title: "Uraeda", Component: Sessions });
+  client.addAgentPanel({
+    id: "overview",
+    title: "Overview",
+    icon: "ListChecks",
+    locations: ["workspace", "explorer"],
+    minWidth: 340,
+    Component: Overview,
   });
-  client.addSidebarView({ id: "states", title: "Uraeda: by state", Component: SessionsByState });
+  for (const { status: _, ...theme } of PALETTES) client.addTheme(theme);
 
   client.addTimelineTransformer({
     id: "reply",
@@ -42,11 +47,12 @@ export default function contribute(client: PluginClientContext) {
     Component: SentComments,
   });
 
-  // The sidebar shows it: the chat does not repeat it.
+  // The sidebar and the overview show it: the chat does not repeat it.
   client.addTimelineTransformer({
     id: "progress-call",
     query: { itemType: "tool_call" },
-    transform: ({ item }) => (item.name.endsWith(TOOL) ? { items: [] } : undefined),
+    transform: ({ item }) =>
+      item.name.endsWith(TOOL) || item.name.endsWith(CLOSE_TOOL) ? { items: [] } : undefined,
   });
 
   // The tool's own row becomes the message, where it was said.
@@ -67,9 +73,29 @@ export default function contribute(client: PluginClientContext) {
     schema: messageInput,
     Component: MessageCard,
   });
-  client.addComposerPillItem({ id: "messages", title: "Messages for you", Component: MessagePill });
+
+  client.addTimelineTransformer({
+    id: "user-question",
+    query: { itemType: "tool_call" },
+    transform({ item }) {
+      if (!item.name.endsWith(ASK_TOOL) || item.detail.type !== "unknown") return undefined;
+      const { data } = askInput.safeParse(item.detail.input);
+      return data
+        ? { items: [{ type: "plugin", kind: "user-question", version: 1, data }] }
+        : undefined;
+    },
+  });
+  client.addTimelineRenderer({
+    kind: "user-question",
+    version: 1,
+    schema: askInput,
+    Component: QuestionCard,
+  });
+
+  client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
+  client.addComposerPillItem({ id: "progress", title: "Progress", Component: ProgressPill });
+  client.addComposerPillItem({ id: "inbox", title: "Inbox", Component: InboxPill });
 
   client.addComposerPillItem({ id: "send", title: "Send comments", Component: SendPill });
-  client.addChatFooterItem({ id: "question", Component: Question });
   return () => {};
 }

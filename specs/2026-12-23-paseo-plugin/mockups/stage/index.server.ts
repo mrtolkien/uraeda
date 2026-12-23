@@ -9,16 +9,33 @@ export default function contribute(server: PluginServerContext) {
     await ref.refresh();
     const scene = SCENES.find((item) => item.prompt === ref.current()?.labels?.["stage"]);
     if (!scene?.progress || agent.metadata["uraeda.progress"]) return;
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const { startedHoursAgo, ...progress } = scene.progress as {
+      stages?: string[];
+      startedHoursAgo?: number[];
+    };
     await ref.setMetadata({
-      "uraeda.progress": scene.progress,
-      ...(scene.messages
+      "uraeda.progress": {
+        ...progress,
+        since: Object.fromEntries(
+          (startedHoursAgo ?? []).map((hours, index) => [progress.stages?.[index], ago(hours)]),
+        ),
+      },
+      ...(scene.inbox
         ? {
-            "uraeda.messages": scene.messages.map(({ about, message, hoursAgo }) => ({
-              about,
-              message,
-              at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
-              seen: hoursAgo > 0,
+            "uraeda.inbox": scene.inbox.map(({ hoursAgo, ...item }, index) => ({
+              kind: "question" in item ? "question" : "message",
+              id: `made-up-${index}`,
+              at: ago(hoursAgo),
+              ...item,
             })),
+            // The older messages were read a while ago.
+            "uraeda.read": {
+              seen: scene.inbox.flatMap((item, index) =>
+                "message" in item && item.hoursAgo > 0 ? [`made-up-${index}`] : [],
+              ),
+              answers: {},
+            },
           }
         : {}),
     });
