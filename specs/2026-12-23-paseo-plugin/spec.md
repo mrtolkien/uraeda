@@ -222,8 +222,8 @@ Key scenarios:
 ## Architecture
 
 The plugin uses only what Paseo documents, and keeps all of its data on Paseo's sessions: no
-database, no server, and no second model. Its prototype, in [`mockups/plugin/`](mockups/plugin/),
-moves to `paseo/` and is cleaned there, not written again. Ten functions pass the size limit, and
+database, no server, and no second model. Its prototype (`mockups/plugin/`, moved) goes to
+[`paseo/`](/paseo/) and is cleaned there, not written again. Ten functions pass the size limit, and
 are split. One thing is new since the views: what you are still writing is kept.
 
 - **What is stored** has one definition per kind of data, in the [data model](data-model.md), shared
@@ -236,8 +236,8 @@ are split. One thing is new since the views: what you are still writing is kept.
   quiet.
 - **The views** are the sidebar, the overview, the inbox, and the reply with its comments. They hold
   the look alone.
-- **The sample sessions**, in [`mockups/stage/`](mockups/stage/), move to the repository too. One
-  recipe starts a Paseo apart from yours with them, to look at every view.
+- **The sample sessions**, now in [`paseo/samples/`](/paseo/samples/), move to the repository too.
+  One recipe starts a Paseo apart from yours with them, to look at every view.
 - **The skill** gains a line, for any tool with an inbox: an answer given there that decides
   something is written in the feature's files, in your words, as an answer given in a chat.
 

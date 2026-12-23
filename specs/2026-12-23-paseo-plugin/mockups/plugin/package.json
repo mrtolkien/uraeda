@@ -1,8 +1,0 @@
-{
-  "name": "paseo-uraeda",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "pele": "1.13.0"
-  }
-}

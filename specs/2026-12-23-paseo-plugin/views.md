@@ -28,11 +28,8 @@ Paseo, run this from the feature's worktree, then pick "Uraeda" in Settings > Si
 Mocha" in Settings > Appearance:
 
 ```sh
-npm install --prefix specs/2026-12-23-paseo-plugin/mockups/plugin
-paseo plugin install "$PWD/specs/2026-12-23-paseo-plugin/mockups/plugin"
+paseo plugin install "$PWD/paseo"
 ```
-
-The first line brings Pele, which draws the diagrams. Without it, the plugin does not start.
 
 ## Views
 

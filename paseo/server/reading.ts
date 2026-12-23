@@ -2,7 +2,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { execCommand, type PluginServerContext } from "@getpaseo/plugin/server";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
-import { PeleError, render } from "pele";
+import { PeleError, render } from "./pele/pele.js";
 import { drawDiagram, peekFile, peekPull } from "../shared/reading";
 
 function draw({
