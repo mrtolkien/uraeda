@@ -10,14 +10,16 @@ commit: 8ddc56f
 > > - You approve the views as you saw them, built as a tested plugin in `paseo/`. The prototype's
 > >   code is the start. The components and the board of proposals stay features of their own.
 
-Well they’re not a full approval of the views it’s more that I want to iterate after once the core is done. Don’t be too strict in your language.
+Well they’re not a full approval of the views it’s more that I want to iterate after once the core
+is done. Don’t be too strict in your language.
 
 ## C2: Lines 15–16, under "Spec: Paseo plugin"
 
 > > - You approve the views as you saw them, built as a tested plugin in `paseo/`. The prototype's
 > >   code is the start. The components and the board of proposals stay features of their own.
 
-Well they’re not a full approval of the views it’s more that I want to iterate after once the core is done. Don’t be too strict in your language.
+Well they’re not a full approval of the views it’s more that I want to iterate after once the core
+is done. Don’t be too strict in your language.
 
 ## C3: Lines 307–309, under "Constitution check"
 

@@ -184,9 +184,11 @@ subscription.
   - [pro] no second model, and the agent knows best what it does.
   - [con] an agent forgets, so a line can stay old for an hour without a sign that it is.
 
-**Answer:** A: No second model though, provide a tool to the agent and tell it to use to inform the user of the progress.
+**Answer:** A: No second model though, provide a tool to the agent and tell it to use to inform the
+user of the progress.
 
-Something like `set_title_and_progress` or similar. If it doesn't work well, we'll review that later.
+Something like `set_title_and_progress` or similar. If it doesn't work well, we'll review that
+later.
 
 ## Settled without the human
 
@@ -197,7 +199,10 @@ Something like `set_title_and_progress` or similar. If it doesn't work well, we'
 
 **Notes:**
 
-- **Components are streamed, not embedded.**: I think this should be its own feature and really depend on the project itself.
-  
-  We're also working on a paseo plugin for moyo extensions and it's working pretty well with web views.
+- **Components are streamed, not embedded.**: I think this should be its own feature and really
+  depend on the project itself.
+
+  We're also working on a paseo plugin for moyo extensions and it's working pretty well with web
+  views.
+
 - **Tug's ideas for the workflow itself**: Well it impacts what the plugin shows
