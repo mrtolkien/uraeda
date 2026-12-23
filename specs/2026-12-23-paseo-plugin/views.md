@@ -76,7 +76,8 @@ line does nothing, so a script can keep it everywhere.
 
 ### Feedback
 
-![A report: the person's words, the picture, the cause, and the last 60 seconds before it was sent](mockups/feedback.png)
+A report: the person's words, the picture, the cause, and the last 60 seconds before it was sent
+(`mockups/feedback.png`, deleted)
 
 The title says the problem in a few words, and the person's own words stand under it as they wrote
 them. A press makes the picture larger, and a video plays in place. "The last 60 seconds" is the
@@ -87,14 +88,16 @@ Severity is said by its arrows and its weight, never by a colour, since colour s
 
 ### A fix
 
-![A fix: your message and your picture, then the cause that the agent found](mockups/fix.png)
+A fix: your message and your picture, then the cause that the agent found (`mockups/fix.png`,
+deleted)
 
 It is feedback from you, so it is shorter: your first message and its pictures, then the cause, the
 fix, and the proof, each as the agent finds it.
 
 ### A job
 
-![A night's job: five parts, with the one that failed in red and its reason](mockups/job.png)
+A night's job: five parts, with the one that failed in red and its reason (`mockups/job.png`,
+deleted)
 
 A session that started by itself, by the hour or by an alert, uses the release's cards for its own
 parts.
@@ -117,7 +120,7 @@ right, only drawn in dashes.
 A press on a card or on its pile opens all of the step under the canvas. A press on a picture makes
 it larger, on a file opens it, and on a subagent opens its own chat beside.
 
-![Beside the chat, the same steps go from top to bottom](mockups/beside.png)
+Beside the chat, the same steps go from top to bottom (`mockups/beside.png`, deleted)
 
 The canvas never scrolls sideways. Where the seven steps do not fit side by side, beside a chat or
 on a phone, they go from top to bottom in the same order.
@@ -136,17 +139,20 @@ for a small change or a question.
 
 ### The inbox
 
-![The inbox open above the message box, with three messages already read, one line each](mockups/inbox.png)
+The inbox open above the message box, with three messages already read, one line each
+(`mockups/inbox.png`, deleted)
 
 What waits for you is a card, and what you read is a line. The pill is green while a message is not
 read, orange while a question waits, and grey otherwise.
 
-![The overview's archive open under the inbox, and the sidebar's archive open under the sessions](mockups/archived.png)
+The overview's archive open under the inbox, and the sidebar's archive open under the sessions
+(`mockups/archived.png`, deleted)
 
 Each line has its archive button when the pointer is on it, and the button beside "Inbox" archives
 all that was read. The archive is folded under the inbox, and gives a line back.
 
-![A finished session: the last reply, then the question and the message that still wait under it](mockups/turn-over.png)
+A finished session: the last reply, then the question and the message that still wait under it
+(`mockups/turn-over.png`, deleted)
 
 Paseo folds a finished turn down to its last reply. So what you did not answer or read then stands
 under that reply, and opens in place.
@@ -177,7 +183,8 @@ A comment becomes a pill in the message box as soon as you write it. A press ope
 removes it. The pills shorten their words to fit the line. When even short ones do not fit, Paseo
 folds them into a list, and a press on a line of the list opens that comment.
 
-![The comments once sent: each stays under its paragraph, and the message quotes each passage](mockups/comments-sent.png)
+The comments once sent: each stays under its paragraph, and the message quotes each passage
+(`mockups/comments-sent.png`, deleted)
 
 You can also select a few words, then press ⇧⌘L or the comment button: the comment is about those
 words alone. ⌘L is Paseo's own key for the message box.
@@ -189,7 +196,7 @@ words alone. ⌘L is Paseo's own key for the message box.
 Pele draws a Mermaid block in the theme's colours. Its buttons show the source, copy it, and open
 the diagram beside the chat, where you zoom and drag.
 
-![The lines of a file around the one that the reply names](mockups/file-preview.png)
+The lines of a file around the one that the reply names (`mockups/file-preview.png`, deleted)
 
 The pointer on a file shows its lines, and on a pull request its title and its state. A shell block
 has "Run in a terminal". "Files and links", in the overview, lists all that a chat named.
@@ -199,7 +206,7 @@ its suggestions of prompts, which call a model each time, and its card of what f
 
 ### The light theme
 
-![A feature that needs you in the light theme, Catppuccin Latte](mockups/theme-light.png)
+A feature that needs you in the light theme, Catppuccin Latte (`mockups/theme-light.png`, deleted)
 
 Catppuccin is the theme: Mocha in the dark, Latte in the light. On any other theme that you pick,
 the state colours stay Catppuccin's.
@@ -208,21 +215,22 @@ the state colours stay Catppuccin's.
 
 The same views, at 390 points wide.
 
-![The sidebar on the phone](mockups/phone-sidebar.png)
+The sidebar on the phone (`mockups/phone-sidebar.png`, deleted)
 
-![A question in the inbox on the phone](mockups/phone-question.png)
+A question in the inbox on the phone (`mockups/phone-question.png`, deleted)
 
 ![The overview on the phone](mockups/phone-overview.png)
 
-![Further down, the step that runs, with its picture, its tasks, and its subagents](mockups/phone-canvas.png)
+Further down, the step that runs, with its picture, its tasks, and its subagents
+(`mockups/phone-canvas.png`, deleted)
 
-![A release on the phone](mockups/phone-release.png)
+A release on the phone (`mockups/phone-release.png`, deleted)
 
-![A report on the phone](mockups/phone-feedback.png)
+A report on the phone (`mockups/phone-feedback.png`, deleted)
 
-![A fix on the phone](mockups/phone-fix.png)
+A fix on the phone (`mockups/phone-fix.png`, deleted)
 
-![Two comments on the phone, as pills in the message box](mockups/phone-comment.png)
+Two comments on the phone, as pills in the message box (`mockups/phone-comment.png`, deleted)
 
 In Paseo's own app on a phone, a press on a pill does not open its comment, since Paseo gives
 plugins no way to know of it. The comment is changed under its paragraph. A report's video is only
