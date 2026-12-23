@@ -4,17 +4,18 @@ The stored data and file formats that [the spec](spec.md) adds. All of it is new
 data on each session, under a key, and sends it to every device: the plugin's keys start with
 `uraeda.`. They are archived and deleted with their session.
 
-Each key has one writer, so that the agent and the human never overwrite each other.
+The plugin's server writes every key, one change at a time for each session. So the agent, a script,
+and the human on two devices never overwrite each other.
 
-| Key                | Written by                                 | Holds                                  |
-| ------------------ | ------------------------------------------ | -------------------------------------- |
-| `uraeda.progress`  | the agent's tool, and the script's command | what the session is for, and its steps |
-| `uraeda.subagents` | the recorder                               | the last 200 subagents                 |
-| `uraeda.inbox`     | the agent's tools                          | the last 100 messages and questions    |
-| `uraeda.read`      | the human's device                         | what was read, answered, and settled   |
-| `uraeda.comments`  | the human's device                         | the comments on replies                |
-| `uraeda.feature`   | the plugin, from the session's branch      | the feature's folder in `specs/`       |
-| `uraeda.turn`      | the plugin, when a turn starts or ends     | the last turn                          |
+| Key                | Changed by                                    | Holds                                                                               |
+| ------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `uraeda.progress`  | the agent's tool, and the script's command    | what the session is for, and its steps                                              |
+| `uraeda.subagents` | the recorder                                  | the last 200 subagents                                                              |
+| `uraeda.inbox`     | the agent's tools                             | the last 100 messages and questions                                                 |
+| `uraeda.read`      | the human, on any device                      | what was read, answered, and settled                                                |
+| `uraeda.comments`  | the human, on any device                      | the comments on replies                                                             |
+| `uraeda.feature`   | the plugin, from the session's branch         | the feature's folder in `specs/`, and the way up to the root for a session below it |
+| `uraeda.turn`      | the plugin, when a turn starts, asks, or ends | the last turn                                                                       |
 
 ## Progress
 
@@ -35,7 +36,8 @@ Every field is optional: a session that said nothing has none.
 | `ask`               | words, and paths of pictures | the human's first message, for a fix                                                 | New    |
 
 A part is `waiting`, `working`, `done`, `failed`, or `skipped`. The files in the feature's folder
-are never stored: the overview reads them from the folder.
+are never stored: the overview reads them from the folder. A session keeps its last 60 parts and 100
+artifacts, and each text has a limit, since every device reads all of it at each change.
 
 ## Subagent
 
@@ -76,6 +78,7 @@ are never stored: the overview reads them from the folder.
 | ------ | ------------ | --------------------------------- | ------ |
 | `from` | time         | when the last turn started        | New    |
 | `to`   | time or none | when it ended, none while it runs | New    |
+| `asks` | ids, or none | the permissions that it waits for | New    |
 
 A session is settled when no turn runs, and its last turn is still the one that `settled` names. The
 two are compared as they are, never by which comes first, so the clocks of two devices do not
@@ -98,8 +101,8 @@ Once sent, the comments are also a row of the chat, under their message.
 ## What a script says
 
 The command in `URAEDA_PROGRESS` adds a line to a file of the session, in a folder of the system's
-temporary folder that only the human's account can open. The plugin reads each line once, and stores
-the news in the progress.
+temporary folder that only the human's account can open. A folder there that belongs to another
+account is never used. The plugin reads each line once, and stores the news in the progress.
 
 | Call                                   | Effect                                    | Change |
 | -------------------------------------- | ----------------------------------------- | ------ |

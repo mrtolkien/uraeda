@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { changeInbox, changeProgress, type Paseo } from "../server/store.ts";
 import { recordTurns } from "../server/turn.ts";
 import { type Item, READ, readRead, withSeen } from "../shared/inbox.ts";
-import { canSettle, isSettled, markOf, withSettled } from "../shared/settled.ts";
+import { canSettle, isSettled, markOf, sorted, withSettled } from "../shared/settled.ts";
 import { fakePaseo } from "./paseo.ts";
 import { fakeServer } from "./server.ts";
 
@@ -48,7 +48,7 @@ async function session(act: (server: Parameters<typeof recordTurns>[0]) => void 
     settled: () => isSettled(own()),
     settle: (at = new Date().toISOString()) =>
       write((read) => withSettled(read, markOf(metadata("a"), at))),
-    takeBack: () => write((read) => withSettled(read)),
+    takeBack: () => write((read) => withSettled(read, null)),
   };
 }
 
@@ -124,4 +124,25 @@ test("a turn that starts while it is being settled brings it back when it ends",
 test("a session whose turn runs is not settled, and one with a command left running is", () => {
   const left = { status: "idle", backgroundWork: { count: 1 }, metadata: {} };
   assert.deepEqual([canSettle({ ...left, status: "running" }), canSettle(left)], [false, true]);
+});
+
+test("a press on several sessions settles those that can be, and takes them back once all are", () => {
+  const one = (id: string, status: string, settled: boolean) => ({
+    id,
+    status,
+    metadata: settled ? { [READ]: { settled: { at: "2026-12-01T10:00:00Z", turn: "" } } } : {},
+  });
+  const [idle, runs, done] = [
+    one("idle", "idle", false),
+    one("runs", "running", false),
+    one("done", "idle", true),
+  ];
+  const ids = (list: { id: string }[]) => list.map(({ id }) => id);
+  const press = (...list: ReturnType<typeof one>[]) => {
+    const { back, moved, refused } = sorted(list);
+    return [back, ids(moved), ids(refused)];
+  };
+  assert.deepEqual(press(idle, runs, done), [false, ["idle"], ["runs"]]);
+  assert.deepEqual(press(done, { ...done, id: "too" }), [true, ["done", "too"], []]);
+  assert.deepEqual(press(), [false, [], []]);
 });

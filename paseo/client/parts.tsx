@@ -1,11 +1,14 @@
 import type { PluginAgentPanelProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import type { Part } from "../shared/progress.ts";
+import { unmarked } from "./blocks.ts";
 import { lasted } from "./kinds.ts";
 import { dotColor, inkColor, type Press, size, thin, type Theme, type } from "./look.ts";
+import { openAddress } from "./links.ts";
 import { Marks } from "./marks.tsx";
+import { isAddress } from "./named.ts";
 import type { State } from "./state.ts";
 
 type PartState = Part["state"];
@@ -65,7 +68,10 @@ function Mark({ state, box, theme }: { state: PartState; box: number; theme: The
   );
 }
 
-/** Each platform with its state, in a row of the sidebar. */
+/** The most reasons that a row of the sidebar shows. */
+const REASONS = 2;
+
+/** Each platform with its state, in a row of the sidebar, and why one failed. */
 export function PartLights({
   parts,
   theme,
@@ -76,39 +82,53 @@ export function PartLights({
   compact: boolean;
 }) {
   const { colors } = theme;
+  const fontSize = size(theme).small - 1 + (compact ? 1 : 0);
+  const failed = parts.filter((part) => part.state === "failed");
+  const reasons = failed.filter((part) => part.now).slice(0, REASONS);
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        columnGap: 10,
-        rowGap: compact ? 5 : 3,
-        paddingTop: 5,
-      }}
-    >
-      {parts.map(({ name, state }) => (
-        <View
-          key={name}
-          accessibilityLabel={`${name}: ${WORD[state]}`}
-          style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-        >
-          <Mark state={state} box={compact ? 13 : 11} theme={theme} />
-          <Text
-            style={{
-              color:
-                state === "failed"
-                  ? inkColor(theme, "failed")
-                  : state === "working"
-                    ? colors.foreground
-                    : colors.foregroundMuted,
-              fontSize: size(theme).small - 1 + (compact ? 1 : 0),
-              lineHeight: 15,
-              fontWeight: state === "failed" ? "700" : "400",
-            }}
+    <View style={{ paddingTop: 5, gap: 3 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          columnGap: 10,
+          rowGap: compact ? 5 : 3,
+        }}
+      >
+        {parts.map(({ name, state }) => (
+          <View
+            key={name}
+            accessibilityLabel={`${name}: ${WORD[state]}`}
+            style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
           >
-            {name}
-          </Text>
-        </View>
+            <Mark state={state} box={compact ? 13 : 11} theme={theme} />
+            <Text
+              style={{
+                color:
+                  state === "failed"
+                    ? inkColor(theme, "failed")
+                    : state === "working"
+                      ? colors.foreground
+                      : colors.foregroundMuted,
+                fontSize,
+                lineHeight: 15,
+                fontWeight: state === "failed" ? "700" : "400",
+              }}
+            >
+              {name}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {reasons.map(({ name, now = "" }) => (
+        <Text
+          key={name}
+          numberOfLines={2}
+          style={{ color: inkColor(theme, "failed"), fontSize, lineHeight: 15 }}
+        >
+          {failed.length > 1 ? `${name}: ` : ""}
+          {unmarked(now)}
+        </Text>
       ))}
     </View>
   );
@@ -156,16 +176,13 @@ export function PartBoard({
   // Two side by side in a wide pane, and one below the other in a narrow one or on a phone.
   const [width, setWidth] = useState(0);
   const each = width >= 2 * LEAST + GAP ? Math.floor((width - GAP) / 2) : width;
-  const open = (url: string) => {
-    if (navigation?.openBrowser) navigation.openBrowser({ url, workspaceId });
-    else void Linking.openURL(url);
-  };
   return (
     <View
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, opacity: width ? 1 : 0 }}
     >
-      {parts.map(({ name, state, now: step, link, from, to }) => {
+      {parts.map(({ name, state, now: step, link: said, from, to }) => {
+        const link = said && isAddress(said) ? said : null;
         const failed = state === "failed";
         const still = state === "waiting" || state === "skipped";
         return (
@@ -174,7 +191,7 @@ export function PartBoard({
             disabled={!link}
             accessibilityRole={link ? "link" : undefined}
             accessibilityLabel={`${name}: ${WORD[state]}${step ? `, ${step}` : ""}`}
-            onPress={() => link && open(link)}
+            onPress={() => link && openAddress(link, { navigation, workspaceId })}
             style={({ hovered }: Press) => ({
               width: each,
               flexDirection: "row",

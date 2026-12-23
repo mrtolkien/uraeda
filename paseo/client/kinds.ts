@@ -33,6 +33,8 @@ const isOver = ({ state }: Part) => state === "done" || state === "skipped";
 export const over = (parts: readonly Part[]) => parts.filter(isOver).length;
 export const allOver = (parts: readonly Part[]) => parts.every(isOver);
 
+export const hasFailed = (parts: readonly Part[]) => parts.some(({ state }) => state === "failed");
+
 /** How long something took, or takes. */
 export function lasted(from: string, to: number): string {
   const minutes = Math.max(1, Math.round((to - Date.parse(from)) / 60_000));

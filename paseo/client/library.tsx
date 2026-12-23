@@ -7,75 +7,15 @@ import {
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { readItems } from "../shared/inbox.ts";
 import { Heading } from "./heading.tsx";
 import { accentInk, type Press, thin, type } from "./look.ts";
 import { Smooth } from "./smooth.tsx";
-import { mermaidIn } from "./diagram.tsx";
-import { blocks, plain } from "./blocks.ts";
+import { openAddress } from "./links.ts";
+import { type Kept, keptIn } from "./named.ts";
 
-interface Kept {
-  kind: "file" | "link" | "diagram";
-  /** The path, the address, or the source. */
-  target: string;
-  name: string;
-  /** What helps to tell it from the others. */
-  note: string;
-}
-
-const LINK = /https?:\/\/[^\s)<>\]"'`]+/g;
-const FILE = /`((?:[\w@.~-]+\/)+[\w@.-]+\.[a-z]\w{0,7})(?::\d+)?`/gi;
 const SHOWN = 5;
-
-/** What introduces a diagram: "This is what one edit does:" names it, not what comes before. */
-const lastSentence = (text: string) =>
-  text
-    .replace(/[:.]\s*$/, "")
-    .split(/(?<=[.!?])\s+/)
-    .at(-1) ?? "";
-
-/** The files, links and diagrams that the replies name, the latest first, each once. */
-function keptIn(texts: readonly string[]): Kept[] {
-  const found = new Map<string, Kept>();
-  for (const text of texts) {
-    let before = "";
-    for (const part of blocks(text)) {
-      const source = mermaidIn(part.text);
-      if (source) {
-        found.set(source, {
-          kind: "diagram",
-          target: source,
-          name: lastSentence(before) || "Diagram",
-          note: "",
-        });
-      }
-      before = plain(part.text);
-    }
-    for (const [address] of text.matchAll(LINK)) {
-      const target = address.replace(/[.,;:]+$/, "");
-      const { hostname, pathname } = new URL(target);
-      const pull = /^\/[\w.-]+\/([\w.-]+)\/(?:pull|issues)\/(\d+)/.exec(pathname);
-      found.set(target, {
-        kind: "link",
-        target,
-        name: pull ? `${pull[1]} #${pull[2]}` : hostname + pathname.replace(/\/$/, ""),
-        note: pull ? hostname : "",
-      });
-    }
-    for (const [, path = ""] of text.matchAll(FILE)) {
-      const cut = path.lastIndexOf("/");
-      found.set(path, {
-        kind: "file",
-        target: path,
-        name: path.slice(cut + 1),
-        note: path.slice(0, cut),
-      });
-    }
-  }
-  return [...found.values()].reverse();
-}
-
 const ICONS = { file: "FileText", link: "Link2", diagram: "Workflow" };
 
 /** What the session made and named, in reach without scrolling the chat. */
@@ -116,8 +56,7 @@ export function Library({
     if (kind === "file") layout.open({ panelId: "paseo/file", params: { path: target } }, beside);
     else if (kind === "diagram")
       layout.open({ panelId: "diagram", params: { source: target } }, beside);
-    else if (navigation?.openBrowser) navigation.openBrowser({ url: target, workspaceId });
-    else void Linking.openURL(target);
+    else openAddress(target, { navigation, workspaceId });
   };
   return (
     <View style={{ gap: 6 }}>

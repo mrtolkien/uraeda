@@ -1,4 +1,5 @@
 import type { AgentToolContext } from "@getpaseo/plugin/server";
+import { actOf, type Name } from "../shared/acts.ts";
 import { readFeature } from "../shared/feature.ts";
 import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow.ts";
 import { INBOX, type Item, kept, openQuestions, readItems } from "../shared/inbox.ts";
@@ -15,6 +16,9 @@ export const heldPaseo = new Promise<Paseo>((resolve) => {
 });
 export const holdPaseo = (paseo: Paseo) => hold(paseo);
 
+/** How many subagents a session keeps. */
+const KEPT = 200;
+
 const queues = new Map<string, Promise<unknown>>();
 
 /** One change at a time for each session: its tools, a script, and its subagents write side by side. */
@@ -28,12 +32,17 @@ function inTurn<T>(agentId: string, act: () => Promise<T>): Promise<T> {
   return next;
 }
 
+const lastTurn = (metadata: Metadata | undefined) => readTurn(metadata ?? {})?.from ?? "";
+
 /** A feature goes on in a new session: its first call takes over what the last one had. */
 async function inherited(paseo: Paseo, agentId: string, metadata: Metadata): Promise<Metadata> {
   const folder = readFeature(metadata)?.folder;
   if (metadata[PROGRESS] || !folder) return metadata;
   const { entries } = await paseo.agents.list();
+  // Two projects can each have a feature of that name.
+  const project = entries.find(({ agent }) => agent.id === agentId)?.project?.projectKey;
   const last = entries
+    .filter((entry) => project && entry.project?.projectKey === project)
     .map(({ agent }) => agent)
     .filter(
       (agent) =>
@@ -41,10 +50,11 @@ async function inherited(paseo: Paseo, agentId: string, metadata: Metadata): Pro
         agent.metadata?.[PROGRESS] &&
         readFeature(agent.metadata)?.folder === folder,
     )
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.metadata;
+    .sort((a, b) => lastTurn(b.metadata).localeCompare(lastTurn(a.metadata)))[0]?.metadata;
   if (!last) return metadata;
   const { ask: _, ...progress } = readProgress(last);
-  return { ...metadata, [PROGRESS]: progress, [SUBAGENTS]: readSubagents(last) };
+  const subagents = [...readSubagents(last), ...readSubagents(metadata)].slice(-KEPT);
+  return { ...metadata, [PROGRESS]: progress, [SUBAGENTS]: subagents };
 }
 
 export const changeProgress = (
@@ -63,13 +73,29 @@ export const changeProgress = (
     });
   });
 
-export const changeInbox = (paseo: Paseo, agentId: string, next: (before: Item[]) => Item[]) =>
+export const changeInbox = (
+  paseo: Paseo,
+  agentId: string,
+  /** With the ids of the questions that wait. */
+  next: (before: Item[], waiting: ReadonlySet<string>) => Item[],
+) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
     await ref.refresh();
     const metadata = ref.metadata ?? {};
     const waiting = new Set(openQuestions(metadata).map(({ id }) => id));
-    await ref.setMetadata({ [INBOX]: kept(next(readItems(metadata)), waiting) });
+    await ref.setMetadata({ [INBOX]: kept(next(readItems(metadata), waiting), waiting) });
+  });
+
+/** What the human did on one of their devices. */
+export const changeKept = (paseo: Paseo, agentId: string, name: Name, args: readonly unknown[]) =>
+  inTurn(agentId, async () => {
+    const ref = paseo.agents.ref(agentId);
+    await ref.refresh();
+    const metadata = ref.metadata ?? {};
+    const { key, rule } = actOf(name);
+    const value = rule(key.read(metadata), ...args);
+    await ref.setMetadata({ [key.name]: (key.tidy?.(value, metadata) ?? value) as never });
   });
 
 export const changeTurn = (paseo: Paseo, agentId: string, next: (last: Turn | null) => Turn) =>
@@ -78,8 +104,6 @@ export const changeTurn = (paseo: Paseo, agentId: string, next: (last: Turn | nu
     await ref.refresh();
     await ref.setMetadata({ [TURN]: next(readTurn(ref.metadata ?? {})) });
   });
-
-const KEPT = 200;
 
 export const changeSubagents = (
   paseo: Paseo,

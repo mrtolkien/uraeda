@@ -57,7 +57,7 @@ test("a change of a comment keeps the old words until it is done", () => {
   assert.deepEqual(textsOf(withFinal(list, field)), ["New", "Words c"]);
   assert.deepEqual(textsOf(withFinal(list, { ...field, text: "" })), ["Words c"]);
   // It left with a message meanwhile: what was written is a comment of its own.
-  const sent = withSent(list, new Set(["a"]), at);
+  const sent = withSent(list, ["a"], at);
   assert.deepEqual(textsOf(waiting(withFinal(sent, field))), ["Words c", "New"]);
 });
 
@@ -75,14 +75,26 @@ test("the words of a closed field are there when the part is commented again", (
 });
 
 test("a send that fails gives the comments back, with their words", () => {
-  const ids = new Set(["a", "b"]);
+  const ids = ["a", "b"];
   const sent = withSent([comment("a"), comment("b"), comment("c")], ids, at);
   assert.deepEqual(textsOf(waiting(sent)), ["Words c"]);
   assert.deepEqual(textsOf(waiting(withSent(sent, ids, null))), ["Words a", "Words b", "Words c"]);
 });
 
+test("a device that was away does not send again what has left", () => {
+  const field = comment("a", { open: "chat" });
+  const sent = withSent(withFinal([], field), ["a"], at);
+  for (const late of [withWritten(sent, field), withFinal(sent, field)])
+    assert.deepEqual([textsOf(late), waiting(late)], [["Words a"], []]);
+  // Words that did not leave are a comment of their own, however often they arrive.
+  const more = { ...field, text: "Words a, and more" };
+  const again = withFinal(withFinal(withWritten(sent, more), more), more);
+  assert.deepEqual(textsOf(again), ["Words a", "Words a, and more"]);
+  assert.deepEqual(textsOf(waiting(again)), ["Words a, and more"]);
+});
+
 test("a comment taken out of the message box keeps its words for its part", () => {
-  const list = withCrossed([comment("a"), comment("b", { block: 1 })], new Set(["a"]));
+  const list = withCrossed([comment("a"), comment("b", { block: 1 })], ["a"]);
   assert.deepEqual(textsOf(waiting(list)), ["Words b"]);
   assert.equal(writtenFor(list, { reply: "r", block: 0 })?.text, "Words a");
 });

@@ -1,4 +1,4 @@
-import { defineAgentTool } from "@getpaseo/plugin/server";
+import { type AgentToolContext, defineAgentTool } from "@getpaseo/plugin/server";
 import { randomUUID } from "node:crypto";
 import {
   ASK_TOOL,
@@ -17,6 +17,12 @@ export const INBOX_INSTRUCTIONS = `The session has an inbox, which the user read
 - ${CLOSE_TOOL}: when the user answered a question in the chat, or it no longer matters.
 A \`\`\`mermaid block is drawn as a diagram, in these and in your replies: use one for a flow, a sequence, or a structure that takes more than a few sentences to describe.`;
 
+/** What is stored is said: the tool does not fail when only its notification does. */
+const notify = ({ agent, notifications }: AgentToolContext, title: string, body: string) =>
+  notifications
+    .send({ title, body: body.slice(0, 500), open: { type: "agent", agentId: agent.id } })
+    .catch((error: unknown) => console.error("No notification was sent", error));
+
 const stamp = () => ({ id: randomUUID(), at: new Date().toISOString() });
 
 export const messageTool = defineAgentTool({
@@ -29,11 +35,7 @@ export const messageTool = defineAgentTool({
       ...items,
       { kind: "message", ...stamp(), ...input },
     ]);
-    await context.notifications.send({
-      title: input.about,
-      body: input.message,
-      open: { type: "agent", agentId: context.agent.id },
-    });
+    await notify(context, input.about, input.message);
     return { text: "It is in the user's inbox. Go on with the work." };
   },
 });
@@ -48,11 +50,7 @@ export const askTool = defineAgentTool({
       ...items,
       { kind: "question", ...stamp(), ...input },
     ]);
-    await context.notifications.send({
-      title: "A question for you",
-      body: input.question,
-      open: { type: "agent", agentId: context.agent.id },
-    });
+    await notify(context, "A question for you", input.question);
     return {
       text: "Asked. Go on with all the work that does not depend on the answer: it will come as a message.",
     };
@@ -65,7 +63,19 @@ export const closeTool = defineAgentTool({
   description: "Takes a question out of the user's inbox once it is settled.",
   input: closeInput,
   async execute({ question }, context) {
-    await changeInbox(context.paseo, context.agent.id, (items) => withClosed(items, question));
-    return { text: "Closed." };
+    let open: string[] = [];
+    let found = false;
+    await changeInbox(context.paseo, context.agent.id, (items, waiting) => {
+      open = items.flatMap((item) =>
+        item.kind === "question" && waiting.has(item.id) ? [item.question] : [],
+      );
+      found = open.includes(question);
+      return withClosed(items, question);
+    });
+    if (found) return { text: "Closed." };
+    const left = open.map((one) => `\n- ${one}`).join("");
+    return {
+      text: `Nothing was closed: no question that waits has these words. ${left ? `These wait:${left}` : "None waits."}`,
+    };
   },
 });

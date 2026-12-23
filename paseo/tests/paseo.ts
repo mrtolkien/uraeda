@@ -7,6 +7,7 @@ interface Session {
   metadata: Metadata;
   cwd: string;
   status: string;
+  project: string;
 }
 const UPDATED = "2026-12-01T10:00:00Z";
 const later = () => new Promise((resolve) => setImmediate(resolve));
@@ -16,7 +17,7 @@ export function fakePaseo(...sessions: (Partial<Session> & { id: string })[]) {
   const kept = new Map<string, Session>(
     sessions.map((one) => [
       one.id,
-      { updatedAt: UPDATED, metadata: {}, cwd: "/", status: "idle", ...one },
+      { updatedAt: UPDATED, metadata: {}, cwd: "/", status: "idle", project: "todo", ...one },
     ]),
   );
   const listeners = new Map<string, (event: object) => void>();
@@ -47,7 +48,12 @@ export function fakePaseo(...sessions: (Partial<Session> & { id: string })[]) {
       },
     };
   };
-  const list = async () => ({ entries: [...kept.values()].map((agent) => ({ agent })) });
+  const list = async () => ({
+    entries: [...kept.values()].map((agent) => ({
+      agent,
+      project: { projectKey: agent.project },
+    })),
+  });
   const workspaces = { ref: () => ({ refresh: async () => ({ status: workspace }) }) };
   return {
     paseo: { agents: { ref, list }, workspaces } as unknown as Paseo,

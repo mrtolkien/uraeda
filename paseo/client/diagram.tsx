@@ -39,10 +39,6 @@ const nameOf = (type: string) => NAMES[type] ?? "Diagram";
 /** Words smaller than this part of their size cannot be read: the diagram then scrolls. */
 const LEAST = 0.66;
 
-const FENCE = /^\s*(?:```|~~~)\s*mermaid\s*\n([\s\S]*?)\n\s*(?:```|~~~)\s*$/;
-/** The source of a Mermaid block, or null for any other text. */
-export const mermaidIn = (text: string) => FENCE.exec(text)?.[1] ?? null;
-
 function useDrawn(source: string, width?: number) {
   const draw = useRpc(drawDiagram);
   return useQuery({

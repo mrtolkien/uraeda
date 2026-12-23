@@ -1,7 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, relative, resolve, sep } from "node:path";
-import { readFeature } from "../shared/feature.ts";
+import { type Feature, readFeature } from "../shared/feature.ts";
 import { readFiles, readPicture, type Role } from "../shared/flow.ts";
 import { readProgress } from "../shared/progress.ts";
 import { PICTURES } from "./report.ts";
@@ -25,6 +25,8 @@ const writerOf = (path: string) =>
   // A prototype's own code is not something to look at.
   (path.startsWith("mockups/") && isPicture(path) ? "views" : undefined);
 
+const placeOf = (cwd: string, { folder, up = "" }: Feature) => resolve(cwd, up, folder);
+
 async function sessionOf(paseo: Paseo, agentId: string) {
   const ref = paseo.agents.ref(agentId);
   await ref.refresh();
@@ -36,7 +38,7 @@ export function answerFiles(server: PluginServerContext) {
     const { cwd, metadata } = await sessionOf(paseo, agentId);
     const feature = readFeature(metadata);
     if (!feature) return [];
-    const folder = resolve(cwd, feature.folder);
+    const folder = placeOf(cwd, feature);
     const files = await filesIn(folder).catch(() => []);
     const found = await Promise.all(
       files.map(async (file) => {
@@ -58,8 +60,8 @@ export function answerFiles(server: PluginServerContext) {
         ({ target }) => resolve(cwd, target) === asked,
       );
       const file = await realpath(asked);
-      const folder = readFeature(metadata)?.folder;
-      const listed = folder && file.startsWith((await realpath(resolve(cwd, folder))) + sep);
+      const feature = readFeature(metadata);
+      const listed = feature && file.startsWith((await realpath(placeOf(cwd, feature))) + sep);
       if ((!named && !listed) || !isPicture(file) || (await stat(file)).size > LARGEST) return null;
       const type = PICTURES[extname(file).toLowerCase()];
       return `data:${type};base64,${(await readFile(file)).toString("base64")}`;

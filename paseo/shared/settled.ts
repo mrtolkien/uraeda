@@ -30,8 +30,19 @@ export const markOf = (metadata: Metadata, at: string): NonNullable<Read["settle
   turn: readTurn(metadata)?.from ?? "",
 });
 
-/** Settles, or takes back with no mark. */
-export function withSettled(read: Read, mark?: Read["settled"]): Read {
+/** Settles, or takes back without a mark. */
+export function withSettled(read: Read, mark: Read["settled"] | null): Read {
   const { settled: _, ...rest } = read;
   return mark ? { ...rest, settled: mark } : rest;
+}
+
+/** What a press does to some sessions: all of them come back when all are settled, or else the rest leaves. */
+export function sorted<T extends { status: string; metadata: Metadata }>(sessions: readonly T[]) {
+  const back = sessions.length > 0 && sessions.every(isSettled);
+  return {
+    back,
+    moved: sessions.filter((one) => back || (canSettle(one) && !isSettled(one))),
+    /** Their turn runs. */
+    refused: back ? [] : sessions.filter((one) => !canSettle(one)),
+  };
 }

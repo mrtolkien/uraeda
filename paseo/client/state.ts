@@ -35,6 +35,10 @@ export interface Around {
 export const runs = (agent: PluginAgentSnapshot) =>
   agent.status === "running" || agent.status === "initializing" || agent.backgroundWork.count > 0;
 
+/** The plugin saw its question for a permission, and no answer to it. */
+export const asksHere = (agent: PluginAgentSnapshot) =>
+  agent.status === "running" && Boolean(readTurn(agent.metadata)?.asks?.length);
+
 /** One rule for every surface; the first that holds wins. A long command is never "needs you". */
 export function stateOf(agent: PluginAgentSnapshot, asks: boolean): State {
   if (asks && agent.status === "running") return "needs";
@@ -47,17 +51,24 @@ export function stateOf(agent: PluginAgentSnapshot, asks: boolean): State {
   return agent.requiresAttention ? "ready" : "quiet";
 }
 
-/** Something waits for the user, and they did not open the session since. */
-export function unchecked(agent: PluginAgentSnapshot, { asks, since }: Around): boolean {
-  const { checked } = readRead(agent.metadata);
-  const times = [
+/** When each thing that waits for the user came. */
+const timesOf = (agent: PluginAgentSnapshot, { asks, since }: Around) =>
+  [
     ...openQuestions(agent.metadata).map((question) => question.at),
     ...newMessages(agent.metadata).map((message) => message.at),
     // Paseo clears its own mark only when the chat is seen, and a session can open on its overview.
     ...(asks || agent.requiresAttention ? [since ?? agent.updatedAt] : []),
-  ];
-  return times.some((time) => !checked || Date.parse(time) > Date.parse(checked));
+  ].map((time) => Date.parse(time));
+
+/** Something waits for the user, and they did not open the session since. */
+export function unchecked(agent: PluginAgentSnapshot, around: Around): boolean {
+  const { checked } = readRead(agent.metadata);
+  return timesOf(agent, around).some((time) => !checked || time > Date.parse(checked));
 }
+
+/** Now, for all that waits: the clock of a device can be behind the host's. */
+export const checkedAt = (agent: PluginAgentSnapshot, around: Around, now: number) =>
+  new Date(Math.max(now, ...timesOf(agent, around))).toISOString();
 
 export interface Lines {
   state: State;

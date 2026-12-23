@@ -1,36 +1,52 @@
 import { z } from "zod";
-import { listOf, type Metadata, readFields } from "./stored.ts";
+import { listOf, type Metadata, readFields, recordOf } from "./stored.ts";
 
 /** What the agent put in the session's inbox. Only the server side writes it. */
 export const INBOX = "uraeda.inbox";
-/** What the user read and answered. Only the app writes it, so the two never overwrite each other. */
+/** What the user read and answered. Only the acts of the human change it: see `acts.ts`. */
 export const READ = "uraeda.read";
 
 export const MESSAGE_TOOL = "send_user_message";
 export const ASK_TOOL = "ask_user_question";
 export const CLOSE_TOOL = "close_user_question";
 
+/** Every device reads the whole inbox at each change of it. */
+const LONGEST = 30_000;
+
 export const messageInput = z.object({
-  about: z.string().describe("The question it answers, or its subject, in about 40 characters"),
-  message: z.string().describe("The whole answer or finding, in Markdown"),
+  about: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("The question it answers, or its subject, in about 40 characters"),
+  message: z.string().min(1).max(LONGEST).describe("The whole answer or finding, in Markdown"),
 });
 
 const optionSchema = z.object({
-  answer: z.string().describe("The answer, as a short sentence that is clear on its own"),
-  effect: z.string().describe("What then happens to the user, on the example of the context"),
-  pros: z.array(z.string()).describe("What speaks for it, one fact each"),
-  cons: z.array(z.string()).describe("What it costs, one fact each"),
+  answer: z.string().max(500).describe("The answer, as a short sentence that is clear on its own"),
+  effect: z
+    .string()
+    .max(2000)
+    .describe("What then happens to the user, on the example of the context"),
+  pros: z.array(z.string().max(1000)).max(10).describe("What speaks for it, one fact each"),
+  cons: z.array(z.string().max(1000)).max(10).describe("What it costs, one fact each"),
   recommended: z
     .string()
+    .max(1000)
     .optional()
     .describe("On the one answer you would pick, which goes first: why you would pick it"),
 });
 
 export const askInput = z.object({
-  question: z.string().describe("One question, as a full sentence the user can decide on"),
-  why: z.string().describe("What the choice decides, and what changing it later costs"),
+  question: z
+    .string()
+    .min(1)
+    .max(500)
+    .describe("One question, as a full sentence the user can decide on"),
+  why: z.string().max(2000).describe("What the choice decides, and what changing it later costs"),
   context: z
     .string()
+    .max(LONGEST)
     .describe(
       "All that deciding needs, in Markdown, for a user who comes back after days: what exists, what you found and tried, and one concrete example with real names and values. A comparison gets a table, and a flow or a structure gets a Mermaid diagram.",
     ),
@@ -58,15 +74,13 @@ export type Question = Extract<Item, { kind: "question" }>;
 const readSchema = z.object({
   /** The ids of what was opened. */
   seen: z.array(z.string()),
-  answers: z.record(z.string(), z.object({ answer: z.string(), at: z.string() })),
+  answers: recordOf(z.object({ answer: z.string(), at: z.string() })),
   /** When the session was last opened: what came before it no longer glows. */
   checked: z.string().optional(),
   /** Put away by the user, and kept where they can find it again. */
   archived: z.array(z.string()).optional(),
   /** What is picked or written, and not sent yet, by question. */
-  drafts: z
-    .record(z.string(), z.object({ option: z.number().nullable(), words: z.string() }))
-    .optional(),
+  drafts: recordOf(z.object({ option: z.number().nullable(), words: z.string() })).optional(),
   /** When the user was done with the session, and its last turn at that time. */
   settled: z.object({ at: z.string(), turn: z.string() }).optional(),
 });
@@ -91,6 +105,9 @@ export const withSeen = (read: Read, ids: readonly string[]): Read => ({
   ...read,
   seen: union(read.seen, ids),
 });
+
+/** The session was opened at that time, on any device. */
+export const withChecked = (read: Read, at: string): Read => ({ ...read, checked: at });
 
 /** Puts items away, read, or takes them back. */
 export const withArchived = (read: Read, ids: readonly string[], away: boolean): Read => ({

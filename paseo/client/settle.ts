@@ -1,9 +1,9 @@
-import type { PluginWorkspaceCommandContext, usePaseo } from "@getpaseo/plugin/client";
+import type { PluginWorkspaceCommandContext } from "@getpaseo/plugin/client";
 import { useSyncExternalStore } from "react";
-import { keptRead } from "../shared/inbox.ts";
-import { canSettle, isSettled, markOf, withSettled } from "../shared/settled.ts";
+import { doAct } from "../shared/acts.ts";
+import { markOf, sorted } from "../shared/settled.ts";
 import type { Metadata } from "../shared/stored.ts";
-import { change } from "./kept.ts";
+import { change, type Do } from "./kept.ts";
 import { OUT } from "./slide.tsx";
 
 interface Session {
@@ -37,20 +37,18 @@ const READ_FOR = 5000;
 const wait = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
 
 /** Settles the sessions, or takes them back when all of them are settled. A running one stays. */
-export async function settle(paseo: ReturnType<typeof usePaseo>, sessions: readonly Session[]) {
-  const back = sessions.length > 0 && sessions.every(isSettled);
-  const refused = back ? [] : sessions.filter((one) => !canSettle(one)).map(({ id }) => id);
-  const moved = sessions.filter((one) => back || (canSettle(one) && !isSettled(one)));
+export async function settle(send: Do, sessions: readonly Session[]) {
+  const { back, moved, refused: running } = sorted(sessions);
+  const refused = running.map(({ id }) => id);
   const ids = moved.map(({ id }) => id);
   show(refused, "refused");
   show(ids, back ? "returns" : "leaves");
   await wait(OUT);
   const at = new Date().toISOString();
   await Promise.all(
-    moved.map(({ id, metadata }) => {
-      const mark = back ? undefined : markOf(metadata, at);
-      return change(paseo, id, keptRead, (read) => withSettled(read, mark));
-    }),
+    moved.map(({ id, metadata }) =>
+      change(send, id, "settle", [back ? null : markOf(metadata, at)]),
+    ),
   );
   await wait(SAID);
   show(ids, null);
@@ -65,6 +63,7 @@ export async function settle(paseo: ReturnType<typeof usePaseo>, sessions: reado
  */
 export async function settleOpen({
   paseo,
+  rpc,
   workspace,
   workspaceLayout,
 }: PluginWorkspaceCommandContext) {
@@ -77,5 +76,5 @@ export async function settleOpen({
   const { tabs, focusedTabId } = workspaceLayout.get();
   const front = tabs.find(({ id }) => id === focusedTabId)?.params.agentId;
   const own = sessions.filter(({ id }) => id === front);
-  await settle(paseo, own.length ? own : sessions);
+  await settle((act) => rpc(doAct, act), own.length ? own : sessions);
 }

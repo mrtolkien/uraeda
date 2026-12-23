@@ -36,6 +36,10 @@ export function blocks(text: string): Block[] {
   return out;
 }
 
+const MERMAID = /^\s*(?:```|~~~)\s*mermaid\s*\n([\s\S]*?)\n\s*(?:```|~~~)\s*$/;
+/** The source of a Mermaid block, or null for any other text. */
+export const mermaidIn = (text: string) => MERMAID.exec(text)?.[1] ?? null;
+
 /** An agent's short line, where Markdown is not drawn. */
 export const unmarked = (line: string) => line.replace(/`|\*\*/g, "");
 

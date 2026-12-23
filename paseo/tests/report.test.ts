@@ -65,6 +65,31 @@ test("a report's words, facts, pictures, and timeline", async (context) => {
   assert.equal(await file("../7/shots/one.png"), null, "a path, not a name");
 });
 
+test("a session below the root of its repository finds the feature's files", async (context) => {
+  const root = folderWith(context, { "specs/one/images/x.png": "x", "app/readme.md": "" });
+  execFileSync("git", ["-C", root, "init", "--quiet", "--initial-branch", "one"]);
+  const cwd = join(root, "app");
+  const { ask, run, metadata } = answers(cwd, {});
+  await run("agent.turn.before", { agent: { id: "a", cwd, metadata: metadata() } });
+  const files = await ask(readFiles, { agentId: "a" });
+  assert.deepEqual(
+    files.map(({ path }) => path),
+    ["../specs/one/images/x.png"],
+  );
+  assert.equal(
+    await ask(readPicture, { agentId: "a", path: files[0]!.path }),
+    data("image/png", "x"),
+  );
+});
+
+test("a long timeline is read from its end", async (context) => {
+  const lines = Array.from({ length: 80_000 }, (_, index) => `${80_000 - index} press more="here"`);
+  const cwd = folderWith(context, { "r/report.md": "Words", "r/timeline.txt": lines.join("\n") });
+  const { ask } = answers(cwd, { [PROGRESS]: { report: "r" } });
+  const report = await ask(readReport, { agentId: "a" });
+  assert.deepEqual([report?.minute.length, report?.minute.at(-1)?.before], [2000, 1]);
+});
+
 test("a report that is not there is nothing", async (context) => {
   const { ask } = answers(folderWith(context, {}), { [PROGRESS]: { report: "gone" } });
   assert.equal(await ask(readReport, { agentId: "a" }), null);

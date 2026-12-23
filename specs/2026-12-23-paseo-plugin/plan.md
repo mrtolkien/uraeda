@@ -11,9 +11,9 @@ updates from the default branch.
 **Architecture:** the prototype moves, and is cleaned in place. `shared/` holds one definition per
 kind of stored data, and every pure rule: what a message with comments looks like, what an inbox
 keeps, the state of a session, the steps of a feature. `server/store.ts` is the only writer of what
-the agent's side stores, one change at a time per session. `client/kept.ts` is the only writer of
-what the human's side stores, `uraeda.read` and `uraeda.comments`, also one at a time. The views
-hold the look alone. See the [spec's architecture](spec.md#architecture).
+is stored, one change at a time per session. What the human does is an act of `shared/acts.ts`:
+`client/kept.ts` draws it at once and sends it until the server has it. The views hold the look
+alone. See the [spec's architecture](spec.md#architecture).
 
 **Spec:** [spec.md](spec.md), with the comments of [spec-review.md](spec-review.md).
 
@@ -70,10 +70,10 @@ would go.
 
 ## Complexity tracking
 
-| Abstraction or exception                 | Why it is needed                                                    | Simpler alternative rejected because                                       |
-| ---------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `client/kept.ts`, one queue for two keys | comments, drafts, answers, and marks are written by the same person | each hook with its own write: two quick acts on one session lost the first |
-| `paseo/samples/`, a second plugin        | every view needs sessions in a known state to be looked at          | real agents: slow, paid, and never twice the same                          |
+| Abstraction or exception                              | Why it is needed                                           | Simpler alternative rejected because                                      |
+| ----------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| acts, sent by `client/kept.ts` and made by the server | two devices, and quick acts on one, change the same lists  | each device writes the whole list: the last one erased what the other did |
+| `paseo/samples/`, a second plugin                     | every view needs sessions in a known state to be looked at | real agents: slow, paid, and never twice the same                         |
 
 ## Review comments
 
@@ -89,23 +89,24 @@ The tests run on Node's own test runner, which reads TypeScript: `node --test` i
 the one boundary that is not ours: it keeps metadata in memory. Files are real, in a temporary
 folder.
 
-| Spec                                                    | Task     | Test                                                                |
-| ------------------------------------------------------- | -------- | ------------------------------------------------------------------- |
-| US1 1, 2                                                | 8        | none: an install and an update in a test Paseo, by hand             |
-| US2 1, 3; SC-001                                        | 4        | `comment.test.ts`, the message, and its reading back                |
-| US2 2; edge: closed while writing; edge: the send fails | 4        | `kept.test.ts`, what is kept, sent, and taken back                  |
-| US3 1, 2, 3; SC-005                                     | 3        | `state.test.ts`, the state, the glow, and the order                 |
-| US4 1, 2, 3; edge: more than 100                        | 3        | `inbox.test.ts`, what the inbox keeps, and what waits               |
-| US5 1, 2; more 1; edge: a step missing from its list    | 3        | `progress.test.ts`, `steps.test.ts`                                 |
-| US5 3; the recorder                                     | 6        | `subagents.test.ts`, on the events and a log as Claude writes them  |
-| US6 1; more 1; edge: the command is missing or fails    | 6        | `script.test.ts`, the real command, run by a shell                  |
-| US6 2                                                   | 6        | `report.test.ts`, a real folder                                     |
-| US7 1                                                   | 1        | none: the human's phone gets it; the send is seen in the test Paseo |
-| US9 1, 3; more 1, 2, 3; edge: a question not answered   | 5        | `settled.test.ts`, the mark, what ends it, and who may set it       |
-| US9 2; more 4; edges: a project, a command, a file      | 5        | none: used by hand, on the web and on Paseo's own app               |
-| US7 2; US8; the look                                    | 1, final | none: used by hand at each width, on the web and on Paseo's own app |
-| SC-002, SC-003                                          | final    | measured once on the sample sessions                                |
-| SC-004                                                  | none     | the next real release, which is the human's                         |
+| Spec                                                  | Task     | Test                                                                |
+| ----------------------------------------------------- | -------- | ------------------------------------------------------------------- |
+| US1 1, 2                                              | 8        | none: an install and an update in a test Paseo, by hand             |
+| US2 1, 3; SC-001                                      | 4        | `comment.test.ts`, the message, and its reading back                |
+| US2 2; edges: closed while writing, two devices       | 4        | `kept.test.ts`, what is kept, by one device and by two              |
+| US2 more 2; edge: the send fails                      | 4        | `leaving.test.ts`, a send, a cross, and a message that comes back   |
+| US3 1, 2, 3; SC-005                                   | 3        | `state.test.ts`, the state, the glow, and the order                 |
+| US4 1, 2, 3; edge: more than 100                      | 3        | `inbox.test.ts`, what the inbox keeps, and what waits               |
+| US5 1, 2; more 1; edge: a step missing from its list  | 3        | `progress.test.ts`, `steps.test.ts`                                 |
+| US5 3; the recorder                                   | 6        | `subagents.test.ts`, on the events and a log as Claude writes them  |
+| US6 1; more 1; edge: the command is missing or fails  | 6        | `script.test.ts`, the real command, run by a shell                  |
+| US6 2                                                 | 6        | `report.test.ts`, a real folder                                     |
+| US7 1                                                 | 1        | none: the human's phone gets it; the send is seen in the test Paseo |
+| US9 1, 3; more 1, 2, 3; edge: a question not answered | 5        | `settled.test.ts`, the mark, what ends it, and who may set it       |
+| US9 2; more 4; edges: a project, a command, a file    | 5        | none: used by hand, on the web and on Paseo's own app               |
+| US7 2; US8; the look                                  | 1, final | none: used by hand at each width, on the web and on Paseo's own app |
+| SC-002, SC-003                                        | final    | measured once on the sample sessions                                |
+| SC-004                                                | none     | the next real release, which is the human's                         |
 
 ---
 

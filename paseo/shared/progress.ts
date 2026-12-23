@@ -17,22 +17,42 @@ export const KINDS = [
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
+/** A line of a view. Every device reads all of it at each change. */
+export const SHORT = 300;
+/** A word or two. */
+export const NAME = 60;
+/** How many a session keeps, the latest ones. */
+const PARTS = 60;
+const MADE = 100;
+
 /** One of several things that go on side by side: a platform of a release, a job of a night. */
 export const partInput = z.object({
-  name: z.string().describe("A word or two: iPhone, Windows, Dependencies"),
+  name: z.string().min(1).max(NAME).describe("A word or two: iPhone, Windows, Dependencies"),
   state: z.enum(["waiting", "working", "done", "failed", "skipped"]),
-  now: z.string().optional().describe("Its step now, or its result, about 40 characters"),
-  link: z.string().optional().describe("The address of its result: a store page, a pull request"),
+  now: z
+    .string()
+    .max(SHORT)
+    .optional()
+    .describe("Its step now, or its result, about 40 characters"),
+  link: z
+    .string()
+    .max(2000)
+    .optional()
+    .describe("The address of its result: a store page, a pull request"),
 });
 
 const artifactInput = z.object({
-  target: z.string().describe("Its path in the project, or its address"),
-  title: z.string().optional().describe("Two to four words, when its file name says little"),
+  target: z.string().max(2000).describe("Its path in the project, or its address"),
+  title: z
+    .string()
+    .max(SHORT)
+    .optional()
+    .describe("Two to four words, when its file name says little"),
 });
 
 const noteInput = z.object({
-  title: z.string().describe("A word or two: Cause, Fix, Proof, Answer"),
-  text: z.string().describe("One to three sentences, with Markdown code and bold"),
+  title: z.string().max(NAME).describe("A word or two: Cause, Fix, Proof, Answer"),
+  text: z.string().max(5000).describe("One to three sentences, with Markdown code and bold"),
 });
 
 export const progressInput = z.object({
@@ -44,13 +64,19 @@ export const progressInput = z.object({
     ),
   title: z
     .string()
+    .max(SHORT)
     .optional()
     .describe(
       "What the session is for, about 40 characters, no path. It starts with a verb, or for a fix or a feedback it says the fault: Badge stays after a read",
     ),
-  now: z.string().optional().describe("What you do now, or what is ready, about 40 characters"),
+  now: z
+    .string()
+    .max(SHORT)
+    .optional()
+    .describe("What you do now, or what is ready, about 40 characters"),
   where: z
     .string()
+    .max(NAME)
     .optional()
     .describe("For a fix or a feedback: the platform it was met on, in a word: iPhone, Mac, Web"),
   severity: z
@@ -61,35 +87,45 @@ export const progressInput = z.object({
     ),
   report: z
     .string()
+    .max(2000)
     .optional()
     .describe(
       "For a feedback: the path of the report's folder. The user reads its text, pictures, and last minute in the overview",
     ),
   parts: z
     .array(partInput)
+    .max(PARTS)
     .optional()
     .describe(
       "What goes on side by side, such as the platforms of a release. All of them first, then only those that changed",
     ),
   artifacts: z
     .array(artifactInput)
+    .max(MADE)
     .optional()
     .describe(
       "What this stage made that the user can look at, as soon as it is there: a picture, a page, a document, a pull request. Only the new ones",
     ),
   notes: z
     .array(noteInput)
+    .max(10)
     .optional()
     .describe(
       "What the user comes back to read. For a fix or a feedback: Cause, Fix, Proof. For a question: Answer. It replaces the last notes",
     ),
   stages: z
-    .array(z.string())
+    .array(z.string().max(NAME))
+    .max(30)
     .optional()
     .describe("The stages from start to end, a word or two each. Only when they change"),
-  stage: z.string().optional().describe("The stage you are in, as it is written in stages"),
+  stage: z
+    .string()
+    .max(NAME)
+    .optional()
+    .describe("The stage you are in, as it is written in stages"),
   tasks: z
-    .array(z.string())
+    .array(z.string().max(SHORT))
+    .max(200)
     .optional()
     .describe("The titles of the tasks of this stage, in order. Only when they change"),
   done: z.number().int().optional().describe("How many of the tasks are finished"),
@@ -148,7 +184,7 @@ export function withSaid(
   const since = { ...before.since };
   if (stage && !since[stage]) since[stage] = at;
   // A new stage has its own tasks: the last one's would be wrong there.
-  const moved = stage !== before.stage && !input.tasks;
+  const moved = stage !== before.stage;
   const made = artifacts?.map((one) => ({ ...one, ...(stage ? { stage } : {}) })) ?? [];
   const again = new Set(made.map(({ target }) => target));
   const others = (before.artifacts ?? []).filter(({ target }) => !again.has(target));
@@ -157,7 +193,7 @@ export function withSaid(
     ...(moved ? { tasks: [], done: 0 } : {}),
     ...input,
     ...(parts ? { parts: mergeParts(before.parts ?? [], parts, at) } : {}),
-    ...(made.length ? { artifacts: [...others, ...made] } : {}),
+    ...(made.length ? { artifacts: [...others, ...made].slice(-MADE) } : {}),
     ...(stage && input.now ? { said: { ...before.said, [stage]: input.now } } : {}),
     since,
   };
@@ -187,5 +223,5 @@ export function mergeParts(
           }),
     });
   }
-  return [...merged.values()];
+  return [...merged.values()].slice(-PARTS);
 }

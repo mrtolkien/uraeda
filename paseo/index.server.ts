@@ -1,4 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { answerActs } from "./server/acts.ts";
 import { allowOwnTools } from "./server/allow.ts";
 import { markFeatures } from "./server/feature.ts";
 import { answerFiles } from "./server/files.ts";
@@ -6,7 +7,7 @@ import { askTool, closeTool, INBOX_INSTRUCTIONS, messageTool } from "./server/in
 import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress.ts";
 import { answerReading } from "./server/reading.ts";
 import { answerReports } from "./server/report.ts";
-import { COMMAND, followScripts, SCRIPT } from "./server/script.ts";
+import { COMMAND, followScripts } from "./server/script.ts";
 import { holdPaseo } from "./server/store.ts";
 import { recordSubagents } from "./server/subagents.ts";
 import { recordTurns } from "./server/turn.ts";
@@ -17,6 +18,7 @@ export default function contribute(server: PluginServerContext) {
   allowOwnTools(server);
   markFeatures(server);
   recordTurns(server);
+  answerActs(server);
   answerReading(server);
   answerReports(server);
   answerFiles(server);
@@ -35,12 +37,15 @@ export default function contribute(server: PluginServerContext) {
     });
     return {};
   });
+  const stopRecording = recordSubagents(server);
+  const scripts = followScripts();
   server.addHook("agent.open.before", async ({ request }) => {
     const { tools, appendSystemPrompt } = request.capabilities;
     if (request.background || !tools) return;
+    const command = await scripts.command;
     return {
       ...request,
-      env: { ...request.env, [COMMAND]: SCRIPT },
+      env: { ...request.env, ...(command ? { [COMMAND]: command } : {}) },
       tools: [...request.tools, progressTool, messageTool, askTool, closeTool],
       ...(appendSystemPrompt
         ? {
@@ -53,10 +58,8 @@ export default function contribute(server: PluginServerContext) {
         : {}),
     };
   });
-  const stopRecording = recordSubagents(server);
-  const stopFollowing = followScripts();
   return () => {
     stopRecording();
-    stopFollowing();
+    return scripts.stop();
   };
 }

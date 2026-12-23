@@ -1,8 +1,18 @@
 import { type FSWatcher, watch } from "node:fs";
-import { chmod, mkdir, open, readdir, stat, utimes, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  rename,
+  stat,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { KINDS, mergeParts, partInput, type Progress } from "../shared/progress.ts";
+import { KINDS, mergeParts, NAME, partInput, type Progress, SHORT } from "../shared/progress.ts";
 import { changeProgress, heldPaseo } from "./store.ts";
 
 /** A script finds the command here: `"${URAEDA_PROGRESS:-true}" Android working "Builds"`. */
@@ -12,6 +22,8 @@ const HOME = join(tmpdir(), `uraeda-progress-${process.getuid?.() ?? 0}`);
 const SAID = join(HOME, "said");
 /** macOS clears its temporary folder of what nothing used for three days, and a turn can last longer. */
 const KEEP_EVERY = 6 * 60 * 60 * 1000;
+/** The most that is read at once. */
+const LONGEST = 1_000_000;
 export const SCRIPT = join(HOME, "progress");
 
 const TEXT = `#!/bin/sh
@@ -37,75 +49,142 @@ const STATES: Record<string, string> = {
 
 function withLine(before: Progress, line: string): Progress {
   const [time, name = "", value = "", now, link] = line.split("\t");
-  const at = new Date(Number(time) * 1000).toISOString();
-  if (name === "--now") return { ...before, now: value };
-  if (name === "--title") return { ...before, title: value };
+  const when = new Date(Number(time) * 1000);
+  if (!time || Number.isNaN(when.getTime())) return before;
+  if (name === "--now") return { ...before, now: value.slice(0, SHORT) };
+  if (name === "--title") return { ...before, title: value.slice(0, SHORT) };
   if (name === "--kind") {
     const kind = KINDS.find((one) => one === value);
     return kind ? { ...before, kind } : before;
   }
   const { data } = partInput.safeParse({
-    name,
+    name: name.slice(0, NAME),
     state: STATES[value] ?? value,
-    ...(now ? { now } : {}),
+    ...(now ? { now: now.slice(0, SHORT) } : {}),
     ...(link ? { link } : {}),
   });
-  return data ? { ...before, parts: mergeParts(before.parts ?? [], [data], at) } : before;
+  if (!data) return before;
+  return { ...before, parts: mergeParts(before.parts ?? [], [data], when.toISOString()) };
 }
 
 /** Reads what scripts say as they say it. An agent that waits for one says nothing itself. */
 export function followScripts() {
-  const started = follow();
-  started.catch((error) => console.error("Scripts cannot show their progress", error));
+  const report = (error: unknown) => console.error("Scripts cannot show their progress", error);
+  const reader = readScripts();
+  let watcher: FSWatcher | undefined;
+  let again: NodeJS.Timeout | undefined;
+  let stopped = false;
+
+  const listen = () => {
+    if (stopped) return;
+    watcher?.close();
+    watcher = watch(SAID, (_event, name) => name && reader.take(name));
+    watcher.on("error", (error) => {
+      report(error);
+      clearTimeout(again);
+      again = setTimeout(() => void start().catch(report), 1000);
+    });
+  };
+  const start = async () => {
+    await keep();
+    listen();
+    await reader.takeAll();
+  };
+  const ready = keep().then(async () => {
+    // What was said before the plugin started is left out: it can be days old.
+    await reader.skipAll();
+    listen();
+  });
+  ready.catch(report);
   const kept = setInterval(() => {
-    keep().catch((error) => console.error("The scripts' command was not kept", error));
+    // A folder that had gone is a new one, which nothing watches.
+    keep()
+      .then((made) => (made ? start() : undefined))
+      .catch(report);
   }, KEEP_EVERY);
-  return async () => {
-    clearInterval(kept);
-    (await started.catch(() => null))?.close();
+  return {
+    /** Where the command is once it is there, or null when it cannot be. */
+    command: ready.then(
+      () => SCRIPT,
+      () => null,
+    ),
+    async stop() {
+      stopped = true;
+      clearInterval(kept);
+      clearTimeout(again);
+      await ready.catch(() => {});
+      watcher?.close();
+    },
   };
 }
 
-/** Writes the command, and marks its folders as used. */
-async function keep() {
-  await mkdir(SAID, { recursive: true, mode: 0o700 });
-  await writeFile(SCRIPT, TEXT);
-  await chmod(SCRIPT, 0o755);
+/** Writes the command, and marks its folders as used. Says whether they had to be made. */
+async function keep(): Promise<boolean> {
+  const made = await mkdir(SAID, { recursive: true, mode: 0o700 });
+  // Anyone can write in a shared temporary folder: the command is run from ours alone.
+  for (const folder of [HOME, SAID]) {
+    const found = await lstat(folder);
+    if (!found.isDirectory() || found.uid !== (process.getuid?.() ?? found.uid))
+      throw new Error(`${folder} belongs to someone else`);
+    await chmod(folder, 0o700);
+  }
+  // A script can run the command at this moment: it is never there in part.
+  const next = `${SCRIPT}.${process.pid}`;
+  await writeFile(next, TEXT);
+  await chmod(next, 0o755);
+  await rename(next, SCRIPT);
   const now = new Date();
   await Promise.all([HOME, SAID].map((folder) => utimes(folder, now, now)));
+  return made !== undefined;
 }
 
-async function follow(): Promise<FSWatcher> {
-  await keep();
-  /** How many bytes of each file were read. What was said before the plugin started is already shown. */
+function readScripts() {
+  /** How many bytes of each file were read. */
   const read = new Map<string, number>();
-  for (const name of await readdir(SAID)) read.set(name, (await stat(join(SAID, name))).size);
   const busy = new Map<string, Promise<void>>();
 
-  const take = async (agentId: string) => {
+  const readNew = async (agentId: string) => {
     const file = await open(join(SAID, agentId)).catch(() => null);
     if (!file) return;
     try {
-      const { size } = await file.stat();
-      /** A file shorter than what was read is a new one: the old one was cleared. */
-      const before = read.get(agentId) ?? 0;
-      const from = before > size ? 0 : before;
-      const { buffer } = await file.read({ buffer: Buffer.alloc(size - from), position: from });
-      // The last line can still be written.
-      const end = buffer.lastIndexOf("\n") + 1;
-      if (!end) return;
-      read.set(agentId, from + end);
-      const lines = buffer.toString("utf8", 0, end).trim().split("\n");
-      await changeProgress(await heldPaseo, agentId, (before) => lines.reduce(withLine, before));
+      for (;;) {
+        const { size } = await file.stat();
+        /** A file shorter than what was read is a new one: the old one was cleared. */
+        const before = read.get(agentId) ?? 0;
+        const from = before > size ? 0 : before;
+        const length = Math.min(size - from, LONGEST);
+        if (!length) return;
+        const { buffer, bytesRead } = await file.read({
+          buffer: Buffer.alloc(length),
+          position: from,
+        });
+        const end = buffer.subarray(0, bytesRead).lastIndexOf("\n") + 1;
+        // The last line can still be written, but none is that long.
+        if (!end && bytesRead < LONGEST) return;
+        const lines = buffer.toString("utf8", 0, end).split("\n");
+        await changeProgress(await heldPaseo, agentId, (last) => lines.reduce(withLine, last));
+        read.set(agentId, from + (end || bytesRead));
+      }
     } finally {
       await file.close();
     }
   };
-  return watch(SAID, (_event, name) => {
-    if (!name) return;
+  const take = (name: string) => {
     const next = (busy.get(name) ?? Promise.resolve())
-      .then(() => take(name))
-      .catch((error) => console.error("A script's progress was not shown", error));
+      .then(() => readNew(name))
+      .catch((error) => console.error("A script's progress was not shown", error))
+      .then(() => {
+        if (busy.get(name) === next) busy.delete(name);
+      });
     busy.set(name, next);
-  });
+  };
+  return {
+    take,
+    async takeAll() {
+      for (const name of await readdir(SAID)) take(name);
+    },
+    async skipAll() {
+      for (const name of await readdir(SAID)) read.set(name, (await stat(join(SAID, name))).size);
+    },
+  };
 }

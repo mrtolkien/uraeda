@@ -5,6 +5,16 @@ import type { State } from "./state.ts";
 
 export type Theme = PluginTheme;
 
+const themes = new Map<string, Theme>();
+/** One object for one look: Paseo makes a new one at each drawing, and all that takes it is drawn again. */
+export function steady(theme: Theme): Theme {
+  const key = JSON.stringify(theme);
+  const known = themes.get(key);
+  if (known) return known;
+  themes.set(key, theme);
+  return theme;
+}
+
 export function isDark(theme: Theme): boolean {
   const [red = 0, green = 0, blue = 0] = channels(theme.colors.surface0) ?? [];
   return red * 0.3 + green * 0.6 + blue * 0.1 < 128;

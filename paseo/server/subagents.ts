@@ -68,17 +68,17 @@ async function endOf(log: string): Promise<string | null> {
 
 const EVERY = 4000;
 
-/** Records each subagent of a session with the stage that it was started in. */
-export function recordSubagents(server: PluginServerContext) {
-  const followed = new Map<string, () => void>();
-  /** The logs of those that run in the background, with the session of each and its last change. */
-  const logs = new Map<string, { paseo: Paseo; agentId: string; id: string; changed: number }>();
-  const report = (error: unknown) => console.error("A subagent was not recorded", error);
+const report = (error: unknown) => console.error("A subagent was not recorded", error);
 
+/** Follows the logs of the subagents that run in the background, and records the end of each. */
+function followLogs() {
+  /** With the session of each, and its last change. */
+  const logs = new Map<string, { paseo: Paseo; agentId: string; id: string; changed: number }>();
   const look = async () => {
     for (const [log, watched] of logs) {
       const changed = await stat(log).then(
-        ({ mtimeMs }) => mtimeMs,
+        // Only a file: anything else could keep the read waiting.
+        (found) => (found.isFile() ? found.mtimeMs : 0),
         () => 0,
       );
       if (changed === watched.changed) continue;
@@ -94,14 +94,29 @@ export function recordSubagents(server: PluginServerContext) {
     }
   };
   const timer = setInterval(() => void look().catch(report), EVERY);
+  return {
+    add(paseo: Paseo, agentId: string, id: string, log: string) {
+      logs.set(log, { paseo, agentId, id, changed: 0 });
+    },
+    forget(agentId: string) {
+      for (const [log, watched] of logs) if (watched.agentId === agentId) logs.delete(log);
+    },
+    stop: () => clearInterval(timer),
+  };
+}
 
+/** Records each subagent of a session with the stage that it was started in. */
+export function recordSubagents(server: PluginServerContext) {
+  const followed = new Map<string, () => void>();
+  const logs = followLogs();
+  let stopped = false;
   const follow = (paseo: Paseo, agentId: string) => {
-    if (followed.has(agentId)) return;
+    if (stopped || followed.has(agentId)) return;
     const stop = paseo.agents.ref(agentId).timeline.subscribe(({ event }) => {
       const news = event.type === "timeline" ? newsOf(event.item as Call) : null;
       if (!news) return;
       const at = new Date().toISOString();
-      if (news.log) logs.set(news.log, { paseo, agentId, id: news.id, changed: 0 });
+      if (news.log) logs.add(paseo, agentId, news.id, news.log);
       changeSubagents(paseo, agentId, (before, stage) => withNews(before, news, at, stage)).catch(
         report,
       );
@@ -111,6 +126,7 @@ export function recordSubagents(server: PluginServerContext) {
   const leave = (agentId: string) => {
     followed.get(agentId)?.();
     followed.delete(agentId);
+    logs.forget(agentId);
   };
   /** Paseo's own agents say each of their turns. */
   const child = (
@@ -149,6 +165,7 @@ export function recordSubagents(server: PluginServerContext) {
     const status = (await paseo.workspaces.ref(agent.workspaceId).refresh())?.status;
     if (status === "running" || status === "waiting") return;
     // Nothing runs in the workspace any more: the subagents that did not say so are over too.
+    logs.forget(agent.id);
     const to = new Date().toISOString();
     const open = ({ state, own }: Subagent) => !own && (state === "apart" || state === "working");
     await changeSubagents(paseo, agent.id, (before) =>
@@ -163,16 +180,17 @@ export function recordSubagents(server: PluginServerContext) {
   void heldPaseo
     .then(async (paseo) => {
       const { entries } = await paseo.agents.list();
+      if (stopped) return;
       for (const { agent } of entries) {
         if (agent.status === "running") follow(paseo, agent.id);
         for (const { id, state, log } of readSubagents(agent.metadata ?? {}))
-          if (log && state === "working")
-            logs.set(log, { paseo, agentId: agent.id, id, changed: 0 });
+          if (log && state === "working") logs.add(paseo, agent.id, id, log);
       }
     })
     .catch(report);
   return () => {
-    clearInterval(timer);
+    stopped = true;
+    logs.stop();
     for (const agentId of [...followed.keys()]) leave(agentId);
   };
 }

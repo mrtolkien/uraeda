@@ -16,7 +16,7 @@ export function fakeServer(paseo: Paseo) {
     server: server as unknown as PluginServerContext,
     async run(name: string, event: object) {
       const own = hooks.filter(([of]) => of === name);
-      await Promise.all(own.map(([, hook]) => hook(event, { paseo })));
+      return await Promise.all(own.map(([, hook]) => hook(event, { paseo })));
     },
     ask: async <Contract extends PluginRpcContract>(
       contract: Contract,

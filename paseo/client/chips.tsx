@@ -2,7 +2,7 @@ import type {
   PluginComposerPillItemProps,
   PluginComposerPillPopoverProps,
 } from "@getpaseo/plugin/client";
-import { useAgent, useComposers, useRpc, useWorkspace } from "@getpaseo/plugin/client";
+import { useAgent, useComposers, usePaseo, useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Platform, Text, useWindowDimensions, View } from "react-native";
@@ -14,9 +14,6 @@ import {
   keepSent,
   newId,
   waiting as waitingOf,
-  withCrossed,
-  without,
-  withSent,
   writtenFor,
 } from "../shared/comment.ts";
 import { plain, plainLines } from "./blocks.ts";
@@ -24,6 +21,7 @@ import { useComments, viewOf } from "./comments.ts";
 import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
 import { Heading } from "./heading.tsx";
 import { flush } from "./kept.ts";
+import { comeBack, isSend, isUnsure, leave, leftHere } from "./leaving.ts";
 import { accentInk, thin, type } from "./look.ts";
 import { bringInView, lineWith, watchChips } from "./web.ts";
 
@@ -60,12 +58,25 @@ const ARRIVED = 4000;
 const EDGES = 56;
 /** The longest passage kept with a sent comment, which shows it in one line. */
 const PASSAGE = 300;
-/** The comments this device sent, with their row: one that comes back with its message waits again. */
-const sentHere = new Map<string, string>();
 /** The comment whose chip was pressed. */
 let opened: string | null = null;
 
+const notShown = (error: unknown) => console.error("The chat does not show the comments", error);
+
 type Shown = { composer: Composer | undefined; comments: readonly Comment[] };
+
+const isQueued = async (
+  paseo: ReturnType<typeof usePaseo>,
+  agentId: string,
+  list: readonly Comment[],
+) => {
+  const state = await paseo.agents
+    .ref(agentId)
+    .queue.list()
+    .catch(() => null);
+  const waits = JSON.stringify(state?.items ?? []);
+  return list.every((comment) => waits.includes(JSON.stringify(attached(comment)).slice(1, -1)));
+};
 
 /** Opens a comment from its chip, and remembers the chips whose cross was pressed. */
 function useChipPresses(
@@ -136,10 +147,11 @@ function fill(
  * and the cross of a chip removes its comment. It draws nothing of its own.
  */
 export function CommentChips({ agentId, workspaceId, openPopover }: PluginComposerPillItemProps) {
-  const { comments, write } = useComments(agentId);
+  const { comments, act } = useComments(agentId);
   const hostId = useAgent(agentId, (agent) => agent.hostId);
   const [composer] = useComposers({ agentId });
   const keep = useRpc(keepSent);
+  const paseo = usePaseo();
   const { width: screen } = useWindowDimensions();
   const [drawn, setDrawn] = useState(0);
   const prompted = useWorkspace(workspaceId, (workspace) => workspace.lastPromptAt) ?? null;
@@ -164,41 +176,47 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
     const gone = waiting.filter((comment) => had.current.has(comment.id) && !chips.has(comment.id));
     if (gone.length) {
       const typed = composer.prompt.trim();
-      const crossedOne = gone.some(({ id }) => crossed.current.has(id));
-      const blind = Platform.OS !== "web" && gone.length === 1 && chips.size === 0 && !typed;
+      const ids = gone.map(({ id }) => id);
       const arrived = prompted !== promptedBefore.current;
-      const settle = () => {
-        const ids = new Set(gone.map((comment) => comment.id));
-        // A send takes every chip and the words. A cross takes one chip, and leaves the words.
-        const removed = chips.size > 0 || Boolean(typed) || crossedOne || (blind && !arrived);
-        had.current = new Set([...had.current].filter((id) => !ids.has(id)));
-        if (removed) {
-          void write((list) => withCrossed(list, ids));
-          return;
-        }
-        const row = `sent-${gone[0]?.id}`;
-        for (const id of ids) sentHere.set(id, row);
+      const look = {
+        others: chips.size,
+        typed: Boolean(typed),
+        crossed: ids.some((id) => crossed.current.has(id)),
+        touch: Platform.OS !== "web",
+        gone: ids.length,
+        arrived,
+      };
+      const settle = (queued = false) => {
+        had.current = new Set([...had.current].filter((id) => !ids.includes(id)));
+        // A comment keeps its name when it is written again: this cross was not about that one.
+        for (const id of ids) crossed.current.delete(id);
+        if (!queued && !isSend(look)) return act("cross", ids);
         const list = gone.map(({ passage, text }) => ({
           passage: passage.slice(0, PASSAGE),
           text,
         }));
-        // The row goes under the message, so it waits until Paseo has that one. A message that is
-        // queued behind a turn comes much later: its row does not wait for it.
-        const add = () => {
-          clearTimeout(late);
+        const show = (row: string) => {
           arrival.current = null;
-          void keep({ agentId, id: row, comments: list });
+          keep({ agentId, id: row, comments: list }).catch(notShown);
         };
-        const late = setTimeout(add, ARRIVED);
+        const add = leave(ids, show, ARRIVED);
         arrival.current = { before: promptedBefore.current, add };
         if (arrived) add();
-        const sentAt = new Date().toISOString();
-        void write((list) => withSent(list, ids, sentAt));
+        act("send", ids, new Date().toISOString());
       };
-      const wait = typed ? CLEARED : blind && !arrived ? ARRIVED : 0;
-      if (!wait) return settle();
-      const timer = setTimeout(settle, wait);
-      return () => clearTimeout(timer);
+      const unsure = isUnsure(look);
+      if (!typed && !unsure) return settle();
+      let over = false;
+      const later = async () => {
+        // A message that waits behind a turn arrives with it: until then it is in Paseo's queue.
+        const queued = unsure && (await isQueued(paseo, agentId, gone));
+        if (!over) settle(queued);
+      };
+      const timer = setTimeout(() => void later(), unsure ? ARRIVED : CLEARED);
+      return () => {
+        over = true;
+        clearTimeout(timer);
+      };
     }
     promptedBefore.current = prompted;
     had.current = new Set(chips.keys());
@@ -206,27 +224,25 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
     for (const id of chips.keys()) {
       const comment = comments.find((one) => one.id === id);
       if (comment && !comment.sentAt && !isWritten(comment)) continue;
-      if (comment && sentHere.has(id)) back.push(id);
+      if (comment && leftHere(id)) back.push(id);
       else composer.removeAttachment({ sourceId: source.id, itemId: id });
     }
     if (back.length) {
-      for (const row of new Set(back.map((id) => sentHere.get(id))))
-        if (row) void keep({ agentId, id: row, comments: [] });
-      for (const id of back) sentHere.delete(id);
-      void write((list) => withSent(list, new Set(back), null));
+      comeBack(back, (row) => keep({ agentId, id: row, comments: [] }).catch(notShown));
+      act("send", back, null);
     }
     const line = fill(composer, waiting, { agentId, hostId, screen });
     if (!waiting.length || line) return;
     // The line of chips is measured once it is on the page.
     const timer = setTimeout(() => setDrawn((times) => times + 1), 200);
     return () => clearTimeout(timer);
-  }, [agentId, comments, composer, hostId, keep, prompted, screen, write, drawn]);
+  }, [agentId, comments, composer, hostId, keep, paseo, prompted, screen, act, drawn]);
   return null;
 }
 
 /** One comment, opened from its chip: what it is about, and its words to change. */
 function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPopoverProps) {
-  const { comments, write, type: typed, close: end } = useComments(agentId);
+  const { comments, act, type: typed, close: end } = useComments(agentId);
   const comment = comments.find((one) => one.id === opened);
   const missing = !comment;
   useEffect(() => {
@@ -246,7 +262,7 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
   };
   const remove = () => {
     hideKeyboard();
-    void write((list) => without(list, new Set([comment.id, ...(left ? [left.id] : [])])));
+    act("remove", [comment.id, ...(left ? [left.id] : [])]);
     close();
   };
   const view = viewOf({ agentId, reply: comment.reply, block: comment.block });

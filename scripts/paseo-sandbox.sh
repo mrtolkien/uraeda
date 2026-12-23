@@ -27,6 +27,13 @@ command -v paseo >/dev/null || {
 }
 
 mkdir -p "$folder"
+# It deletes what it made at each start, so it never works in a folder that holds something else.
+mark=$folder/.paseo-sandbox
+if [ ! -e "$mark" ] && [ -n "$(ls -A "$folder")" ]; then
+  echo "paseo-sandbox: $folder holds other files: name an empty folder, or a new one" >&2
+  exit 1
+fi
+touch "$mark"
 exec 9>"$folder/lock"
 flock -n 9 || {
   echo "paseo-sandbox: it already runs, at $(cat "$folder/address" 2>/dev/null): stop it, or name another --folder" >&2

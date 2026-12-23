@@ -4,6 +4,7 @@ import { changeProgress } from "../server/store.ts";
 import { FEATURE } from "../shared/feature.ts";
 import { readSubagents, SUBAGENTS } from "../shared/flow.ts";
 import { mergeParts, PROGRESS, readProgress, withSaid } from "../shared/progress.ts";
+import { TURN } from "../shared/turn.ts";
 import { fakePaseo } from "./paseo.ts";
 
 const minute = (at: number) => new Date(Date.UTC(2026, 11, 1, 10, at)).toISOString();
@@ -46,6 +47,9 @@ test("a step keeps when it started and its last words, and takes no tasks of the
   assert.deepEqual(progress.since, { Plan: minute(0), Build: minute(5) });
   assert.deepEqual(progress.said, { Plan: "Two tasks", Build: "Task 1" });
   assert.deepEqual([progress.tasks, progress.done], [[], 0]);
+  ({ progress } = withSaid(progress, { done: 3 }, minute(6)));
+  ({ progress } = withSaid(progress, { stage: "Review", tasks: ["c"] }, minute(7)));
+  assert.deepEqual([progress.tasks, progress.done], [["c"], 0]);
 });
 
 test("an artifact goes to the step that made it last, once", () => {
@@ -64,11 +68,14 @@ test("an artifact goes to the step that made it last, once", () => {
 
 test("a feature that goes on in a new session keeps its steps, but not the first message", async () => {
   const feature = { [FEATURE]: { folder: "specs/2026-12-01-reminders" } };
+  const turn = (at: number) => ({ [TURN]: { from: minute(at) } });
+  const own = { id: "own", task: "Review", state: "working", at: minute(9) };
   const { paseo, metadata } = fakePaseo(
     {
       id: "old",
       metadata: {
         ...feature,
+        ...turn(5),
         [PROGRESS]: {
           stages: ["Spec", "Build"],
           stage: "Spec",
@@ -79,17 +86,24 @@ test("a feature that goes on in a new session keeps its steps, but not the first
     },
     {
       id: "older",
-      updatedAt: "2026-11-01T10:00:00Z",
-      metadata: { ...feature, [PROGRESS]: { stage: "Old" } },
+      // Only its last turn counts: a comment that is written on it today changes it too.
+      updatedAt: "2026-12-02T10:00:00Z",
+      metadata: { ...feature, ...turn(1), [PROGRESS]: { stage: "Old" } },
     },
-    { id: "new", metadata: { ...feature } },
+    {
+      id: "elsewhere",
+      project: "notes",
+      metadata: { ...feature, ...turn(8), [PROGRESS]: { stage: "Elsewhere" } },
+    },
+    { id: "new", metadata: { ...feature, [SUBAGENTS]: [own] } },
     { id: "other", metadata: {} },
   );
   const build = (id: string) =>
     changeProgress(paseo, id, (before) => ({ ...before, stage: "Build" }));
   await build("new");
   assert.deepEqual(readProgress(metadata("new")), { stages: ["Spec", "Build"], stage: "Build" });
-  assert.equal(readSubagents(metadata("new"))[0]?.task, "Research");
+  const tasks = readSubagents(metadata("new")).map(({ task }) => task);
+  assert.deepEqual(tasks, ["Research", "Review"]);
   await build("other");
   assert.deepEqual(readProgress(metadata("other")), { stage: "Build" });
 });

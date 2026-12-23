@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { basename, extname, resolve } from "node:path";
 import { readProgress } from "../shared/progress.ts";
 import { readReport, readReportFile, type Report } from "../shared/report.ts";
-import { filesIn } from "./walk.ts";
+import { filesIn, textOf } from "./walk.ts";
 
 export const PICTURES: Record<string, string> = {
   ".png": "image/png",
@@ -67,9 +67,9 @@ export function answerReports(server: PluginServerContext) {
   server.handle(readReport, async ({ agentId }, { paseo }) => {
     try {
       const { ask, files, folder } = await filesOf(agentId, paseo);
-      const read = async (name: RegExp) => {
+      const read = async (name: RegExp, part?: "end") => {
         const file = files.find((path) => name.test(basename(path)));
-        return folder && file ? await readFile(file, "utf8") : "";
+        return folder && file ? await textOf(file, part) : "";
       };
       const shown = (types: Record<string, string>) =>
         files.filter((file) => types[extname(file).toLowerCase()]).map((file) => basename(file));
@@ -78,7 +78,7 @@ export function answerReports(server: PluginServerContext) {
         ...(folder ? readWords(text) : { words: text, facts: [] }),
         pictures: shown(PICTURES),
         videos: shown(VIDEOS),
-        minute: readMinute(await read(/^timeline\.txt$/i)),
+        minute: readMinute(await read(/^timeline\.txt$/i, "end")),
       };
     } catch {
       return null;

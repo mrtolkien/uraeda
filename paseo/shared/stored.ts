@@ -12,6 +12,17 @@ export const listOf = <T extends z.ZodType>(entry: T) =>
     }),
   );
 
+/** The same for the entries of a record. */
+export const recordOf = <T extends z.ZodType>(entry: T) =>
+  z.record(z.string(), z.unknown()).transform((stored): Record<string, z.output<T>> =>
+    Object.fromEntries(
+      Object.entries(stored).flatMap(([name, one]) => {
+        const read = entry.safeParse(one);
+        return read.success ? [[name, read.data] as const] : [];
+      }),
+    ),
+  );
+
 /** The fields that can be read, one by one, for an object whose fields are all optional. */
 export function readFields<T extends z.ZodRawShape>(
   { shape }: z.ZodObject<T>,

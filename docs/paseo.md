@@ -27,6 +27,7 @@ for and what it does now, with its task while it builds.
 - **A glow means that you have not looked yet.** It ends when you open the session. The colour stays
   until you answer or the session goes on.
 - **The counts at the top open the next session** of that state at each press.
+- **A release shows its platforms** until all are out, with the reason under them when one fails.
 - **Reports and jobs that ask for nothing fold into one line** per project. One that needs you
   leaves it.
 
@@ -38,7 +39,7 @@ takes it back. With a file or a terminal in front, the shortcut is about every s
 workspace.
 
 "Archive" is behind the row's "…". It is Paseo's own archive, which stops the session's terminals
-and frees its worktree.
+and frees its worktree. It takes every session of the workspace.
 
 ## Comments inside a reply
 
@@ -54,7 +55,8 @@ and a shell block can run in a terminal.
 
 A turn can last hours. An agent puts in the inbox what you should not miss before it ends: an
 answer, a finding, or a question with its context, its options, and what speaks for and against
-each. You get a notification, unless you are looking at that session.
+each. You get a notification, unless you are looking at that session. Paseo limits how many it sends
+in a short time: what it holds back is in the inbox all the same.
 
 Answer whenever you like: the agent goes on with what does not depend on your answer, and gets it in
 the turn that runs. A question still open when the turn ends stands under the last reply.
@@ -93,15 +95,16 @@ A release script can show each platform's state itself, while the agent waits fo
 that an agent runs:
 
 ```sh
-say="${URAEDA_PROGRESS:-true}"          # outside of Paseo, it does nothing
-"$say" Android working "Builds"         # a part, its state, and what it does now
-"$say" Android done "In review" https://example.com/app
-"$say" Linux failed "libssl is missing"
-"$say" --now "Waits for the stores"     # the session's own line
+say() { "${URAEDA_PROGRESS:-true}" "$@" 2>/dev/null || true; }  # outside of Paseo, it does nothing
+
+say Android working "Builds"                # a part, its state, and what it does now
+say Android done "In review" https://example.com/app
+say Linux failed "libssl is missing"
+say --now "Waits for the stores"            # the session's own line
 ```
 
-The states are `waiting`, `working`, `done`, `failed`, and `skipped`. The command prints nothing and
-never fails, so it cannot stop the script. `--title` and `--kind` set the session's title and kind.
+The states are `waiting`, `working`, `done`, `failed`, and `skipped`. Written as above, it prints
+nothing and never stops the script. `--title` and `--kind` set the session's title and kind.
 
 ## A report from a user
 
@@ -116,5 +119,6 @@ shows it. The plugin reads, up to 500 files and four levels deep:
 ## What it keeps
 
 All that the plugin keeps is on Paseo's own sessions, on your machine: progress, messages, answers,
-and comments. It goes with its session, and nothing is sent anywhere else. What decides something is
-still written in the feature's files, in git, by the agent.
+and comments. It goes with its session, and nothing is sent anywhere else. What a script says goes
+through a folder of the system's temporary folder, which only your account can open. What decides
+something is still written in the feature's files, in git, by the agent.

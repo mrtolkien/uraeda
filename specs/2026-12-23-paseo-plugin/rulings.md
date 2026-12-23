@@ -31,3 +31,21 @@ in the bodies of the commits that make them. None binds future work: those are d
 - **Rationale**: Paseo's own time moves with every write of the plugin, so opening a session made
   its row say "now".
 - **Where**: task 5, `paseo/client/state.ts`.
+
+## R4: What you do on two devices at the same moment is all kept
+
+- **Decision**: a comment written on the Mac while another is written on the phone, or a session
+  settled while a message is read, no longer erase each other. Only two changes of the same comment
+  or answer do, and the last one stays. The spec said that the last write wins for all of them.
+- **Rationale**: the review showed that a phone that wakes up could bring back old comments, and
+  drop an answer given meanwhile on the Mac.
+- **Where**: the final review, `paseo/shared/acts.ts`.
+
+## R5: Each text of an agent has a limit
+
+- **Decision**: a line such as a title or a step has 300 letters at most, and a message or a
+  question's context 30,000. An agent that writes more is told, and shortens it. A script's words
+  are cut.
+- **Rationale**: every device reads all of a session's words at each change, so one very long text
+  would slow down all of them.
+- **Where**: the final review, `paseo/shared/progress.ts` and `paseo/shared/inbox.ts`.

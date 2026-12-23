@@ -9,6 +9,7 @@ import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { type Progress, readProgress } from "../shared/progress.ts";
+import { useAsks } from "./asks.ts";
 import { SessionCard } from "./card.tsx";
 import { Canvas, fitsFlat } from "./canvas.tsx";
 import { Heading } from "./heading.tsx";
@@ -46,18 +47,18 @@ export function Overview({
   const { agentId } = params;
   const agent = useAgent(agentId, (item) => item);
   const place = useWorkspace(workspaceId, (workspace) => ({
-    asks: workspace.indicator === "needs_input",
     project: workspace.projectDisplayName,
     branch: workspace.branch,
     diff: workspace.diffStat,
   }));
+  const asked = useAsks();
   const { inbox } = useInbox(agentId);
   const now = useMinute();
   const [width, setWidth] = useState(0);
   const steps = useSteps(agentId, readProgress(agent?.metadata ?? {}), now);
   if (!agent) return null;
   const { compact } = layout;
-  const asks = place?.asks ?? false;
+  const asks = asked(agent);
   const state = stateOf(agent, asks);
   const progress = readProgress(agent.metadata);
   const pad = compact ? 16 : 24;
@@ -97,7 +98,7 @@ export function Overview({
       <View style={{ width: "100%", maxWidth: flat ? 1480 : 720, gap: 30, opacity: width ? 1 : 0 }}>
         <View style={{ flexDirection: beside ? "row" : "column", gap: beside ? 32 : 30 }}>
           <View style={side}>
-            <SessionCard agent={agent} place={place} theme={theme} compact={compact} />
+            <SessionCard agent={agent} asks={asks} place={place} theme={theme} compact={compact} />
           </View>
           {inbox.length ? (
             <View style={side}>

@@ -1,7 +1,7 @@
 import { type PluginAgentPanelProps, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useRef, useState } from "react";
-import { Animated, type ImageLoadEvent, Linking, Pressable, Text, View } from "react-native";
+import { Animated, type ImageLoadEvent, Pressable, Text, View } from "react-native";
 import type { Subagent } from "../shared/flow.ts";
 import type { Progress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
@@ -17,6 +17,7 @@ import {
   type,
 } from "./look.ts";
 import { shapeOf } from "./picture.ts";
+import { openAddress } from "./links.ts";
 import { Smooth } from "./smooth.tsx";
 import type { State } from "./state.ts";
 import { ALONE, type Made, type Mark, type Step } from "./steps.ts";
@@ -73,8 +74,7 @@ export function Canvas({
     ...rest,
     open({ kind, target }) {
       if (kind !== "link") layout.open({ panelId: "paseo/file", params: { path: target } }, beside);
-      else if (navigation?.openBrowser) navigation.openBrowser({ url: target, workspaceId });
-      else void Linking.openURL(target);
+      else openAddress(target, { navigation, workspaceId });
     },
     openSubagent({ id, own }) {
       layout.open(

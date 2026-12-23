@@ -1,8 +1,11 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { linesOf, rankOf, type State, stateOf, unchecked } from "../client/state.ts";
+import { asksHere, linesOf, rankOf, type State, stateOf, unchecked } from "../client/state.ts";
+import { recordTurns } from "../server/turn.ts";
 import { INBOX, READ } from "../shared/inbox.ts";
+import { fakePaseo } from "./paseo.ts";
+import { fakeServer } from "./server.ts";
 
 const session = (over: Partial<PluginAgentSnapshot> = {}) =>
   ({
@@ -88,4 +91,24 @@ test("what needs the human is above the rest, with its question", () => {
     done: 1,
     total: 2,
   });
+});
+
+test("a session is said to ask for a permission until the answer, and never after its turn", async () => {
+  const { paseo, metadata } = fakePaseo({ id: "a" });
+  const { server, run } = fakeServer(paseo);
+  recordTurns(server);
+  const agent = { id: "a", background: false };
+  const asks = (status: "running" | "idle" = "running") =>
+    asksHere(session({ status, metadata: metadata("a") as never }));
+  await run("agent.turn.before", { agent });
+  assert.equal(asks(), false);
+  await run("agent.permission.before", { agent, request: { id: "1" } });
+  await run("agent.permission.before", { agent, request: { id: "2" } });
+  await run("agent.permission.after", { agent, requestId: "1" });
+  assert.deepEqual([asks(), asks("idle")], [true, false]);
+  await run("agent.permission.after", { agent, requestId: "2" });
+  assert.equal(asks(), false);
+  await run("agent.permission.before", { agent, request: { id: "3" } });
+  await run("agent.turn.after", { agent });
+  assert.equal(asks(), false);
 });

@@ -92,6 +92,17 @@ test("the end of a long log is enough", async (context) => {
   await until(() => one("1")?.state === "done", "its answer is seen");
 });
 
+test("a log is no longer read once its session is closed", async (context) => {
+  const { call, one, look, log, run, agent } = await session(context);
+  call("1", "completed", launched(log));
+  await until(() => one("1")?.log === log, "it starts");
+  await run("agent.close.after", { agent });
+  writeFileSync(log, line("assistant", "end_turn"));
+  look();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(one("1")?.state, "working");
+});
+
 test("one that never says its end is over when nothing runs any more", async (context) => {
   const { call, one, run, agent, setWorkspace } = await session(context);
   call("1", "completed", { output: "Async agent launched successfully." });

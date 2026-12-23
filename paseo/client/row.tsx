@@ -1,5 +1,5 @@
 import type { PluginSidebarViewProps, WorkspaceRef } from "@getpaseo/plugin/client";
-import { usePaseo } from "@getpaseo/plugin/client";
+import { useAgents, usePaseo } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -13,7 +13,7 @@ import { dotColor, inkColor, MONO, size, thin } from "./look.ts";
 import { PartLights } from "./parts.tsx";
 import { Severity } from "./severity.tsx";
 import { Smooth } from "./smooth.tsx";
-import { type State, WORDS } from "./state.ts";
+import { isShown, type State, WORDS } from "./state.ts";
 
 type Props = PluginSidebarViewProps;
 
@@ -187,6 +187,9 @@ function Menu({
 }: Pick<RowProps, "view" | "settle" | "works" | "workspace"> & { open: boolean; close(): void }) {
   const { archive, refused, keep } = useArchive(workspace);
   const { theme } = view;
+  const many = useAgents({
+    where: (agent) => isShown(agent) && agent.workspace.key === workspace.key,
+  }).length;
   const { compact: tall } = view.layout;
   const act = (run: () => void) => () => {
     close();
@@ -196,7 +199,14 @@ function Menu({
     <Smooth>
       {works ? <Under view={view} words="Still working. Settle it once its turn ends." /> : null}
       {open ? (
-        <Under view={view} words="Archive stops its terminals and frees its folder.">
+        <Under
+          view={view}
+          words={
+            many > 1
+              ? `Archive takes all ${many} sessions of this workspace, stops its terminals, and frees its folder.`
+              : "Archive stops its terminals and frees its folder."
+          }
+        >
           {settle && tall ? (
             <Button label="Settle" icon="Check" tall theme={theme} onPress={act(settle)} />
           ) : null}

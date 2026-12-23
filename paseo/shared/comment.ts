@@ -99,8 +99,20 @@ export const writtenFor = (
       changedBy(list, one)?.id === changes,
   );
 
+/**
+ * What is left to say of a comment that has already gone: a device that was away can still write it.
+ * The same words are nothing, and others are a comment of their own.
+ */
+function afterSent(list: List, written: Comment): Comment | null {
+  const sent = list.find(({ id, sentAt }) => id === written.id && sentAt);
+  if (!sent) return written;
+  return sent.text === written.text.trim() ? null : { ...written, id: `${written.id}+` };
+}
+
 /** One field is open at a time on a part, in each view: the others keep their words, closed. */
-export function withWritten(list: List, written: Comment): List {
+export function withWritten(list: List, field: Comment): List {
+  const written = afterSent(list, field);
+  if (!written) return list;
   const others = list
     .filter(({ id }) => id !== written.id)
     .map((one) =>
@@ -114,26 +126,28 @@ export function withWritten(list: List, written: Comment): List {
   return [...others, written];
 }
 
-export const without = (list: List, ids: ReadonlySet<string>): List =>
-  list.filter(({ id }) => !ids.has(id));
+export const without = (list: List, ids: readonly string[]): List =>
+  list.filter(({ id }) => !ids.includes(id));
 
 /** The words are final: they are a comment that waits, or the new words of the one they change. */
-export function withFinal(list: List, field: Comment): List {
+export function withFinal(list: List, last: Comment): List {
+  const field = afterSent(list, last);
+  if (!field) return list;
   const { open: _, changes: __, ...written } = field;
-  const rest = without(list, new Set([written.id]));
+  const rest = without(list, [written.id]);
   const old = changedBy(list, field);
   if (!old) return written.text ? [...rest, written] : rest;
-  if (!written.text) return without(rest, new Set([old.id]));
+  if (!written.text) return without(rest, [old.id]);
   return rest.map((one) => (one.id === old.id ? { ...one, text: written.text } : one));
 }
 
 /** They left with a message, or came back with one that failed. */
-export const withSent = (list: List, ids: ReadonlySet<string>, sentAt: string | null): List =>
-  list.map((one) => (ids.has(one.id) ? { ...one, sentAt } : one));
+export const withSent = (list: List, ids: readonly string[], sentAt: string | null): List =>
+  list.map((one) => (ids.includes(one.id) ? { ...one, sentAt } : one));
 
 /** Taken out of the message box: the words come back when the part is commented again. */
-export const withCrossed = (list: List, ids: ReadonlySet<string>): List =>
-  list.map((one) => (ids.has(one.id) ? { ...one, open: "" } : one));
+export const withCrossed = (list: List, ids: readonly string[]): List =>
+  list.map((one) => (ids.includes(one.id) ? { ...one, open: "" } : one));
 
 const quote = (passage: string) =>
   passage

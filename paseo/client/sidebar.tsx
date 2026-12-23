@@ -3,19 +3,20 @@ import {
   type PluginSidebarViewProps,
   useAgent,
   useAgents,
-  usePaseo,
+  useRpc,
   useProject,
   useWorkspace,
   useWorkspaces,
 } from "@getpaseo/plugin/client";
 import { Icon, ProjectIcon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Pressable, Text, View } from "react-native";
-import { keptRead } from "../shared/inbox.ts";
+import { doAct } from "../shared/acts.ts";
 import { type Kind, readProgress } from "../shared/progress.ts";
 import { isSettled } from "../shared/settled.ts";
-import { kindOf } from "./kinds.ts";
+import { type Asks, useAsks } from "./asks.ts";
+import { hasFailed, kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
 import { SideButton } from "./lines.tsx";
 import { dotColor, type Press, size, thin } from "./look.ts";
@@ -26,6 +27,7 @@ import { type Heights, Leaves, Slide } from "./slide.tsx";
 import { Smooth } from "./smooth.tsx";
 import {
   age,
+  checkedAt,
   isShown,
   linesOf,
   rankOf,
@@ -40,11 +42,6 @@ import { remember, remembered } from "./web.ts";
 type Props = PluginSidebarViewProps;
 /** What the list shows: a session that is done with is at the foot of the sidebar alone. */
 const shown = (agent: PluginAgentSnapshot) => isShown(agent) && !isSettled(agent);
-/** The workspaces where an agent waits for a permission. */
-function useAsking(): ReadonlySet<string> {
-  const asking = useWorkspaces({ where: (workspace) => workspace.indicator === "needs_input" });
-  return useMemo(() => new Set(asking.map((workspace) => workspace.key)), [asking]);
-}
 /** When each workspace came in its state. */
 function useEntered(): ReadonlyMap<string, string> {
   const groups = useWorkspaces({ groupBy: (workspace) => workspace.statusEnteredAt ?? "" });
@@ -57,8 +54,7 @@ function useEntered(): ReadonlyMap<string, string> {
 /** Paseo names no agent while another tab is in front, such as the overview: its workspace then counts. */
 const isOpen = ({ active }: Props, { ref, workspace }: PluginAgentSnapshot) =>
   active.agent ? active.agent.key === ref.key : active.workspace?.key === workspace.key;
-const stateWith = (asking: ReadonlySet<string>) => (agent: PluginAgentSnapshot) =>
-  stateOf(agent, asking.has(agent.workspace.key));
+const stateWith = (asks: Asks) => (agent: PluginAgentSnapshot) => stateOf(agent, asks(agent));
 
 /** Sessions under their project. In a project, what waits for the user is at the top. */
 export function Sessions(view: Props) {
@@ -66,13 +62,13 @@ export function Sessions(view: Props) {
     orderBy: ["createdAt", "desc"],
     groupBy: (workspace) => workspace.projectId ?? workspace.directory,
   });
-  const asking = useAsking();
+  const asks = useAsks();
   const bare = useBare(groups);
   const some = useAgents({ where: shown }).length > 0 || bare.size > 0;
   const [height, setHeight] = useState(600);
   return (
     <View style={{ flex: 1 }} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
-      <Counts view={view} asking={asking} />
+      <Counts view={view} asks={asks} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
         {some ? null : <NoSession view={view} all={groups.length > 0} />}
         {groups.map((group) => (
@@ -81,7 +77,7 @@ export function Sessions(view: Props) {
             id={group.key}
             workspaces={group.items}
             bare={bare}
-            asking={asking}
+            asks={asks}
             view={view}
           />
         ))}
@@ -112,13 +108,13 @@ function Project({
   id,
   workspaces,
   bare,
-  asking,
+  asks,
   view,
 }: {
   id: string;
   workspaces: readonly WorkspaceRef[];
   bare: ReadonlySet<string>;
-  asking: ReadonlySet<string>;
+  asks: Asks;
   view: Props;
 }) {
   const entered = useEntered();
@@ -130,7 +126,7 @@ function Project({
   // The open session keeps its place: a row that you press never slides away under the pointer.
   const place = (agent: PluginAgentSnapshot) => {
     const { key } = agent.ref;
-    if (!isOpen(view, agent) || !places.has(key)) places.set(key, rankOf(stateWith(asking)(agent)));
+    if (!isOpen(view, agent) || !places.has(key)) places.set(key, rankOf(stateWith(asks)(agent)));
     return places.get(key) ?? 0;
   };
   const agents = useAgents({
@@ -138,8 +134,9 @@ function Project({
     orderBy: (a, b) => place(a) - place(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
   });
   const isCalm = (agent: PluginAgentSnapshot) => {
-    const state = stateWith(asking)(agent);
+    const state = stateWith(asks)(agent);
     const since = entered.get(agent.workspace.key) || null;
+    if (hasFailed(readProgress(agent.metadata).parts ?? [])) return false;
     return (
       state === "working" ||
       state === "quiet" ||
@@ -154,7 +151,7 @@ function Project({
       FOLDS.has(kindOf(agent.metadata)) &&
       isCalm(agent) &&
       (unfolded || !isOpen(view, agent)),
-    groupBy: (agent) => `${kindOf(agent.metadata)} ${stateWith(asking)(agent)}`,
+    groupBy: (agent) => `${kindOf(agent.metadata)} ${stateWith(asks)(agent)}`,
   });
   const folded = new Set(calm.flatMap(({ items }) => items.map((agent) => agent.key)));
   const folds = folded.size > 1;
@@ -301,10 +298,10 @@ function NoSession({ view, all }: { view: Props; all: boolean }) {
 }
 
 /** What waits, in one line. A press opens the next session of that state, and the next one after it. */
-function Counts({ view, asking }: { view: Props; asking: ReadonlySet<string> }) {
+function Counts({ view, asks }: { view: Props; asks: Asks }) {
   const groups = useAgents({
     where: shown,
-    groupBy: stateWith(asking),
+    groupBy: stateWith(asks),
     orderBy: (a, b) => Date.parse(sinceOf(a)) - Date.parse(sinceOf(b)),
   });
   const { colors } = view.theme;
@@ -469,23 +466,25 @@ function SessionRow({ agent: ref, view }: { agent: AgentRef; view: Props }) {
 }
 
 function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props }) {
-  const paseo = usePaseo();
-  const around = useWorkspace(agent.workspace, (workspace) => ({
-    asks: workspace.indicator === "needs_input",
-    since: workspace.statusEnteredAt,
-  })) ?? { asks: false, since: null };
+  const send = useRpc(doAct);
+  const asks = useAsks()(agent);
+  const since = useWorkspace(agent.workspace, (workspace) => workspace.statusEnteredAt) ?? null;
+  const around = { asks, since };
   const now = useMinute();
   const act = useAct(agent.id);
-  const lines = linesOf(agent, around.asks);
+  const lines = linesOf(agent, asks);
   const active = isOpen(view, agent);
   const waits = unchecked(agent, around);
+  const until = useRef("");
+  useEffect(() => {
+    until.current = checkedAt(agent, around, Date.now());
+  });
   // Opening the session is the check: its glow goes, on every device.
   useEffect(() => {
     if (!active || !waits) return;
     const check = () => {
       if (AppState.currentState !== "active") return;
-      const checked = new Date().toISOString();
-      void change(paseo, agent.id, keptRead, (last) => ({ ...last, checked }));
+      void change(send, agent.id, "check", [until.current]);
     };
     const timer = setTimeout(check, 400);
     const back = AppState.addEventListener("change", check);
@@ -493,7 +492,7 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
       clearTimeout(timer);
       back.remove();
     };
-  }, [active, agent.id, agent.metadata, paseo, waits]);
+  }, [active, agent.id, agent.metadata, send, waits]);
   return (
     <Leaves on={act === "leaves"}>
       <Row
@@ -511,7 +510,7 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
         age={age(sinceOf(agent), now)}
         active={active}
         onPress={() => view.navigation.openAgent(agent.ref)}
-        settle={() => void settle(paseo, [agent])}
+        settle={() => void settle(send, [agent])}
         works={act === "refused"}
         workspace={agent.workspace}
       />

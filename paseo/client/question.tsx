@@ -1,11 +1,12 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Question as Asked } from "../shared/inbox.ts";
 import { unmarked } from "./blocks.ts";
 import { Button, Growing, hideKeyboard } from "./controls.tsx";
 import { type Entry, useAnswer } from "./inbox.ts";
 import { Heading } from "./heading.tsx";
+import { flush } from "./kept.ts";
 import { accentInk, dotColor, inkColor, MONO, type Press, type Theme, thin, type } from "./look.ts";
 import { Marks } from "./marks.tsx";
 import { Paragraphs } from "./reply.tsx";
@@ -33,6 +34,8 @@ export function QuestionBody({ asked, entry, theme, agentId, compact, answered }
   const [failed, setFailed] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const sheets = useSheets(compact);
+  // The card can leave the screen while its words are typed: they are stored first.
+  useEffect(() => () => flush(agentId), [agentId]);
   const look = type(theme);
   const waits = entry?.waits ?? false;
   if (entry?.answer) return <Answered words={entry.answer} theme={theme} />;

@@ -261,9 +261,12 @@ are split. One thing is new since the views: what you are still writing is kept.
   subagent ends.
 - **The state of a session** is one rule for every view: needs you, stopped, ready, working, or
   quiet.
-- **Settled** is a mark on the session, that your device writes. It names the session's last turn,
-  which the server's side records with no app open, so a later turn ends it. Paseo's time of the
-  last activity cannot serve: it also moves when the plugin writes its own data.
+- **What you do** on a device, such as a comment, an answer, or a session settled, goes to the
+  plugin's server, which stores one act at a time for each session. So what you do on two devices at
+  once is all kept.
+- **Settled** is a mark on the session. It names the session's last turn, which the server's side
+  records with no app open, so a later turn ends it. Paseo's time of the last activity cannot serve:
+  it also moves when the plugin writes its own data.
 - **The views** are the sidebar, the overview, the inbox, and the reply with its comments. They hold
   the look alone.
 - **The sample sessions**, now in [`paseo/samples/`](/paseo/samples/), move to the repository too.
@@ -287,7 +290,7 @@ Tradeoffs:
 | High       | An inbox with more than 100 messages and questions     | the oldest go, and a question that waits never does                        |
 | High       | The script's command is missing or fails               | the script goes on: the command prints nothing, and never stops it         |
 | High       | Paseo closes while you write a comment or an answer    | the field opens again with its words, on that session, on any device       |
-| Normal     | Two devices change the same session's comments at once | the last write wins                                                        |
+| Normal     | Two devices change the same session's comments at once | both changes stay, unless they are about the same comment                  |
 | Normal     | An agent that never calls the tools                    | its row shows Paseo's title and state, and no overview opens by itself     |
 | Normal     | An agent that names a step missing from its list       | the step takes its place after the current one, and the agent is told      |
 | Normal     | A title too long for the sidebar at its narrowest      | it is cut at its end, and the state, the icon, and the task's count stay   |

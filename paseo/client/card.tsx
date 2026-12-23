@@ -12,7 +12,6 @@ import { linesOf, runs, stateOf, WORDS } from "./state.ts";
 
 /** What Paseo says of the workspace that a session runs in. */
 export interface Surroundings {
-  asks: boolean;
   project: string | null;
   branch: string | null;
   diff: { additions: number; deletions: number } | null;
@@ -21,18 +20,19 @@ export interface Surroundings {
 /** What a session is for, how it stands, and how far it is: the first thing of its overview. */
 export function SessionCard({
   agent,
+  asks,
   place,
   theme,
   compact,
 }: {
   agent: PluginAgentSnapshot;
+  asks: boolean;
   place: Surroundings | null;
   theme: Theme;
   compact: boolean;
 }) {
   const { colors } = theme;
   const look = type(theme);
-  const asks = place?.asks ?? false;
   const state = stateOf(agent, asks);
   const progress = readProgress(agent.metadata);
   const { where, severity } = progress;

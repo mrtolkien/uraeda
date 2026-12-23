@@ -2,9 +2,11 @@ import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { useAgent } from "@getpaseo/plugin/client";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import {
+  memo,
   type RefObject,
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -12,13 +14,13 @@ import {
 } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
-import { type Comment, isWritten, newId, without, writtenFor } from "../shared/comment.ts";
-import { type Block, blocks, plain, plainLines } from "./blocks.ts";
+import { type Comment, isWritten, newId, writtenFor } from "../shared/comment.ts";
+import { blocks, mermaidIn, plain, plainLines } from "./blocks.ts";
 import { InView, type Place, place, useComments } from "./comments.ts";
 import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
-import { Diagram, mermaidIn } from "./diagram.tsx";
+import { Diagram } from "./diagram.tsx";
 import { flush } from "./kept.ts";
-import { accentInk, type Press, size, type Theme, thin, type } from "./look.ts";
+import { accentInk, type Press, size, steady, type Theme, thin, type } from "./look.ts";
 import { canPeek, Peek } from "./peek.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
@@ -46,7 +48,7 @@ export function Reply({ item, theme, agentId, layout }: Props) {
       id={id}
       text={text}
       ready={phase === "complete"}
-      theme={theme}
+      theme={steady(theme)}
       agentId={agentId}
       compact={layout.compact}
     />
@@ -67,7 +69,9 @@ interface ParagraphsProps {
 /** A text of the agent, each part of which takes comments. */
 export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: ParagraphsProps) {
   const parts = useMemo(() => blocks(text), [text]);
-  const reply = useMemo(() => (ready ? nameOf(id + text) : ""), [id, ready, text]);
+  const name = useMemo(() => (ready ? nameOf(id + text) : ""), [id, ready, text]);
+  // Each part of a long reply gets its button when it ends: the scroll goes on meanwhile.
+  const reply = useDeferredValue(name);
   const kept = useComments(agentId);
   const workspaceId = useAgent(agentId, (agent) => agent.workspaceId) ?? "";
   const [chosen, choose] = useState<number | null>(null);
@@ -76,14 +80,16 @@ export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: Pa
       {parts.map((part, index) => (
         <Part
           key={index}
-          part={part}
-          at={{ agentId, reply, block: index }}
+          text={part.text}
+          gap={part.gap}
+          block={index}
+          reply={reply}
+          agentId={agentId}
           workspaceId={workspaceId}
           theme={theme}
           compact={compact}
-          ready={ready}
           chosen={chosen === index}
-          choose={(on) => choose(on ? index : null)}
+          choose={choose}
           kept={kept}
         />
       ))}
@@ -220,24 +226,23 @@ function CommentButton({
   );
 }
 
-interface PartProps {
-  part: Block;
-  at: Place;
+interface PartProps extends Place {
+  text: string;
+  gap: number;
   workspaceId: string;
   theme: Theme;
   compact: boolean;
-  ready: boolean;
   chosen: boolean;
-  choose(on: boolean): void;
+  choose(block: number | null): void;
   kept: ReturnType<typeof useComments>;
 }
 
 /** The field of a part: whether it is open in this view, and what opens, fills, and closes it. */
-function useField({ part: { text }, at, theme, compact, kept, choose }: PartProps) {
+function useField(props: PartProps) {
+  const { text, agentId, reply, block, theme, compact, kept, choose } = props;
   const here = useContext(InView);
   const sheets = useSheets(compact);
   const { comments, type, close: end } = kept;
-  const { agentId, reply, block } = at;
   const mine = (one: Comment) => one.reply === reply && one.block === block;
   const field = comments.findLast((one) => mine(one) && one.open === here);
   const old = comments.find(({ id }) => id === field?.changes);
@@ -245,7 +250,7 @@ function useField({ part: { text }, at, theme, compact, kept, choose }: PartProp
   useEffect(() => () => flush(agentId), [agentId]);
   /** About a passage, or a comment that waits. Words that were left there come back. */
   const edit = (passage: string | null, comment?: Comment) => {
-    const left = writtenFor(comments, at, comment?.id);
+    const left = writtenFor(comments, { reply, block }, comment?.id);
     const again = left && (passage === null || left.passage === passage);
     const start = {
       id: newId(),
@@ -264,7 +269,7 @@ function useField({ part: { text }, at, theme, compact, kept, choose }: PartProp
     const words = field.text.trim();
     // Esc hides the field: its words are there when it opens again.
     end({ ...field, text: words }, how === "hide" && words === old?.text ? "drop" : how);
-    choose(false);
+    choose(null);
   };
   const draw = () =>
     field ? (
@@ -283,9 +288,14 @@ function useField({ part: { text }, at, theme, compact, kept, choose }: PartProp
   return { field, shown, sheets, edit, close, draw };
 }
 
-/** With a mouse, the button shows on the part under the pointer. By touch, on the part tapped. */
-function Part(props: PartProps) {
-  const { part, at, workspaceId, theme, compact, ready, chosen, choose, kept } = props;
+/**
+ * With a mouse, the button shows on the part under the pointer. By touch, on the part tapped. While a
+ * reply grows, only the parts that change are drawn again.
+ */
+const Part = memo(function Part(props: PartProps) {
+  const { text, gap, agentId, reply, block, workspaceId, theme, compact, chosen, kept } = props;
+  // A reply has its name once it is whole.
+  const ready = reply !== "";
   const { colors } = theme;
   const [over, setOver] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -293,12 +303,12 @@ function Part(props: PartProps) {
   const { field, shown, sheets, edit, close, draw } = useField(props);
   /** About the words that are selected in it, or else about the whole part. */
   const comment = () => edit(selectedIn(body.current));
-  useSpot(at, ready, body, comment);
+  useSpot({ agentId, reply, block }, ready, body, comment);
   const marked = ready && (field !== undefined || chosen || ((over || focused) && !compact));
   const noted = shown.some((comment) => !comment.sentAt);
   return (
     <View
-      style={{ paddingTop: part.gap, zIndex: over ? 1 : 0 }}
+      style={{ paddingTop: gap, zIndex: over ? 1 : 0 }}
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
     >
@@ -313,17 +323,17 @@ function Part(props: PartProps) {
           }
         />
         <Written
-          text={part.text}
-          agentId={at.agentId}
+          text={text}
+          agentId={agentId}
           workspaceId={workspaceId}
           theme={theme}
           compact={compact}
           ready={ready}
-          press={() => choose(!chosen)}
+          press={() => props.choose(chosen ? null : block)}
         />
         {ready && !compact && !field ? (
           <CommentButton
-            text={part.text}
+            text={text}
             theme={theme}
             shown={marked}
             focus={setFocused}
@@ -332,7 +342,7 @@ function Part(props: PartProps) {
         ) : null}
       </View>
       {ready ? (
-        <RunInTerminal text={part.text} theme={theme} workspaceId={workspaceId} compact={compact} />
+        <RunInTerminal text={text} theme={theme} workspaceId={workspaceId} compact={compact} />
       ) : null}
       <Smooth>
         {compact && chosen && !field ? (
@@ -347,10 +357,10 @@ function Part(props: PartProps) {
             <Note
               key={comment.id}
               comment={comment}
-              about={comment.passage === part.text ? null : comment.passage}
+              about={comment.passage === text ? null : comment.passage}
               theme={theme}
               edit={() => edit(null, comment)}
-              remove={() => void kept.write((list) => without(list, new Set([comment.id])))}
+              remove={() => kept.act("remove", [comment.id])}
             />
           ),
         )}
@@ -363,7 +373,7 @@ function Part(props: PartProps) {
       ) : null}
     </View>
   );
-}
+});
 
 /** The parts that can take a comment on the words that are selected in them. */
 const parts = new Set<() => boolean>();
