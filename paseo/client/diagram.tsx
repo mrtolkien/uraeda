@@ -9,7 +9,7 @@ import {
   useToast,
 } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Image, PanResponder, Platform, Text, View } from "react-native";
 import { z } from "zod";
 import { drawDiagram } from "../shared/reading";
@@ -225,6 +225,51 @@ const zoomed = (from: Place, by: number, at: { x: number; y: number }): Place =>
   return { scale, x: at.x - (at.x - from.x) * part, y: at.y - (at.y - from.y) * part };
 };
 
+/** Moves the diagram under a finger, two fingers, a wheel, or a trackpad. */
+function useDrag(canvas: RefObject<View | null>, at: Place, setMoved: (place: Place) => void) {
+  const now = useRef(at);
+  useEffect(() => {
+    now.current = at;
+  });
+  useEffect(
+    () =>
+      onWheel(canvas.current, ({ x, y, dx, dy, zoom }) =>
+        setMoved(
+          zoom
+            ? // One notch of a mouse's wheel is a step, and a trackpad gives many small ones.
+              zoomed(now.current, Math.exp(-Math.max(-25, Math.min(25, dy)) * 0.01), { x, y })
+            : { ...now.current, x: now.current.x - dx, y: now.current.y - dy },
+        ),
+      ),
+    [canvas, setMoved],
+  );
+  const [drag] = useState(() => {
+    let from: Place = { x: 0, y: 0, scale: 1 };
+    let apart = 0;
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        from = now.current;
+        apart = 0;
+      },
+      onPanResponderMove: ({ nativeEvent: { touches } }, { dx, dy }) => {
+        const [a, b] = touches;
+        if (!a || !b) {
+          // A finger lifted after a zoom starts the drag again from there.
+          if (apart) return;
+          setMoved({ ...from, x: from.x + dx, y: from.y + dy });
+          return;
+        }
+        const gap = Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
+        const middle = { x: (a.locationX + b.locationX) / 2, y: (a.locationY + b.locationY) / 2 };
+        if (apart) setMoved(zoomed(now.current, gap / apart, middle));
+        apart = gap;
+      },
+    });
+  });
+  return drag.panHandlers;
+}
+
 /** One diagram with a tab of its own: it is dragged, and zoomed with two fingers. */
 export function DiagramPanel({
   theme,
@@ -255,53 +300,13 @@ export function DiagramPanel({
     };
   };
   const at = moved ?? fit();
-  const now = useRef(at);
-  useEffect(() => {
-    now.current = at;
-  });
-  useEffect(
-    () =>
-      onWheel(canvas.current, ({ x, y, dx, dy, zoom }) =>
-        setMoved(
-          zoom
-            ? // One notch of a mouse's wheel is a step, and a trackpad gives many small ones.
-              zoomed(now.current, Math.exp(-Math.max(-25, Math.min(25, dy)) * 0.01), { x, y })
-            : { ...now.current, x: now.current.x - dx, y: now.current.y - dy },
-        ),
-      ),
-    [],
-  );
-  const [drag] = useState(() => {
-    let from: Place = { x: 0, y: 0, scale: 1 };
-    let apart = 0;
-    return PanResponder.create({
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: () => {
-        from = now.current;
-        apart = 0;
-      },
-      onPanResponderMove: ({ nativeEvent: { touches } }, { dx, dy }) => {
-        const [a, b] = touches;
-        if (!a || !b) {
-          // A finger lifted after a zoom starts the drag again from there.
-          if (apart) return;
-          setMoved({ ...from, x: from.x + dx, y: from.y + dy });
-          return;
-        }
-        const gap = Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
-        const middle = { x: (a.locationX + b.locationX) / 2, y: (a.locationY + b.locationY) / 2 };
-        if (apart) setMoved(zoomed(now.current, gap / apart, middle));
-        apart = gap;
-      },
-    });
-  });
-  const step = (by: number) =>
-    setMoved(zoomed(now.current, by, { x: room.width / 2, y: room.height / 2 }));
+  const drag = useDrag(canvas, at, setMoved);
+  const step = (by: number) => setMoved(zoomed(at, by, { x: room.width / 2, y: room.height / 2 }));
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface0 }}>
       <View
         ref={canvas}
-        {...drag.panHandlers}
+        {...drag}
         onLayout={(event) => setRoom(event.nativeEvent.layout)}
         style={{ flex: 1, overflow: "hidden" }}
       >
@@ -316,32 +321,43 @@ export function DiagramPanel({
           </View>
         ) : null}
       </View>
-      <View
-        style={{
-          position: "absolute",
-          right: 12,
-          bottom: 12,
-          flexDirection: "row",
-          alignItems: "center",
-          padding: 3,
-          borderRadius: 9,
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: colors.surface1,
-        }}
-      >
-        <IconButton icon="Minus" label="Smaller" theme={theme} onPress={() => step(0.8)} />
-        <Text style={{ ...type(theme).fact, width: 40, textAlign: "center" }}>
-          {`${Math.round(at.scale * 100)}%`}
-        </Text>
-        <IconButton icon="Plus" label="Larger" theme={theme} onPress={() => step(1.25)} />
-        <IconButton
-          icon="Fullscreen"
-          label="Show all of it"
-          theme={theme}
-          onPress={() => setMoved(null)}
-        />
-      </View>
+      <Zoom scale={at.scale} theme={theme} step={step} fit={() => setMoved(null)} />
+    </View>
+  );
+}
+
+function Zoom({
+  scale,
+  theme,
+  step,
+  fit,
+}: {
+  scale: number;
+  theme: Theme;
+  step(by: number): void;
+  fit(): void;
+}) {
+  return (
+    <View
+      style={{
+        position: "absolute",
+        right: 12,
+        bottom: 12,
+        flexDirection: "row",
+        alignItems: "center",
+        padding: 3,
+        borderRadius: 9,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        backgroundColor: theme.colors.surface1,
+      }}
+    >
+      <IconButton icon="Minus" label="Smaller" theme={theme} onPress={() => step(0.8)} />
+      <Text style={{ ...type(theme).fact, width: 40, textAlign: "center" }}>
+        {`${Math.round(scale * 100)}%`}
+      </Text>
+      <IconButton icon="Plus" label="Larger" theme={theme} onPress={() => step(1.25)} />
+      <IconButton icon="Fullscreen" label="Show all of it" theme={theme} onPress={fit} />
     </View>
   );
 }

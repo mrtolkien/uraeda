@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { readItems } from "../shared/inbox";
 import { Heading } from "./heading";
-import { accentInk, type Press, type Theme, thin, type } from "./look";
+import { accentInk, type Press, thin, type } from "./look";
 import { Smooth } from "./smooth";
 import { mermaidIn } from "./diagram";
 import { blocks, plain } from "./blocks";

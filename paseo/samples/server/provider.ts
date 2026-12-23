@@ -11,8 +11,7 @@ import {
   type ProviderRegistration,
   type ProviderSessionConfig,
 } from "@getpaseo/plugin/server/provider";
-import { randomUUID } from "node:crypto";
-import { SCENES } from "./scenes";
+import { type Scene, SCENES } from "./scenes";
 
 const CAPABILITIES = [
   "prompt.message",
@@ -237,55 +236,46 @@ function openSession(
   state.emit({ type: "session.ready", requestId: input.requestId, sessionId: input.sessionId });
 }
 
-async function promptSession(
-  input: Extract<ProviderInput, { type: "session.prompt" }>,
-  state: ExampleState,
-): Promise<void> {
+type Prompted = Extract<ProviderInput, { type: "session.prompt" }>;
+
+/** A message during a turn, or a command: neither starts a turn of its own. */
+function answeredAtOnce(input: Prompted, state: ExampleState, session: ExampleSession): boolean {
+  const end = (result: object) =>
+    state.emit({
+      type: "session.prompt_result",
+      sessionId: input.sessionId,
+      clientMessageId: input.prompt.clientMessageId,
+      result,
+    } as never);
+  const { delivery, input: said } = input.prompt;
+  if (delivery === "steer") {
+    end(
+      session.activeTurnId
+        ? { type: "steer", turnId: session.activeTurnId }
+        : { type: "failed", error: { message: "There is no active turn to steer" } },
+    );
+    return true;
+  }
+  if (said.type !== "command") return false;
+  if (said.name !== "reset") {
+    end({ type: "failed", error: { message: "Unknown command" } });
+    return true;
+  }
+  session.turn = 0;
+  state.emit({
+    type: "session.notice",
+    sessionId: input.sessionId,
+    notice: { id: "reset", severity: "info", title: "Example state reset" },
+  });
+  end({ type: "completed" });
+  return true;
+}
+
+async function promptSession(input: Prompted, state: ExampleState): Promise<void> {
   const session = requireSession(state, input.sessionId);
-  if (input.prompt.delivery === "steer") {
-    if (!session.activeTurnId) {
-      state.emit({
-        type: "session.prompt_result",
-        sessionId: input.sessionId,
-        clientMessageId: input.prompt.clientMessageId,
-        result: { type: "failed", error: { message: "There is no active turn to steer" } },
-      });
-      return;
-    }
-    state.emit({
-      type: "session.prompt_result",
-      sessionId: input.sessionId,
-      clientMessageId: input.prompt.clientMessageId,
-      result: { type: "steer", turnId: session.activeTurnId },
-    });
-    return;
-  }
-
-  if (input.prompt.input.type === "command") {
-    if (input.prompt.input.name !== "reset") {
-      state.emit({
-        type: "session.prompt_result",
-        sessionId: input.sessionId,
-        clientMessageId: input.prompt.clientMessageId,
-        result: { type: "failed", error: { message: "Unknown command" } },
-      });
-      return;
-    }
-    session.turn = 0;
-    state.emit({
-      type: "session.notice",
-      sessionId: input.sessionId,
-      notice: { id: "reset", severity: "info", title: "Example state reset" },
-    });
-    state.emit({
-      type: "session.prompt_result",
-      sessionId: input.sessionId,
-      clientMessageId: input.prompt.clientMessageId,
-      result: { type: "completed" },
-    });
-    return;
-  }
-
+  if (answeredAtOnce(input, state, session) || input.prompt.input.type === "command") return;
+  const { sessionId } = input;
+  const { clientMessageId } = input.prompt;
   session.turn += 1;
   const turnId = `turn-${session.turn}`;
   session.activeTurnId = turnId;
@@ -295,90 +285,79 @@ async function promptSession(
     .join("\n");
   state.emit({
     type: "timeline.item",
-    sessionId: input.sessionId,
-    item: {
-      type: "user_message",
-      id: `user-${session.turn}`,
-      text,
-      clientMessageId: input.prompt.clientMessageId,
-    },
+    sessionId,
+    item: { type: "user_message", id: `user-${session.turn}`, text, clientMessageId },
   });
   state.emit({
     type: "session.prompt_result",
-    sessionId: input.sessionId,
-    clientMessageId: input.prompt.clientMessageId,
+    sessionId,
+    clientMessageId,
     result: { type: "turn", turnId },
   });
-  state.emit({ type: "session.turn", sessionId: input.sessionId, turnId, state: "started" });
+  state.emit({ type: "session.turn", sessionId, turnId, state: "started" });
   const scene = SCENES.find((item) => item.prompt === text);
   const reply =
     scene?.replies[0] ?? "Read, and noted. I will change that now, and come back with the result.";
-  state.emit({
-    type: "timeline.item",
-    sessionId: input.sessionId,
-    item: {
-      type: "tool_call",
-      id: `call-${session.turn}`,
-      callId: `call-${session.turn}`,
-      name: "set_title_and_progress",
-      status: "completed",
-      error: null,
-      detail: { type: "unknown", input: {}, output: "Shown." },
-    },
-  });
   const call = (id: string, name: string, detail: object) =>
     state.emit({
       type: "timeline.item",
-      sessionId: input.sessionId,
-      item: {
-        type: "tool_call",
-        id,
-        callId: id,
-        name,
-        status: "completed",
-        error: null,
-        detail,
-      } as never,
-    });
-  const fillInbox = () =>
-    scene?.inbox?.forEach(({ hoursAgo: _, ...input }, index) => {
-      call(`inbox-${index}`, "question" in input ? "ask_user_question" : "send_user_message", {
-        type: "unknown",
-        input,
-        output: "It is in the inbox.",
-      });
-      scene.commands?.forEach((command, at) =>
-        call(`command-${index}-${at}`, "Shell", {
-          type: "shell",
-          command,
-          output: "",
-          exitCode: 0,
-        }),
-      );
-    });
+      sessionId,
+      item: { type: "tool_call", id, callId: id, name, status: "completed", error: null, detail },
+    } as never);
+  call(`call-${session.turn}`, "set_title_and_progress", {
+    type: "unknown",
+    input: {},
+    output: "Shown.",
+  });
   // A finished session ends with its reply, and a running one goes on after it.
-  if (scene?.end === "completed") fillInbox();
+  if (scene?.end === "completed") fillInbox(scene, call);
   // A model takes a moment before its first word.
-  if (!scene) await new Promise((resolve) => setTimeout(resolve, 1200));
+  if (!scene) await wait(1200);
   const words = reply.split(/(?<= )/);
   for (let i = 12; i < words.length + 12; i += 12) {
     state.emit({
       type: "timeline.item",
-      sessionId: input.sessionId,
+      sessionId,
       item: {
         type: "assistant_message",
         id: `assistant-${session.turn}`,
         text: words.slice(0, i).join(""),
       },
     });
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await wait(60);
   }
-  if (scene?.end !== "completed") fillInbox();
-  if (scene?.end === "running") return;
-  if (scene?.end === "permission") {
+  if (scene && scene.end !== "completed") fillInbox(scene, call);
+  endTurn(state, session, { sessionId, turnId, end: scene?.end ?? "completed", reply });
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** What the made-up agent told the user during its turn, each time after some commands. */
+function fillInbox(scene: Scene, call: (id: string, name: string, detail: object) => void) {
+  scene.inbox?.forEach(({ hoursAgo: _hoursAgo, ...input }, index) => {
+    call(`inbox-${index}`, "question" in input ? "ask_user_question" : "send_user_message", {
+      type: "unknown",
+      input,
+      output: "It is in the inbox.",
+    });
+    scene.commands?.forEach((command, at) =>
+      call(`command-${index}-${at}`, "Shell", { type: "shell", command, output: "", exitCode: 0 }),
+    );
+  });
+}
+
+/** Leaves the session as its scene says: still running, waiting for a permission, failed, or done. */
+function endTurn(
+  state: ExampleState,
+  session: ExampleSession,
+  turn: { sessionId: string; turnId: string; end: Scene["end"]; reply: string },
+) {
+  const { sessionId, turnId, end, reply } = turn;
+  if (end === "running") return;
+  if (end === "permission") {
     state.emit({
       type: "session.permission",
-      sessionId: input.sessionId,
+      sessionId,
       request: {
         id: `ask-${session.turn}`,
         name: "Download",
@@ -390,30 +369,30 @@ async function promptSession(
     });
     return;
   }
-  if (scene?.end === "failed") {
+  session.activeTurnId = null;
+  if (end === "failed") {
     state.emit({
       type: "session.turn",
-      sessionId: input.sessionId,
+      sessionId,
       turnId,
       state: "failed",
       error: { message: "The scan of page 81 cannot be read" },
     });
-    session.activeTurnId = null;
     return;
   }
   session.persistence = {
     version: 1,
-    data: { nativeSessionId: `example:${input.sessionId}`, turns: session.turn },
+    data: { nativeSessionId: `example:${sessionId}`, turns: session.turn },
   };
   state.emit({
     type: "session.persistence",
-    sessionId: input.sessionId,
+    sessionId,
     persistence: session.persistence,
   });
   // Values are formatted here: Paseo shows each one as given.
   state.emit({
     type: "session.turn",
-    sessionId: input.sessionId,
+    sessionId,
     turnId,
     state: "completed",
     metrics: [
@@ -425,11 +404,10 @@ async function promptSession(
   if (state.capabilities.includes("session.metrics")) {
     state.emit({
       type: "session.metrics",
-      sessionId: input.sessionId,
+      sessionId,
       metrics: [{ label: "Turns", value: String(session.turn) }],
     });
   }
-  session.activeTurnId = null;
 }
 
 function configureSession(

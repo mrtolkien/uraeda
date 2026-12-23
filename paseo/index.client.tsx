@@ -35,6 +35,26 @@ export default function contribute(client: PluginClientContext) {
   });
   for (const { status: _, ...theme } of PALETTES) client.addTheme(theme);
 
+  drawTimeline(client);
+  client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
+  client.addComposerPillItem({ id: "progress", title: "Progress", Component: ProgressPill });
+  client.addComposerPillItem({ id: "inbox", title: "Inbox", Component: InboxPill });
+  client.addAttachmentSource(comments);
+  client.addComposerPillItem({ id: "comments", title: "Your comment", Component: CommentChips });
+  client.addAction({
+    id: "comment",
+    title: "Comment on the selected words",
+    icon: "MessageSquarePlus",
+    context: "global",
+    run: () => void commentOnSelection(),
+  });
+  client.addKeybinding({ action: "comment", combo: "Mod+Shift+L" });
+  client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
+  return () => {};
+}
+
+/** The rows of the chat that the plugin draws in place of Paseo's. */
+function drawTimeline(client: PluginClientContext) {
   client.addTimelineTransformer({
     id: "reply",
     query: { itemType: "assistant_message" },
@@ -110,20 +130,4 @@ export default function contribute(client: PluginClientContext) {
     schema: askInput,
     Component: QuestionCard,
   });
-
-  client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
-  client.addComposerPillItem({ id: "progress", title: "Progress", Component: ProgressPill });
-  client.addComposerPillItem({ id: "inbox", title: "Inbox", Component: InboxPill });
-  client.addAttachmentSource(comments);
-  client.addComposerPillItem({ id: "comments", title: "Your comment", Component: CommentChips });
-  client.addAction({
-    id: "comment",
-    title: "Comment on the selected words",
-    icon: "MessageSquarePlus",
-    context: "global",
-    run: () => void commentOnSelection(),
-  });
-  client.addKeybinding({ action: "comment", combo: "Mod+Shift+L" });
-  client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
-  return () => {};
 }

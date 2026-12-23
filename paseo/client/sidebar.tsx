@@ -534,6 +534,21 @@ interface RowProps {
   workspace: WorkspaceRef;
 }
 
+function useArchive(workspace: WorkspaceRef) {
+  const paseo = usePaseo();
+  const [refused, setRefused] = useState<string | null>(null);
+  /** Paseo refuses when work would be lost, and says what: the user then decides. */
+  const archive = async (force: boolean) => {
+    try {
+      const { warnings, error } = await paseo.workspaces.ref(workspace).archive({ force });
+      setRefused(warnings?.map((warning) => warning.message).join(" ") || error);
+    } catch (error) {
+      setRefused(error instanceof Error ? error.message : String(error));
+    }
+  };
+  return { archive, refused, keep: () => setRefused(null) };
+}
+
 /**
  * Two lines, so a list of sessions never jumps while they work. A release has a third one with its
  * platforms, until all of them are out.
@@ -556,34 +571,11 @@ function Row({
   workspace,
 }: RowProps) {
   const { colors } = view.theme;
-  const paseo = usePaseo();
   const [over, setOver] = useState(false);
   const [room, setRoom] = useState(260);
-  const [refused, setRefused] = useState<string | null>(null);
-  /** Paseo refuses when work would be lost, and says what: the user then decides. */
-  const archive = async (force: boolean) => {
-    try {
-      const { warnings, error } = await paseo.workspaces.ref(workspace).archive({ force });
-      setRefused(warnings?.map((warning) => warning.message).join(" ") || error);
-    } catch (error) {
-      setRefused(error instanceof Error ? error.message : String(error));
-    }
-  };
+  const { archive, refused, keep } = useArchive(workspace);
   const building = total > 0 && done < total;
-  const calls = state === "needs" || state === "ready" || state === "failed";
-  const strong = state !== "quiet" || active;
   const more = view.layout.compact ? 1 : 0;
-  const line = {
-    fontSize: size(view.theme).small + more,
-    lineHeight: 16 + more * 2,
-    fontVariant: ["tabular-nums" as const],
-  };
-  const fact = {
-    ...line,
-    color: colors.foregroundMuted,
-    fontFamily: MONO,
-    fontSize: line.fontSize - 1,
-  };
   return (
     <View
       onPointerEnter={() => setOver(true)}
@@ -620,46 +612,22 @@ function Row({
           onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
           style={{ flex: 1, minWidth: 0 }}
         >
-          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                flex: 1,
-                color: strong ? colors.foreground : colors.foregroundMuted,
-                fontSize: size(view.theme).base - 1 + more * 2,
-                lineHeight: 20 + more,
-                fontWeight: glows ? "700" : quiet ? "400" : "500",
-              }}
-            >
-              {title}
-            </Text>
-            {over && !view.layout.compact ? (
-              <View style={{ width: 20 }} />
-            ) : (
-              <Text style={fact}>{since}</Text>
-            )}
-          </View>
-          <View
-            style={{ flexDirection: "row", gap: 8, alignItems: "center", height: line.lineHeight }}
-          >
-            {where ? (
-              <Text style={{ ...line, color: colors.foreground, fontWeight: "600" }}>{where}</Text>
-            ) : null}
-            {severity ? (
-              <Severity severity={severity} theme={view.theme} more={more} bare={room < 200} />
-            ) : null}
-            <Text
-              numberOfLines={1}
-              style={{
-                ...line,
-                flex: 1,
-                color: inkColor(view.theme, calls ? state : "quiet"),
-              }}
-            >
-              {unmarked(now)}
-            </Text>
-            {building ? <Text style={fact}>{`${done}/${total}`}</Text> : null}
-          </View>
+          <Name
+            view={view}
+            title={title}
+            strong={state !== "quiet" || active}
+            fontWeight={glows ? "700" : quiet ? "400" : "500"}
+            since={over && !view.layout.compact ? null : (since ?? "")}
+          />
+          <Facts
+            view={view}
+            state={state}
+            now={now}
+            where={where}
+            severity={severity}
+            count={building ? `${done}/${total}` : null}
+            bare={room < 200}
+          />
           {parts.length && !allOver(parts) ? (
             <PartLights parts={parts} theme={view.theme} compact={view.layout.compact} />
           ) : null}
@@ -678,21 +646,115 @@ function Row({
       ) : null}
       <Smooth>
         {refused ? (
-          <View
-            style={{ paddingLeft: 30, paddingRight: 8, paddingTop: 4, paddingBottom: 8, gap: 8 }}
-          >
-            <Text style={{ ...line, color: colors.foreground }}>{refused}</Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button label="Keep" theme={view.theme} onPress={() => setRefused(null)} />
-              <Button
-                label="Archive anyway"
-                theme={view.theme}
-                onPress={() => void archive(true)}
-              />
-            </View>
-          </View>
+          <Refused words={refused} view={view} keep={keep} archive={() => void archive(true)} />
         ) : null}
       </Smooth>
+    </View>
+  );
+}
+
+/** The title, and how long ago something happened: its place goes to the button of the pointer. */
+function Name({
+  view,
+  title,
+  strong,
+  fontWeight,
+  since,
+}: {
+  view: Props;
+  title: string;
+  strong: boolean;
+  fontWeight: "400" | "500" | "700";
+  since: string | null;
+}) {
+  const { theme, layout } = view;
+  const more = layout.compact ? 1 : 0;
+  return (
+    <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+      <Text
+        numberOfLines={1}
+        style={{
+          flex: 1,
+          color: strong ? theme.colors.foreground : theme.colors.foregroundMuted,
+          fontSize: size(theme).base - 1 + more * 2,
+          lineHeight: 20 + more,
+          fontWeight,
+        }}
+      >
+        {title}
+      </Text>
+      {since === null ? (
+        <View style={{ width: 20 }} />
+      ) : (
+        <Text style={small(view).fact}>{since}</Text>
+      )}
+    </View>
+  );
+}
+
+/** Under the title: where, how bad, what it does now, and how far it is. */
+function Facts({
+  view,
+  state,
+  now,
+  where,
+  severity,
+  count,
+  bare,
+}: Pick<RowProps, "view" | "state" | "now"> &
+  Pick<Progress, "where" | "severity"> & { count: string | null; bare: boolean }) {
+  const { theme, layout } = view;
+  const { line, fact } = small(view);
+  const calls = state === "needs" || state === "ready" || state === "failed";
+  return (
+    <View style={{ flexDirection: "row", gap: 8, alignItems: "center", height: line.lineHeight }}>
+      {where ? (
+        <Text style={{ ...line, color: theme.colors.foreground, fontWeight: "600" }}>{where}</Text>
+      ) : null}
+      {severity ? (
+        <Severity severity={severity} theme={theme} more={layout.compact ? 1 : 0} bare={bare} />
+      ) : null}
+      <Text
+        numberOfLines={1}
+        style={{ ...line, flex: 1, color: inkColor(theme, calls ? state : "quiet") }}
+      >
+        {unmarked(now)}
+      </Text>
+      {count ? <Text style={fact}>{count}</Text> : null}
+    </View>
+  );
+}
+
+function small({ theme, layout }: Props) {
+  const more = layout.compact ? 1 : 0;
+  const line = {
+    fontSize: size(theme).small + more,
+    lineHeight: 16 + more * 2,
+    fontVariant: ["tabular-nums" as const],
+  };
+  const color = theme.colors.foregroundMuted;
+  return { line, fact: { ...line, color, fontFamily: MONO, fontSize: line.fontSize - 1 } };
+}
+
+/** What an archive would lose, in Paseo's words, and the choice. */
+function Refused({
+  words,
+  view,
+  keep,
+  archive,
+}: {
+  words: string;
+  view: Props;
+  keep(): void;
+  archive(): void;
+}) {
+  return (
+    <View style={{ paddingLeft: 30, paddingRight: 8, paddingTop: 4, paddingBottom: 8, gap: 8 }}>
+      <Text style={{ ...small(view).line, color: view.theme.colors.foreground }}>{words}</Text>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button label="Keep" theme={view.theme} onPress={keep} />
+        <Button label="Archive anyway" theme={view.theme} onPress={archive} />
+      </View>
     </View>
   );
 }

@@ -1,7 +1,15 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { useAgent } from "@getpaseo/plugin/client";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
 import { type Block, blocks, plain, plainLines } from "./blocks";
@@ -102,55 +110,8 @@ export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: Pa
   );
 }
 
-interface PartProps {
-  part: Block;
-  at: Place;
-  workspaceId: string;
-  theme: Theme;
-  compact: boolean;
-  ready: boolean;
-  chosen: boolean;
-  choose(on: boolean): void;
-  comments: readonly Comment[];
-  draft: Draft | undefined;
-  setDraft(draft: Pick<Draft, "id" | "passage" | "words" | "open"> | null): void;
-  save(id: string | null, passage: string, words: string): Promise<void>;
-}
-
-/** With a mouse, the button shows on the part under the pointer. By touch, on the part tapped. */
-function Part({
-  part,
-  at,
-  workspaceId,
-  theme,
-  compact,
-  ready,
-  chosen,
-  choose,
-  comments,
-  draft,
-  setDraft,
-  save,
-}: PartProps) {
-  const { colors } = theme;
-  const [over, setOver] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const here = useContext(InView);
-  const editing = draft?.open === here ? (draft.id ?? "new") : null;
-  const sheets = useSheets(compact);
-  const inline = sheets ? null : editing;
-  const body = useRef<View>(null);
-  const edit = (id: string | null, passage: string, words: string) =>
-    setDraft(
-      draft?.id === id && draft.passage === passage
-        ? { ...draft, open: here }
-        : { id, passage, words, open: here },
-    );
-  /** About the words that are selected in it, or else about the whole part. */
-  const comment = () => {
-    const words = selectedIn(body.current);
-    edit(null, words ?? draft?.passage ?? part.text, "");
-  };
+/** Where a part is on screen, for its comments' pills, and what ⌘⇧L does on words selected in it. */
+function useSpot(at: Place, ready: boolean, body: RefObject<View | null>, comment: () => void) {
   const latest = useRef(comment);
   useEffect(() => {
     latest.current = comment;
@@ -169,21 +130,140 @@ function Part({
       place(spot, null);
       leave();
     };
-  }, [agentId, block, ready, reply]);
-  const marked = ready && (editing !== null || chosen || ((over || focused) && !compact));
-  const noted = comments.some((comment) => !comment.sentAt);
-  const source = ready ? mermaidIn(part.text) : null;
-  const text =
+  }, [agentId, block, body, ready, reply]);
+}
+
+/** The colour behind a part: one the pointer is on, or one that has a comment waiting. */
+function Behind({ color }: { color: string }) {
+  return (
+    <View
+      style={{
+        position: "absolute",
+        left: -8,
+        right: -8,
+        top: -3,
+        bottom: -3,
+        borderRadius: 6,
+        backgroundColor: color,
+      }}
+    />
+  );
+}
+
+/** The text itself, or its diagram. By touch, a press on it shows the comment button. */
+function Written({
+  text,
+  agentId,
+  workspaceId,
+  theme,
+  compact,
+  ready,
+  press,
+}: {
+  text: string;
+  agentId: string;
+  workspaceId: string;
+  theme: Theme;
+  compact: boolean;
+  ready: boolean;
+  press(): void;
+}) {
+  const source = ready ? mermaidIn(text) : null;
+  const written =
     source === null ? (
-      <Markdown>{part.text}</Markdown>
+      <Markdown>{text}</Markdown>
     ) : (
       <Diagram
-        text={part.text}
+        text={text}
         source={source}
         theme={theme}
         workspaceId={workspaceId}
         compact={compact}
       />
+    );
+  if (!ready) return written;
+  if (compact)
+    return (
+      <Pressable accessibilityHint="Shows the comment button" onPress={press}>
+        {written}
+      </Pressable>
+    );
+  return source === null ? (
+    <Peeking agentId={agentId} theme={theme}>
+      {written}
+    </Peeking>
+  ) : (
+    written
+  );
+}
+
+/** At the corner of a part, for a mouse and for the keyboard. */
+function CommentButton({
+  text,
+  theme,
+  shown,
+  focus,
+  press,
+}: {
+  text: string;
+  theme: Theme;
+  shown: boolean;
+  focus(on: boolean): void;
+  press(): void;
+}) {
+  const { colors } = theme;
+  return (
+    <Pressable
+      onFocus={() => focus(true)}
+      onBlur={() => focus(false)}
+      accessibilityRole="button"
+      accessibilityLabel={`Comment on "${plain(text).slice(0, 60)}"`}
+      onPress={press}
+      style={({ hovered }: Press) => ({
+        position: "absolute",
+        right: -6,
+        top: -5,
+        width: 28,
+        height: 28,
+        borderRadius: 7,
+        opacity: shown ? 1 : 0,
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: hovered ? colors.surface2 : colors.surface1,
+      })}
+    >
+      <Icon name="MessageSquarePlus" size={15} color={colors.foreground} />
+    </Pressable>
+  );
+}
+
+interface PartProps {
+  part: Block;
+  at: Place;
+  workspaceId: string;
+  theme: Theme;
+  compact: boolean;
+  ready: boolean;
+  chosen: boolean;
+  choose(on: boolean): void;
+  comments: readonly Comment[];
+  draft: Draft | undefined;
+  setDraft(draft: Pick<Draft, "id" | "passage" | "words" | "open"> | null): void;
+  save(id: string | null, passage: string, words: string): Promise<void>;
+}
+
+/** The field of a part: whether it is open in this view, and what opens, fills, and closes it. */
+function useField({ part: { text }, theme, compact, draft, setDraft, save, choose }: PartProps) {
+  const here = useContext(InView);
+  const editing = draft?.open === here ? (draft.id ?? "new") : null;
+  const sheets = useSheets(compact);
+  const edit = (id: string | null, passage: string, words: string) =>
+    setDraft(
+      draft?.id === id && draft.passage === passage
+        ? { ...draft, open: here }
+        : { id, passage, words, open: here },
     );
   const close = (how: Closing, id: string | null, passage: string, start: string) => {
     hideKeyboard();
@@ -201,12 +281,33 @@ function Part({
       theme={theme}
       compact={compact}
       words={draft?.words ?? start}
-      about={passage === part.text && !sheets ? null : passage}
+      about={passage === text && !sheets ? null : passage}
       off={!draft?.words.trim() && !start}
       change={(words) => setDraft({ id, passage, words, open: here })}
       close={(how) => close(how, id, passage, start)}
     />
   );
+  return { editing, sheets, edit, close, field };
+}
+
+/** With a mouse, the button shows on the part under the pointer. By touch, on the part tapped. */
+function Part(props: PartProps) {
+  const { part, at, workspaceId, theme, compact, ready, chosen, choose, comments, draft, save } =
+    props;
+  const { colors } = theme;
+  const [over, setOver] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const body = useRef<View>(null);
+  const { editing, sheets, edit, close, field } = useField(props);
+  const inline = sheets ? null : editing;
+  /** About the words that are selected in it, or else about the whole part. */
+  const comment = () => {
+    const words = selectedIn(body.current);
+    edit(null, words ?? draft?.passage ?? part.text, "");
+  };
+  useSpot(at, ready, body, comment);
+  const marked = ready && (editing !== null || chosen || ((over || focused) && !compact));
+  const noted = comments.some((comment) => !comment.sentAt);
   const old = comments.find(({ id }) => id === editing);
   return (
     <View
@@ -215,56 +316,32 @@ function Part({
       onPointerLeave={() => setOver(false)}
     >
       <View ref={body} style={{ zIndex: over ? 1 : 0 }}>
-        <View
-          style={{
-            position: "absolute",
-            left: -8,
-            right: -8,
-            top: -3,
-            bottom: -3,
-            borderRadius: 6,
-            backgroundColor: marked
+        <Behind
+          color={
+            marked
               ? thin(colors.foreground, 0.05)
               : noted
                 ? thin(colors.statusWarning, 0.08)
-                : "transparent",
-          }}
+                : "transparent"
+          }
         />
-        {compact && ready ? (
-          <Pressable accessibilityHint="Shows the comment button" onPress={() => choose(!chosen)}>
-            {text}
-          </Pressable>
-        ) : ready && source === null ? (
-          <Peeking agentId={agentId} theme={theme}>
-            {text}
-          </Peeking>
-        ) : (
-          text
-        )}
+        <Written
+          text={part.text}
+          agentId={at.agentId}
+          workspaceId={workspaceId}
+          theme={theme}
+          compact={compact}
+          ready={ready}
+          press={() => choose(!chosen)}
+        />
         {ready && !compact && editing === null ? (
-          <Pressable
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            accessibilityRole="button"
-            accessibilityLabel={`Comment on "${plain(part.text).slice(0, 60)}"`}
-            onPress={comment}
-            style={({ hovered }: Press) => ({
-              position: "absolute",
-              right: -6,
-              top: -5,
-              width: 28,
-              height: 28,
-              borderRadius: 7,
-              opacity: marked ? 1 : 0,
-              alignItems: "center",
-              justifyContent: "center",
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: hovered ? colors.surface2 : colors.surface1,
-            })}
-          >
-            <Icon name="MessageSquarePlus" size={15} color={colors.foreground} />
-          </Pressable>
+          <CommentButton
+            text={part.text}
+            theme={theme}
+            shown={marked}
+            focus={setFocused}
+            press={comment}
+          />
         ) : null}
       </View>
       {ready ? (

@@ -4,7 +4,7 @@ import type {
 } from "@getpaseo/plugin/client";
 import { useAgent, useComposers, useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Platform, Text, useWindowDimensions, View } from "react-native";
 import { comments as source, keepSent } from "../shared/comment";
 import { plain, plainLines } from "./blocks";
@@ -20,6 +20,8 @@ const SHORTEST = 8;
 /** About what a letter takes, and the rest of a chip: its icon, its cross and its edges. */
 const LETTER = 7.6;
 const AROUND = 64;
+
+type Composer = ReturnType<typeof useComposers>[number];
 
 const wordsOf = ({ text }: Pick<Comment, "text">) => plain(text) || text.trim();
 const cut = (line: string, most: number) =>
@@ -50,27 +52,14 @@ const sentHere = new Map<string, string>();
 /** The comment whose chip was pressed. */
 let opened: string | null = null;
 
-/**
- * Keeps one chip in the message box for each comment that waits. The normal send takes them along,
- * and the cross of a chip removes its comment. It draws nothing of its own.
- */
-export function CommentChips({ agentId, workspaceId, openPopover }: PluginComposerPillItemProps) {
-  const { comments, write } = useComments(agentId);
-  const hostId = useAgent(agentId, (agent) => agent.hostId);
-  const [composer] = useComposers({ agentId });
-  const keep = useRpc(keepSent);
-  const { width: screen } = useWindowDimensions();
-  const [drawn, setDrawn] = useState(0);
-  const prompted = useWorkspace(workspaceId, (workspace) => workspace.lastPromptAt) ?? null;
-  const promptedBefore = useRef(prompted);
-  const had = useRef<ReadonlySet<string>>(new Set());
-  const crossed = useRef(new Set<string>());
-  const arrival = useRef<{ before: string | null; add(): void } | null>(null);
-  const last = useRef({ composer, comments });
-  useEffect(() => {
-    last.current = { composer, comments };
-  });
+type Shown = { composer: Composer | undefined; comments: readonly Comment[] };
 
+/** Opens a comment from its chip, and remembers the chips whose cross was pressed. */
+function useChipPresses(
+  last: RefObject<Shown>,
+  openPopover: PluginComposerPillItemProps["openPopover"],
+) {
+  const crossed = useRef(new Set<string>());
   useEffect(() => {
     // In the list of a folded line, the kind of the attachment follows its words.
     const chipOf = (words: string, place: number) => {
@@ -91,7 +80,65 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
         if (id) crossed.current.add(id);
       },
     );
-  }, [openPopover]);
+  }, [last, openPopover]);
+  return crossed;
+}
+
+/** Gives each comment that waits its chip. The room of their line, once it is known. */
+function fill(
+  composer: Composer,
+  waiting: readonly Comment[],
+  { agentId, hostId, screen }: { agentId: string; hostId: string; screen: number },
+) {
+  const chips = new Map(composer.attachments.map(({ item }) => [item.id, item]));
+  // A changed chip is a new one, put last: those after it follow, so that the order stays.
+  const shown = waiting.flatMap(({ id }) => chips.get(id)?.title ?? [])[0];
+  const line = Platform.OS === "web" ? (shown ? lineWith(shown) : null) : screen - EDGES;
+  const letters = lettersFor(waiting, line);
+  const changed = waiting.findIndex((comment) => {
+    const chip = chips.get(comment.id);
+    return chip?.text !== attached(comment) || chip.title !== cut(wordsOf(comment), letters);
+  });
+  for (const comment of changed < 0 ? [] : waiting.slice(changed)) {
+    if (chips.has(comment.id))
+      composer.removeAttachment({ sourceId: source.id, itemId: comment.id });
+    composer.addAttachment({
+      sourceId: source.id,
+      item: {
+        id: comment.id,
+        identifier: "",
+        title: cut(wordsOf(comment), letters),
+        subtitle: plain(comment.passage),
+        url: `paseo://h/${encodeURIComponent(hostId)}/agent/${encodeURIComponent(agentId)}`,
+        text: attached(comment),
+        resourceType: "comment",
+      },
+    });
+  }
+  return line;
+}
+
+/**
+ * Keeps one chip in the message box for each comment that waits. The normal send takes them along,
+ * and the cross of a chip removes its comment. It draws nothing of its own.
+ */
+export function CommentChips({ agentId, workspaceId, openPopover }: PluginComposerPillItemProps) {
+  const { comments, write } = useComments(agentId);
+  const hostId = useAgent(agentId, (agent) => agent.hostId);
+  const [composer] = useComposers({ agentId });
+  const keep = useRpc(keepSent);
+  const { width: screen } = useWindowDimensions();
+  const [drawn, setDrawn] = useState(0);
+  const prompted = useWorkspace(workspaceId, (workspace) => workspace.lastPromptAt) ?? null;
+  const promptedBefore = useRef(prompted);
+  const had = useRef<ReadonlySet<string>>(new Set());
+  const arrival = useRef<{ before: string | null; add(): void } | null>(null);
+  const last = useRef({ composer, comments });
+  useEffect(() => {
+    last.current = { composer, comments };
+  });
+
+  const crossed = useChipPresses(last, openPopover);
 
   useEffect(() => {
     if (arrival.current && arrival.current.before !== prompted) arrival.current.add();
@@ -164,30 +211,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
         list.map((comment) => (back.includes(comment.id) ? { ...comment, sentAt: null } : comment)),
       );
     }
-    // A changed chip is a new one, put last: those after it follow, so that the order stays.
-    const shown = waiting.flatMap(({ id }) => chips.get(id)?.title ?? [])[0];
-    const line = Platform.OS === "web" ? (shown ? lineWith(shown) : null) : screen - EDGES;
-    const letters = lettersFor(waiting, line);
-    const changed = waiting.findIndex((comment) => {
-      const chip = chips.get(comment.id);
-      return chip?.text !== attached(comment) || chip.title !== cut(wordsOf(comment), letters);
-    });
-    for (const comment of changed < 0 ? [] : waiting.slice(changed)) {
-      if (chips.has(comment.id))
-        composer.removeAttachment({ sourceId: source.id, itemId: comment.id });
-      composer.addAttachment({
-        sourceId: source.id,
-        item: {
-          id: comment.id,
-          identifier: "",
-          title: cut(wordsOf(comment), letters),
-          subtitle: plain(comment.passage),
-          url: `paseo://h/${encodeURIComponent(hostId)}/agent/${encodeURIComponent(agentId)}`,
-          text: attached(comment),
-          resourceType: "comment",
-        },
-      });
-    }
+    const line = fill(composer, waiting, { agentId, hostId, screen });
     if (!waiting.length || line) return;
     // The line of chips is measured once it is on the page.
     const timer = setTimeout(() => setDrawn((times) => times + 1), 200);

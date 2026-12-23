@@ -350,7 +350,6 @@ export function InboxPart({
   const { opened, turn } = useOpened(() =>
     alone && first.length === 1 ? new Map([[first[0]!.item.id, "card"]]) : new Map(),
   );
-  const [archiveOpen, setArchiveOpen] = useState(false);
   const only = alone && first.length === 1 && !first[0]!.seen ? first[0]!.item.id : null;
   useEffect(() => {
     if (!only || !opened.has(only)) return;
@@ -381,19 +380,7 @@ export function InboxPart({
   // On a phone, the sheet that holds the popover has its own title.
   const titled = !(alone && props.compact);
   const archiveRead =
-    past.length > 1 ? (
-      <IconButton
-        icon="ArchiveX"
-        label="Archive all that was read"
-        theme={theme}
-        onPress={() =>
-          void archive(
-            past.map((entry) => entry.item.id),
-            true,
-          )
-        }
-      />
-    ) : null;
+    past.length > 1 ? <ArchiveRead past={past} archive={archive} theme={theme} /> : null;
   return (
     <View style={{ gap: 8 }}>
       {titled ? (
@@ -442,36 +429,61 @@ export function InboxPart({
           )}
         </View>
       </Smooth>
-      {away.length ? (
-        <View>
-          <Pressable
-            accessibilityRole="button"
-            aria-expanded={archiveOpen}
-            onPress={() => setArchiveOpen(!archiveOpen)}
-            style={({ hovered }: Press) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-              minHeight: props.compact ? 44 : 30,
-              paddingHorizontal: 8,
-              borderRadius: 7,
-              backgroundColor: hovered ? thin(theme.colors.foreground, 0.05) : "transparent",
-            })}
-          >
-            <Icon name="Archive" size={14} color={theme.colors.foregroundMuted} />
-            <Text style={{ ...type(theme).meta, flex: 1 }}>Archived</Text>
-            <Text style={type(theme).fact}>{away.length}</Text>
-            <Icon
-              name={archiveOpen ? "ChevronDown" : "ChevronRight"}
-              size={14}
-              color={theme.colors.foregroundMuted}
-            />
-          </Pressable>
-          <Smooth>
-            {archiveOpen ? <View style={{ paddingLeft: 22 }}>{away.map(row)}</View> : null}
-          </Smooth>
-        </View>
-      ) : null}
+      {away.length ? <PutAway {...props} rows={away.map(row)} /> : null}
+    </View>
+  );
+}
+
+function ArchiveRead({
+  past,
+  archive,
+  theme,
+}: {
+  past: readonly Entry[];
+  archive: ReturnType<typeof useInbox>["archive"];
+  theme: Theme;
+}) {
+  const ids = past.map((entry) => entry.item.id);
+  return (
+    <IconButton
+      icon="ArchiveX"
+      label="Archive all that was read"
+      theme={theme}
+      onPress={() => void archive(ids, true)}
+    />
+  );
+}
+
+/** The inbox's archive, folded under what is kept. */
+function PutAway({ rows, theme, compact }: EntriesProps & { rows: readonly ReactNode[] }) {
+  const [open, setOpen] = useState(false);
+  const { colors } = theme;
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={open}
+        onPress={() => setOpen(!open)}
+        style={({ hovered }: Press) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          minHeight: compact ? 44 : 30,
+          paddingHorizontal: 8,
+          borderRadius: 7,
+          backgroundColor: hovered ? thin(colors.foreground, 0.05) : "transparent",
+        })}
+      >
+        <Icon name="Archive" size={14} color={colors.foregroundMuted} />
+        <Text style={{ ...type(theme).meta, flex: 1 }}>Archived</Text>
+        <Text style={type(theme).fact}>{rows.length}</Text>
+        <Icon
+          name={open ? "ChevronDown" : "ChevronRight"}
+          size={14}
+          color={colors.foregroundMuted}
+        />
+      </Pressable>
+      <Smooth>{open ? <View style={{ paddingLeft: 22 }}>{rows}</View> : null}</Smooth>
     </View>
   );
 }

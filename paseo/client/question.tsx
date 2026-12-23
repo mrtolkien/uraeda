@@ -32,7 +32,6 @@ export function QuestionBody({ asked, entry, answer, theme, agentId, compact }: 
   const [failed, setFailed] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const sheets = useSheets(compact);
-  const { colors } = theme;
   const look = type(theme);
   const waits = entry?.waits ?? false;
   if (entry?.answer) return <Answered words={entry.answer} theme={theme} />;
@@ -226,6 +225,9 @@ function Option({
   const facts = [
     ...option.pros.map((text) => ({ text, icon: "Plus", color: inkColor(theme, "ready") })),
     ...option.cons.map((text) => ({ text, icon: "Minus", color: inkColor(theme, "failed") })),
+    ...(option.recommended
+      ? [{ text: option.recommended, icon: "Star", color: accentInk(theme) }]
+      : []),
   ];
   return (
     <Pressable
@@ -249,28 +251,7 @@ function Option({
       })}
     >
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <View
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 7,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: on ? colors.accent : thin(accentInk(theme), 0.16),
-          }}
-        >
-          <Text
-            style={{
-              color: on ? colors.accentForeground : accentInk(theme),
-              fontFamily: MONO,
-              fontSize: look.h3.fontSize,
-              lineHeight: 20,
-              fontWeight: "700",
-            }}
-          >
-            {name}
-          </Text>
-        </View>
+        <Letter name={name} on={on} theme={theme} />
         <View
           style={{
             flex: 1,
@@ -285,24 +266,7 @@ function Option({
           <Text style={{ ...look.h3, flexShrink: 1 }}>
             <Marks text={option.answer} theme={theme} />
           </Text>
-          {option.recommended ? (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 4,
-                paddingHorizontal: 7,
-                height: 20,
-                borderRadius: 10,
-                backgroundColor: thin(accentInk(theme), 0.16),
-              }}
-            >
-              <Icon name="Star" size={11} color={accentInk(theme)} />
-              <Text style={{ ...look.meta, color: accentInk(theme), fontWeight: "600" }}>
-                Recommended
-              </Text>
-            </View>
-          ) : null}
+          {option.recommended ? <Recommended theme={theme} /> : null}
         </View>
       </View>
       <Text style={look.body}>
@@ -319,18 +283,57 @@ function Option({
             </Text>
           </View>
         ))}
-        {option.recommended ? (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <View style={{ paddingTop: 4 }}>
-              <Icon name="Star" size={13} color={accentInk(theme)} />
-            </View>
-            <Text style={{ ...look.quiet, flex: 1 }}>
-              <Marks text={option.recommended} theme={theme} />
-            </Text>
-          </View>
-        ) : null}
       </View>
     </Pressable>
+  );
+}
+
+function Letter({ name, on, theme }: { name: string; on: boolean; theme: Theme }) {
+  const { colors } = theme;
+  return (
+    <View
+      style={{
+        width: 26,
+        height: 26,
+        borderRadius: 7,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: on ? colors.accent : thin(accentInk(theme), 0.16),
+      }}
+    >
+      <Text
+        style={{
+          color: on ? colors.accentForeground : accentInk(theme),
+          fontFamily: MONO,
+          fontSize: type(theme).h3.fontSize,
+          lineHeight: 20,
+          fontWeight: "700",
+        }}
+      >
+        {name}
+      </Text>
+    </View>
+  );
+}
+
+function Recommended({ theme }: { theme: Theme }) {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        paddingHorizontal: 7,
+        height: 20,
+        borderRadius: 10,
+        backgroundColor: thin(accentInk(theme), 0.16),
+      }}
+    >
+      <Icon name="Star" size={11} color={accentInk(theme)} />
+      <Text style={{ ...type(theme).meta, color: accentInk(theme), fontWeight: "600" }}>
+        Recommended
+      </Text>
+    </View>
   );
 }
 

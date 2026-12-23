@@ -12,15 +12,10 @@ import { age } from "./state";
 
 const STEP = 8;
 
-/** What is done with, folded at the foot of the list. Paseo's own page then offers to unarchive. */
-export function Archived({ view, active }: { view: PluginSidebarViewProps; active: number }) {
+/** The last hundred archived sessions, one for each workspace, the newest first. */
+function useArchived(open: boolean, active: number) {
   const paseo = usePaseo();
-  const [host] = useHosts();
-  const [open, setOpen] = useState(false);
-  const [most, setMost] = useState(STEP);
-  const { colors } = view.theme;
-  const { small, base } = size(view.theme);
-  const { data, error, isPending } = useQuery({
+  return useQuery({
     // An archive or a restore changes the number of active workspaces: the list is then read again.
     queryKey: ["archived", active],
     enabled: open,
@@ -46,9 +41,35 @@ export function Archived({ view, active }: { view: PluginSidebarViewProps; activ
         .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     },
   });
+}
+
+const pressed = ({ theme }: PluginSidebarViewProps, { hovered }: Press, on = false) => ({
+  borderRadius: 8,
+  marginHorizontal: 6,
+  backgroundColor: on
+    ? thin(theme.colors.foreground, 0.09)
+    : hovered
+      ? thin(theme.colors.foreground, 0.05)
+      : "transparent",
+});
+function lineOf({ theme, layout: { compact } }: PluginSidebarViewProps) {
+  const { small, base } = size(theme);
+  const color = theme.colors.foregroundMuted;
+  return {
+    muted: { fontSize: small + (compact ? 1 : 0), lineHeight: compact ? 18 : 16, color },
+    title: { fontSize: base - 1 + (compact ? 2 : 0), lineHeight: 20, color },
+  };
+}
+
+/** What is done with, folded at the foot of the list. Paseo's own page then offers to unarchive. */
+export function Archived({ view, active }: { view: PluginSidebarViewProps; active: number }) {
+  const [host] = useHosts();
+  const [open, setOpen] = useState(false);
+  const [most, setMost] = useState(STEP);
+  const { colors } = view.theme;
+  const { data, error, isPending } = useArchived(open, active);
   const compact = view.layout.compact;
-  const line = { fontSize: small + (compact ? 1 : 0), lineHeight: compact ? 18 : 16 };
-  const muted = { ...line, color: colors.foregroundMuted };
+  const { muted } = lineOf(view);
   const keyOf = (id: string) => JSON.stringify([host?.serverId, id]);
   const openIt = (id: string) => {
     if (!host) return;
@@ -60,15 +81,6 @@ export function Archived({ view, active }: { view: PluginSidebarViewProps; activ
     };
     view.navigation.openWorkspace(ref);
   };
-  const press = ({ hovered }: Press, opened = false) => ({
-    borderRadius: 8,
-    marginHorizontal: 6,
-    backgroundColor: opened
-      ? thin(colors.foreground, 0.09)
-      : hovered
-        ? thin(colors.foreground, 0.05)
-        : "transparent",
-  });
   return (
     <View style={{ paddingTop: 4 }}>
       <Pressable
@@ -77,7 +89,7 @@ export function Archived({ view, active }: { view: PluginSidebarViewProps; activ
         accessibilityLabel="Archived sessions"
         onPress={() => setOpen(!open)}
         style={(state: Press) => ({
-          ...press(state),
+          ...pressed(view, state),
           flexDirection: "row",
           alignItems: "center",
           gap: 8,
@@ -101,46 +113,24 @@ export function Archived({ view, active }: { view: PluginSidebarViewProps; activ
           <Text style={{ ...muted, padding: 12 }}>Nothing is archived.</Text>
         ) : null}
         {open
-          ? data?.slice(0, most).map((item) => (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.title}, archived`}
-                onPress={() => openIt(item.id)}
-                aria-selected={view.active.workspace?.key === keyOf(item.id)}
-                style={(state: Press) => ({
-                  ...press(state, view.active.workspace?.key === keyOf(item.id)),
-                  paddingVertical: compact ? 8 : 5,
-                  paddingLeft: 28,
-                  paddingRight: 8,
-                })}
-              >
-                <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      flex: 1,
-                      color: colors.foregroundMuted,
-                      fontSize: base - 1 + (compact ? 2 : 0),
-                      lineHeight: 20,
-                    }}
-                  >
-                    {unmarked(item.title)}
-                  </Text>
-                  <Text style={muted}>{age(item.at, Date.now())}</Text>
-                </View>
-                <Text numberOfLines={1} style={{ ...muted, opacity: 0.75 }}>
-                  {item.project}
-                </Text>
-              </Pressable>
-            ))
+          ? data
+              ?.slice(0, most)
+              .map((item) => (
+                <Line
+                  key={item.id}
+                  item={item}
+                  view={view}
+                  on={view.active.workspace?.key === keyOf(item.id)}
+                  press={() => openIt(item.id)}
+                />
+              ))
           : null}
         {open && data && data.length > most ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => setMost(most + STEP * 2)}
             style={(state: Press) => ({
-              ...press(state),
+              ...pressed(view, state),
               paddingLeft: 28,
               paddingVertical: compact ? 12 : 7,
             })}
@@ -150,5 +140,43 @@ export function Archived({ view, active }: { view: PluginSidebarViewProps; activ
         ) : null}
       </Smooth>
     </View>
+  );
+}
+
+function Line({
+  item,
+  view,
+  on,
+  press,
+}: {
+  item: { title: string; project: string; at: string };
+  view: PluginSidebarViewProps;
+  on: boolean;
+  press(): void;
+}) {
+  const { muted, title } = lineOf(view);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}, archived`}
+      onPress={press}
+      aria-selected={on}
+      style={(state: Press) => ({
+        ...pressed(view, state, on),
+        paddingVertical: view.layout.compact ? 8 : 5,
+        paddingLeft: 28,
+        paddingRight: 8,
+      })}
+    >
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+        <Text numberOfLines={1} style={{ ...title, flex: 1 }}>
+          {unmarked(item.title)}
+        </Text>
+        <Text style={muted}>{age(item.at, Date.now())}</Text>
+      </View>
+      <Text numberOfLines={1} style={{ ...muted, opacity: 0.75 }}>
+        {item.project}
+      </Text>
+    </Pressable>
   );
 }

@@ -835,17 +835,74 @@ function TallStep({
 }) {
   const { theme, compact } = shared;
   const { colors } = theme;
-  const look = type(theme);
-  const { mark, name, took, said, pictures, files, subagents } = step;
+  const { mark } = step;
   const now = mark === "now";
   const tasks = (now && progress.tasks) || [];
   const color = stepColor(theme, mark, state);
+  const head = <StepHead step={step} open={open} press={press} shared={shared} />;
+  return (
+    <View style={{ flexDirection: "row", gap: 12 }}>
+      <View style={{ width: MARK, alignItems: "center", paddingTop: now ? 11 : 0 }}>
+        <Marker step={step} state={state} theme={theme} />
+        {last ? null : (
+          <View style={{ flex: 1, width: 2, marginVertical: 3, ...wire(theme, mark === "done") }} />
+        )}
+      </View>
+      <View style={{ flex: 1, minWidth: 0, paddingBottom: last ? 0 : now ? 16 : 18 }}>
+        <Smooth>
+          {now ? (
+            <View
+              style={{
+                padding: compact ? 11 : 14,
+                paddingTop: 11,
+                gap: 12,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: state === "quiet" ? colors.border : thin(color, 0.45),
+                backgroundColor: state === "quiet" ? colors.surface1 : thin(color, 0.08),
+              }}
+            >
+              {head}
+              <Body step={step} progress={progress} shared={shared} tasks={tasks} />
+            </View>
+          ) : (
+            <>
+              {head}
+              {open ? (
+                <View style={{ paddingTop: 14 }}>
+                  <Detail step={step} shared={shared} />
+                </View>
+              ) : null}
+            </>
+          )}
+        </Smooth>
+      </View>
+    </View>
+  );
+}
+
+/** The name of a step, how long it took, and once it is done, what it left. */
+function StepHead({
+  step,
+  open,
+  press,
+  shared,
+}: {
+  step: Step;
+  open: boolean;
+  press(): void;
+  shared: Shared;
+}) {
+  const { colors } = shared.theme;
+  const look = type(shared.theme);
+  const { mark, name, took, said, pictures, files, subagents } = step;
+  const now = mark === "now";
   const more = hasMore(step);
   const counts = [
     { icon: "FileText", one: "file", many: files.length },
     { icon: "Bot", one: "subagent", many: subagents.length },
   ].filter(({ many }) => many);
-  const head = (
+  return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${mark === "done" ? "done" : now ? "running" : "still to come"}`}
@@ -904,45 +961,6 @@ function TallStep({
         </View>
       ) : null}
     </Pressable>
-  );
-  return (
-    <View style={{ flexDirection: "row", gap: 12 }}>
-      <View style={{ width: MARK, alignItems: "center", paddingTop: now ? 11 : 0 }}>
-        <Marker step={step} state={state} theme={theme} />
-        {last ? null : (
-          <View style={{ flex: 1, width: 2, marginVertical: 3, ...wire(theme, mark === "done") }} />
-        )}
-      </View>
-      <View style={{ flex: 1, minWidth: 0, paddingBottom: last ? 0 : now ? 16 : 18 }}>
-        <Smooth>
-          {now ? (
-            <View
-              style={{
-                padding: compact ? 11 : 14,
-                paddingTop: 11,
-                gap: 12,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: state === "quiet" ? colors.border : thin(color, 0.45),
-                backgroundColor: state === "quiet" ? colors.surface1 : thin(color, 0.08),
-              }}
-            >
-              {head}
-              <Body step={step} progress={progress} shared={shared} tasks={tasks} />
-            </View>
-          ) : (
-            <>
-              {head}
-              {open ? (
-                <View style={{ paddingTop: 14 }}>
-                  <Detail step={step} shared={shared} />
-                </View>
-              ) : null}
-            </>
-          )}
-        </Smooth>
-      </View>
-    </View>
   );
 }
 
