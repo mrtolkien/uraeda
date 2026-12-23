@@ -1,18 +1,22 @@
 ---
-status: awaiting-human
+status: approved
 ---
 
 # Views: Paseo plugin
 
-> [!IMPORTANT]
+> [!NOTE]
 >
-> Views to look at, about 15 minutes. The overview of a feature is the new one.
+> Approved on 2026-12-23: "Move to the spec."
 >
-> - **The overview is now a canvas**: one card per step, what it made above it, its subagents under
->   it, and a line from one to the next. A press on a card opens all of the step.
-> - **Reports and jobs fold** into one line per project, until one needs you.
-> - **A script can move the views itself**, with one command, while the agent waits.
-> - **No permission prompt** for the plugin's own tools. Seen with a real Claude session.
+> - **The overview is a canvas**: one card per step, what it made above it, its subagents under it.
+> - **Each kind of session has its look**: a feature, a small change, a fix, feedback, a release or
+>   a build, a question, and a job.
+> - **The sidebar** groups by project, puts first what needs you, glows until you look, and folds
+>   reports and jobs into one line.
+> - **Comments are pills of the message box**, and stay under their paragraph once sent.
+> - **The inbox** holds messages and questions during a turn, with an archive.
+> - **A script moves the views itself**, and the plugin's own tools never ask for permission.
+> - **Catppuccin** is the theme, Mocha and Latte.
 > - **Not seen yet**: a real iPhone, a notification on its screen, and any agent but Claude.
 
 These views show the first of the three features, comments and the sidebar, for someone who follows
