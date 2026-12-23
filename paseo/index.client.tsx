@@ -7,6 +7,7 @@ import { Overview, ProgressPill } from "./client/overview.tsx";
 import { PALETTES } from "./client/palettes.ts";
 import { commentOnSelection, Reply, replySchema } from "./client/reply.tsx";
 import { SentComments } from "./client/sent.tsx";
+import { settleOpen } from "./client/settle.ts";
 import { Sessions } from "./client/sidebar.tsx";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
@@ -48,6 +49,14 @@ export default function contribute(client: PluginClientContext) {
     run: () => void commentOnSelection(),
   });
   client.addKeybinding({ action: "comment", combo: "Mod+Shift+L" });
+  client.addAction({
+    id: "settle",
+    title: "Settle the session, or take it back",
+    icon: "Check",
+    context: "workspace",
+    run: (context) => void settleOpen(context),
+  });
+  client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
   client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
   return () => {};
 }

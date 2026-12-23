@@ -9,12 +9,14 @@ import { answerReports } from "./server/report.ts";
 import { COMMAND, followScripts, SCRIPT } from "./server/script.ts";
 import { holdPaseo } from "./server/store.ts";
 import { recordSubagents } from "./server/subagents.ts";
+import { recordTurns } from "./server/turn.ts";
 import { comments, keepSent, SENT } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 
 export default function contribute(server: PluginServerContext) {
   allowOwnTools(server);
   markFeatures(server);
+  recordTurns(server);
   answerReading(server);
   answerReports(server);
   answerFiles(server);

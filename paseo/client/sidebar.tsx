@@ -13,23 +13,33 @@ import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plu
 import { useEffect, useMemo, useState } from "react";
 import { AppState, Pressable, Text, View } from "react-native";
 import { keptRead } from "../shared/inbox.ts";
-import { type Kind, type Progress, readProgress } from "../shared/progress.ts";
-import { Archived } from "./archived.tsx";
-import { unmarked } from "./blocks.ts";
-import { Button } from "./controls.tsx";
-import { Dot } from "./dot.tsx";
-import { allOver, KIND, kindOf } from "./kinds.ts";
+import { type Kind, readProgress } from "../shared/progress.ts";
+import { isSettled } from "../shared/settled.ts";
+import { kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
-import { dotColor, inkColor, MONO, type Press, size, thin } from "./look.ts";
-import { PartLights } from "./parts.tsx";
-import { Severity } from "./severity.tsx";
-import { type Heights, Slide } from "./slide.tsx";
+import { SideButton } from "./lines.tsx";
+import { dotColor, type Press, size, thin } from "./look.ts";
+import { Row } from "./row.tsx";
+import { settle, useAct } from "./settle.ts";
+import { Settled } from "./settled.tsx";
+import { type Heights, Leaves, Slide } from "./slide.tsx";
 import { Smooth } from "./smooth.tsx";
+import {
+  age,
+  isShown,
+  linesOf,
+  rankOf,
+  runs,
+  sinceOf,
+  type State,
+  stateOf,
+  unchecked,
+} from "./state.ts";
 import { remember, remembered } from "./web.ts";
-import { age, linesOf, rankOf, runs, type State, stateOf, unchecked, WORDS } from "./state.ts";
 
 type Props = PluginSidebarViewProps;
-const shown = (agent: PluginAgentSnapshot) => !agent.background && !agent.parentAgent;
+/** What the list shows: a session that is done with is at the foot of the sidebar alone. */
+const shown = (agent: PluginAgentSnapshot) => isShown(agent) && !isSettled(agent);
 /** The workspaces where an agent waits for a permission. */
 function useAsking(): ReadonlySet<string> {
   const asking = useWorkspaces({ where: (workspace) => workspace.indicator === "needs_input" });
@@ -57,37 +67,57 @@ export function Sessions(view: Props) {
     groupBy: (workspace) => workspace.projectId ?? workspace.directory,
   });
   const asking = useAsking();
+  const bare = useBare(groups);
+  const some = useAgents({ where: shown }).length > 0 || bare.size > 0;
+  const [height, setHeight] = useState(600);
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
       <Counts view={view} asking={asking} />
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: view.layout.compact ? 96 : 12 }}
-      >
-        {groups.length ? null : <NoSession view={view} />}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
+        {some ? null : <NoSession view={view} all={groups.length > 0} />}
         {groups.map((group) => (
-          <View key={group.key} style={{ paddingBottom: 16 }}>
-            {group.items[0] ? <ProjectHead first={group.items[0]} view={view} /> : null}
-            <ProjectRows id={group.key} workspaces={group.items} asking={asking} view={view} />
-          </View>
+          <Project
+            key={group.key}
+            id={group.key}
+            workspaces={group.items}
+            bare={bare}
+            asking={asking}
+            view={view}
+          />
         ))}
-        <Archived view={view} active={groups.reduce((sum, group) => sum + group.items.length, 0)} />
       </ScrollView>
+      <Settled
+        view={view}
+        height={height}
+        active={groups.reduce((sum, group) => sum + group.items.length, 0)}
+      />
     </View>
   );
+}
+
+/** The workspaces with no session at all, such as a terminal alone: they must stay in reach. */
+function useBare(groups: readonly { items: readonly WorkspaceRef[] }[]): ReadonlySet<string> {
+  const used = useAgents({ where: isShown, groupBy: (agent) => agent.workspace.key });
+  return useMemo(() => {
+    const keys = new Set(used.map(({ key }) => key));
+    const all = groups.flatMap(({ items }) => items.map(({ key }) => key));
+    return new Set(all.filter((key) => !keys.has(key)));
+  }, [groups, used]);
 }
 
 /** They come in number, and most of them ask for nothing until they are over. */
 const FOLDS = new Set<Kind | undefined>(["feedback", "job"]);
 
-function ProjectRows({
+function Project({
   id,
   workspaces,
+  bare,
   asking,
   view,
 }: {
   id: string;
   workspaces: readonly WorkspaceRef[];
+  bare: ReadonlySet<string>;
   asking: ReadonlySet<string>;
   view: Props;
 }) {
@@ -143,8 +173,12 @@ function ProjectRows({
       (sum, { key, items }) => sum + (key.split(" ").includes(part) ? items.length : 0),
       0,
     );
+  const empty = workspaces.filter(({ key }) => bare.has(key));
+  // A project with nothing but settled sessions leaves the list, and slides away as a row does.
+  if (!agents.length && !empty.length) return <Smooth>{null}</Smooth>;
   return (
     <Smooth>
+      {workspaces[0] ? <ProjectHead first={workspaces[0]} view={view} /> : null}
       {alone.map(row)}
       {folds ? (
         <Slide key={FOLD} id={FOLD} order={order} heights={heights}>
@@ -162,9 +196,10 @@ function ProjectRows({
         </Slide>
       ) : null}
       {inside.map(row)}
-      {workspaces.map((workspace) => (
+      {empty.map((workspace) => (
         <EmptyRow key={workspace.key} workspace={workspace} view={view} />
       ))}
+      <View style={{ height: 16 }} />
     </Smooth>
   );
 }
@@ -249,7 +284,7 @@ function FoldRow({
   );
 }
 
-function NoSession({ view }: { view: Props }) {
+function NoSession({ view, all }: { view: Props; all: boolean }) {
   return (
     <Text
       style={{
@@ -260,7 +295,7 @@ function NoSession({ view }: { view: Props }) {
         paddingVertical: 8,
       }}
     >
-      No session yet. The + button starts one.
+      {all ? "Every session is settled." : "No session yet."}
     </Text>
   );
 }
@@ -270,7 +305,7 @@ function Counts({ view, asking }: { view: Props; asking: ReadonlySet<string> }) 
   const groups = useAgents({
     where: shown,
     groupBy: stateWith(asking),
-    orderBy: ["lastActivityAt", "asc"],
+    orderBy: (a, b) => Date.parse(sinceOf(a)) - Date.parse(sinceOf(b)),
   });
   const { colors } = view.theme;
   const [width, setWidth] = useState(320);
@@ -401,7 +436,7 @@ function Head({
         {name}
       </Text>
       {project ? (
-        <IconButton
+        <SideButton
           icon="Plus"
           label={`New session in ${name}`}
           view={view}
@@ -412,44 +447,8 @@ function Head({
   );
 }
 
-function IconButton({
-  icon,
-  label,
-  view,
-  onPress,
-}: {
-  icon: string;
-  label: string;
-  view: Props;
-  onPress(): void;
-}) {
-  const box = view.layout.compact ? 44 : 24;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ hovered }: Press) => ({
-        width: box,
-        height: box,
-        borderRadius: 6,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: hovered ? view.theme.colors.surface2 : "transparent",
-      })}
-    >
-      <Icon name={icon} size={14} color={view.theme.colors.foregroundMuted} />
-    </Pressable>
-  );
-}
-
-/** A workspace with no session, such as a terminal alone: it must stay in reach. */
 function EmptyRow({ workspace, view }: { workspace: WorkspaceRef; view: Props }) {
   const name = useWorkspace(workspace, (item) => item.title ?? item.name);
-  const agents = useAgents({
-    where: (agent) => shown(agent) && agent.workspace.key === workspace.key,
-  });
-  if (agents.length) return null;
   return (
     <Row
       view={view}
@@ -476,6 +475,7 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
     since: workspace.statusEnteredAt,
   })) ?? { asks: false, since: null };
   const now = useMinute();
+  const act = useAct(agent.id);
   const lines = linesOf(agent, around.asks);
   const active = isOpen(view, agent);
   const waits = unchecked(agent, around);
@@ -495,307 +495,27 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
     };
   }, [active, agent.id, agent.metadata, paseo, waits]);
   return (
-    <Row
-      view={view}
-      state={lines.state}
-      title={lines.title}
-      now={lines.now}
-      quiet={!lines.said}
-      live={runs(agent)}
-      glows={waits && !active}
-      done={lines.done}
-      total={lines.total}
-      kind={kindOf(agent.metadata)}
-      progress={readProgress(agent.metadata)}
-      age={age(agent.lastActivityAt, now)}
-      active={active}
-      onPress={() => view.navigation.openAgent(agent.ref)}
-      workspace={agent.workspace}
-    />
-  );
-}
-
-interface RowProps {
-  view: Props;
-  state: State;
-  title: string;
-  now: string;
-  quiet?: boolean;
-  live?: boolean;
-  glows?: boolean;
-  done?: number;
-  total?: number;
-  kind?: Kind;
-  progress?: Progress;
-  age?: string;
-  active: boolean;
-  onPress(): void;
-  workspace: WorkspaceRef;
-}
-
-function useArchive(workspace: WorkspaceRef) {
-  const paseo = usePaseo();
-  const [refused, setRefused] = useState<string | null>(null);
-  /** Paseo refuses when work would be lost, and says what: the user then decides. */
-  const archive = async (force: boolean) => {
-    try {
-      const { warnings, error } = await paseo.workspaces.ref(workspace).archive({ force });
-      setRefused(warnings?.map((warning) => warning.message).join(" ") || error);
-    } catch (error) {
-      setRefused(error instanceof Error ? error.message : String(error));
-    }
-  };
-  return { archive, refused, keep: () => setRefused(null) };
-}
-
-/**
- * Two lines, so a list of sessions never jumps while they work. A release has a third one with its
- * platforms, until all of them are out.
- */
-function Row({
-  view,
-  state,
-  title,
-  now,
-  quiet,
-  live = false,
-  glows = false,
-  done = 0,
-  total = 0,
-  kind,
-  progress: { where, severity, parts = [] } = {},
-  age: since,
-  active,
-  onPress,
-  workspace,
-}: RowProps) {
-  const { colors } = view.theme;
-  const [over, setOver] = useState(false);
-  const [room, setRoom] = useState(260);
-  const { archive, refused, keep } = useArchive(workspace);
-  const building = total > 0 && done < total;
-  const more = view.layout.compact ? 1 : 0;
-  return (
-    <View
-      onPointerEnter={() => setOver(true)}
-      onPointerLeave={() => setOver(false)}
-      style={{ paddingHorizontal: 6, paddingBottom: 2 }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${title}. ${WORDS[state]}: ${now}`}
-        aria-selected={active}
-        onPress={onPress}
-        style={{
-          flexDirection: "row",
-          gap: 8,
-          padding: 8,
-          paddingLeft: 6,
-          borderRadius: 8,
-          backgroundColor: active
-            ? thin(colors.foreground, 0.09)
-            : over
-              ? thin(colors.foreground, 0.05)
-              : "transparent",
-        }}
-      >
-        <View style={{ paddingTop: 2, alignItems: "center", gap: 3 }}>
-          <Dot state={state} theme={view.theme} glows={glows} />
-          {kind ? (
-            <View accessibilityLabel={KIND[kind].word}>
-              <Icon name={KIND[kind].icon} size={12 + more} color={colors.foregroundMuted} />
-            </View>
-          ) : null}
-        </View>
-        <View
-          onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
-          style={{ flex: 1, minWidth: 0 }}
-        >
-          <Name
-            view={view}
-            title={title}
-            strong={state !== "quiet" || active}
-            fontWeight={glows ? "700" : quiet ? "400" : "500"}
-            since={over && !view.layout.compact ? null : (since ?? "")}
-          />
-          <Facts
-            view={view}
-            state={state}
-            now={now}
-            where={where}
-            severity={severity}
-            count={building ? `${done}/${total}` : null}
-            bare={room < 200}
-          />
-          {parts.length && !allOver(parts) ? (
-            <PartLights parts={parts} theme={view.theme} compact={view.layout.compact} />
-          ) : null}
-          {building ? <Track done={done} total={total} live={live} view={view} /> : null}
-        </View>
-      </Pressable>
-      {over && !view.layout.compact ? (
-        <View style={{ position: "absolute", right: 10, top: 4 }}>
-          <IconButton
-            icon="Archive"
-            label={`Archive ${title}`}
-            view={view}
-            onPress={() => void archive(false)}
-          />
-        </View>
-      ) : null}
-      <Smooth>
-        {refused ? (
-          <Refused words={refused} view={view} keep={keep} archive={() => void archive(true)} />
-        ) : null}
-      </Smooth>
-    </View>
-  );
-}
-
-/** The title, and how long ago something happened: its place goes to the button of the pointer. */
-function Name({
-  view,
-  title,
-  strong,
-  fontWeight,
-  since,
-}: {
-  view: Props;
-  title: string;
-  strong: boolean;
-  fontWeight: "400" | "500" | "700";
-  since: string | null;
-}) {
-  const { theme, layout } = view;
-  const more = layout.compact ? 1 : 0;
-  return (
-    <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-      <Text
-        numberOfLines={1}
-        style={{
-          flex: 1,
-          color: strong ? theme.colors.foreground : theme.colors.foregroundMuted,
-          fontSize: size(theme).base - 1 + more * 2,
-          lineHeight: 20 + more,
-          fontWeight,
-        }}
-      >
-        {title}
-      </Text>
-      {since === null ? (
-        <View style={{ width: 20 }} />
-      ) : (
-        <Text style={small(view).fact}>{since}</Text>
-      )}
-    </View>
-  );
-}
-
-/** Under the title: where, how bad, what it does now, and how far it is. */
-function Facts({
-  view,
-  state,
-  now,
-  where,
-  severity,
-  count,
-  bare,
-}: Pick<RowProps, "view" | "state" | "now"> &
-  Pick<Progress, "where" | "severity"> & { count: string | null; bare: boolean }) {
-  const { theme, layout } = view;
-  const { line, fact } = small(view);
-  const calls = state === "needs" || state === "ready" || state === "failed";
-  return (
-    <View style={{ flexDirection: "row", gap: 8, alignItems: "center", height: line.lineHeight }}>
-      {where ? (
-        <Text style={{ ...line, color: theme.colors.foreground, fontWeight: "600" }}>{where}</Text>
-      ) : null}
-      {severity ? (
-        <Severity severity={severity} theme={theme} more={layout.compact ? 1 : 0} bare={bare} />
-      ) : null}
-      <Text
-        numberOfLines={1}
-        style={{ ...line, flex: 1, color: inkColor(theme, calls ? state : "quiet") }}
-      >
-        {unmarked(now)}
-      </Text>
-      {count ? <Text style={fact}>{count}</Text> : null}
-    </View>
-  );
-}
-
-function small({ theme, layout }: Props) {
-  const more = layout.compact ? 1 : 0;
-  const line = {
-    fontSize: size(theme).small + more,
-    lineHeight: 16 + more * 2,
-    fontVariant: ["tabular-nums" as const],
-  };
-  const color = theme.colors.foregroundMuted;
-  return { line, fact: { ...line, color, fontFamily: MONO, fontSize: line.fontSize - 1 } };
-}
-
-/** What an archive would lose, in Paseo's words, and the choice. */
-function Refused({
-  words,
-  view,
-  keep,
-  archive,
-}: {
-  words: string;
-  view: Props;
-  keep(): void;
-  archive(): void;
-}) {
-  return (
-    <View style={{ paddingLeft: 30, paddingRight: 8, paddingTop: 4, paddingBottom: 8, gap: 8 }}>
-      <Text style={{ ...small(view).line, color: view.theme.colors.foreground }}>{words}</Text>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Button label="Keep" theme={view.theme} onPress={keep} />
-        <Button label="Archive anyway" theme={view.theme} onPress={archive} />
-      </View>
-    </View>
-  );
-}
-
-/** The tasks of a build, one cell each, in the row's own padding: it takes no room from the words. */
-function Track({
-  done,
-  total,
-  live,
-  view,
-}: {
-  done: number;
-  total: number;
-  live: boolean;
-  view: Props;
-}) {
-  const { colors } = view.theme;
-  const cells = Math.min(total, 24);
-  const filled = Math.floor((done / total) * cells);
-  const ink = dotColor(view.theme, live ? "working" : "quiet");
-  return (
-    <View
-      accessibilityLabel={`${done} of ${total} tasks done`}
-      style={{ position: "absolute", left: 0, right: 0, bottom: -5, flexDirection: "row", gap: 2 }}
-    >
-      {Array.from({ length: cells }, (_, index) => (
-        <View
-          key={index}
-          style={{
-            flex: 1,
-            height: 2,
-            borderRadius: 1,
-            backgroundColor:
-              index < filled
-                ? ink
-                : index === filled && live
-                  ? thin(ink, 0.45)
-                  : thin(colors.foreground, 0.12),
-          }}
-        />
-      ))}
-    </View>
+    <Leaves on={act === "leaves"}>
+      <Row
+        view={view}
+        state={lines.state}
+        title={lines.title}
+        now={lines.now}
+        quiet={!lines.said}
+        live={runs(agent)}
+        glows={waits && !active}
+        done={lines.done}
+        total={lines.total}
+        kind={kindOf(agent.metadata)}
+        progress={readProgress(agent.metadata)}
+        age={age(sinceOf(agent), now)}
+        active={active}
+        onPress={() => view.navigation.openAgent(agent.ref)}
+        settle={() => void settle(paseo, [agent])}
+        works={act === "refused"}
+        workspace={agent.workspace}
+      />
+    </Leaves>
   );
 }
 

@@ -67,6 +67,8 @@ const readSchema = z.object({
   drafts: z
     .record(z.string(), z.object({ option: z.number().nullable(), words: z.string() }))
     .optional(),
+  /** When the user was done with the session, and its last turn at that time. */
+  settled: z.object({ at: z.string(), turn: z.string() }).optional(),
 });
 export type Read = z.output<typeof readSchema>;
 

@@ -14,7 +14,7 @@ Each key has one writer, so that the agent and the human never overwrite each ot
 | `uraeda.read`      | the human's device                         | what was read, answered, and settled   |
 | `uraeda.comments`  | the human's device                         | the comments on replies                |
 | `uraeda.feature`   | the plugin, from the session's branch      | the feature's folder in `specs/`       |
-| `uraeda.back`      | the plugin, when a turn starts or ends     | the `settled` that this turn ended     |
+| `uraeda.turn`      | the plugin, when a turn starts or ends     | the last turn                          |
 
 ## Progress
 
@@ -61,18 +61,25 @@ are never stored: the overview reads them from the folder.
 
 ## Read
 
-| Field      | Type                              | Meaning                                                | Change |
-| ---------- | --------------------------------- | ------------------------------------------------------ | ------ |
-| `seen`     | ids                               | what was opened                                        | New    |
-| `answers`  | an answer and a time per question | what the human answered                                | New    |
-| `archived` | ids                               | what was put away                                      | New    |
-| `drafts`   | an answer per question            | what is picked or written, and not sent yet            | New    |
-| `checked`  | time                              | when the session was last opened, which ends its glow  | New    |
-| `settled`  | time or none                      | when the human was done with it, which orders the list | New    |
+| Field      | Type                              | Meaning                                                 | Change |
+| ---------- | --------------------------------- | ------------------------------------------------------- | ------ |
+| `seen`     | ids                               | what was opened                                         | New    |
+| `answers`  | an answer and a time per question | what the human answered                                 | New    |
+| `archived` | ids                               | what was put away                                       | New    |
+| `drafts`   | an answer per question            | what is picked or written, and not sent yet             | New    |
+| `checked`  | time                              | when the session was last opened, which ends its glow   | New    |
+| `settled`  | a time and a turn, or none        | when the human was done with it, and its last turn then | New    |
 
-A session is settled when it has `settled`, no turn runs, and `uraeda.back` holds another time. The
+## Turn
+
+| Field  | Type         | Meaning                           | Change |
+| ------ | ------------ | --------------------------------- | ------ |
+| `from` | time         | when the last turn started        | New    |
+| `to`   | time or none | when it ended, none while it runs | New    |
+
+A session is settled when no turn runs, and its last turn is still the one that `settled` names. The
 two are compared as they are, never by which comes first, so the clocks of two devices do not
-matter.
+matter. A session's row counts its age from here too.
 
 ## Comment
 

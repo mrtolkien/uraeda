@@ -276,7 +276,8 @@ folded category at the bottom of the sidebar, above the usage".
 
 **Files:**
 
-- Create: `paseo/shared/settled.ts`, `paseo/server/settled.ts`, `paseo/client/settled.tsx`
+- Create: `paseo/shared/settled.ts`, `paseo/shared/turn.ts`, `paseo/server/turn.ts`,
+  `paseo/client/settle.ts`, `paseo/client/settled.tsx`, and the row and the lines of the sidebar
 - Modify: `paseo/shared/inbox.ts`, `paseo/client/sidebar.tsx`, `paseo/client/archived.tsx`,
   `paseo/index.client.tsx`, `paseo/index.server.ts`, `paseo/samples/`
 - Test: `paseo/tests/settled.test.ts`
@@ -285,10 +286,10 @@ folded category at the bottom of the sidebar, above the usage".
 
 - Consumes: `change` of `client/kept.ts`
 - Produces: `isSettled(agent)` and `settledAt(metadata)` in `shared/settled.ts`;
-  `endSettled(server)`; `settle(paseo, agents)`, one act for the button and the shortcut, which
+  `recordTurns(server)`; `settle(paseo, agents)`, one act for the button and the shortcut, which
   settles, or takes back; the action `settle` on `Mod+Shift+S`
 
-- [ ] **Tests**
+- [x] **Tests**
 
 - `a turn brings a settled session back, and it stays back once the turn ends`, for a turn that is
   completed, that failed, and that asked a question. Catches a rule on the status alone, which hides
@@ -300,17 +301,17 @@ folded category at the bottom of the sidebar, above the usage".
 - `a turn that starts while it is being settled brings it back when it ends`.
 - `a session whose turn runs is not settled`, and one with a command left running is.
 
-- [ ] **Implement**
+- [x] **Implement**
 
 The shortcut's context is the workspace, since Paseo names no agent on a file or a terminal. It
 takes the agent of the tab in front, or else every session of the workspace, the rows that the
 sidebar shows as open. The row slides out before the mark is written.
 
-- [ ] **Use it**: by the button, the shortcut on the chat, on the overview, and on a file, and from
+- [x] **Use it**: by the button, the shortcut on the chat, on the overview, and on a file, and from
       a second window. Then with a sample session that starts a turn, asks, and fails. On a desk, at
       a phone's width, and in the emulator.
 
-- [ ] **Validate and commit**
+- [x] **Validate and commit**
 
 - Run: `just paseo`; take the server's part away once, and see the first test fail
 - Commit: `feat(paseo-plugin): settle a session`

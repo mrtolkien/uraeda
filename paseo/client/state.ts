@@ -1,6 +1,7 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { newMessages, openQuestions, readRead } from "../shared/inbox.ts";
 import { readProgress } from "../shared/progress.ts";
+import { readTurn } from "../shared/turn.ts";
 
 export type State = "needs" | "ready" | "working" | "failed" | "quiet";
 export const WORDS: Record<State, string> = {
@@ -10,6 +11,15 @@ export const WORDS: Record<State, string> = {
   failed: "Stopped",
   quiet: "Quiet",
 };
+/** Paseo's own helpers and the subagents have no row. */
+export const isShown = (agent: PluginAgentSnapshot) => !agent.background && !agent.parentAgent;
+
+/** When its last turn ended, or began when it runs. */
+export function sinceOf(agent: PluginAgentSnapshot): string {
+  const turn = readTurn(agent.metadata);
+  return turn ? (turn.to ?? turn.from) : agent.lastActivityAt;
+}
+
 /** What waits for the user comes first, then what still moves, then what is done with. */
 const ORDER: readonly State[] = ["needs", "failed", "ready", "working", "quiet"];
 export const rankOf = (state: State) => ORDER.indexOf(state);

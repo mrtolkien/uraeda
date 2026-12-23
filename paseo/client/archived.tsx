@@ -1,16 +1,11 @@
 import type { PluginSidebarViewProps, WorkspaceRef } from "@getpaseo/plugin/client";
 import { useHosts, usePaseo } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { readProgress } from "../shared/progress.ts";
-import { unmarked } from "./blocks.ts";
-import { type Press, size, thin } from "./look.ts";
+import { Fold, Line, lineOf, More, STEP } from "./lines.tsx";
 import { Smooth } from "./smooth.tsx";
-import { age } from "./state.ts";
-
-const STEP = 8;
 
 /** The last hundred archived sessions, one for each workspace, the newest first. */
 function useArchived(open: boolean, active: number) {
@@ -43,32 +38,12 @@ function useArchived(open: boolean, active: number) {
   });
 }
 
-const pressed = ({ theme }: PluginSidebarViewProps, { hovered }: Press, on = false) => ({
-  borderRadius: 8,
-  marginHorizontal: 6,
-  backgroundColor: on
-    ? thin(theme.colors.foreground, 0.09)
-    : hovered
-      ? thin(theme.colors.foreground, 0.05)
-      : "transparent",
-});
-function lineOf({ theme, layout: { compact } }: PluginSidebarViewProps) {
-  const { small, base } = size(theme);
-  const color = theme.colors.foregroundMuted;
-  return {
-    muted: { fontSize: small + (compact ? 1 : 0), lineHeight: compact ? 18 : 16, color },
-    title: { fontSize: base - 1 + (compact ? 2 : 0), lineHeight: 20, color },
-  };
-}
-
-/** What is done with, folded at the foot of the list. Paseo's own page then offers to unarchive. */
+/** What is done with, under the settled ones. Paseo's own page then offers to unarchive. */
 export function Archived({ view, active }: { view: PluginSidebarViewProps; active: number }) {
   const [host] = useHosts();
   const [open, setOpen] = useState(false);
   const [most, setMost] = useState(STEP);
-  const { colors } = view.theme;
   const { data, error, isPending } = useArchived(open, active);
-  const compact = view.layout.compact;
   const { muted } = lineOf(view);
   const keyOf = (id: string) => JSON.stringify([host?.serverId, id]);
   const openIt = (id: string) => {
@@ -83,28 +58,7 @@ export function Archived({ view, active }: { view: PluginSidebarViewProps; activ
   };
   return (
     <View style={{ paddingTop: 4 }}>
-      <Pressable
-        accessibilityRole="button"
-        aria-expanded={open}
-        accessibilityLabel="Archived sessions"
-        onPress={() => setOpen(!open)}
-        style={(state: Press) => ({
-          ...pressed(view, state),
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          paddingHorizontal: 6,
-          minHeight: compact ? 44 : 30,
-        })}
-      >
-        <Icon name="Archive" size={14} color={colors.foregroundMuted} />
-        <Text style={{ ...muted, flex: 1 }}>Archived</Text>
-        <Icon
-          name={open ? "ChevronDown" : "ChevronRight"}
-          size={14}
-          color={colors.foregroundMuted}
-        />
-      </Pressable>
+      <Fold view={view} icon="Archive" title="Archived" open={open} press={() => setOpen(!open)} />
       <Smooth>
         {open && error ? (
           <Text style={{ ...muted, padding: 12 }}>The archive cannot be read: {error.message}</Text>
@@ -119,6 +73,7 @@ export function Archived({ view, active }: { view: PluginSidebarViewProps; activ
                 <Line
                   key={item.id}
                   item={item}
+                  word="archived"
                   view={view}
                   on={view.active.workspace?.key === keyOf(item.id)}
                   press={() => openIt(item.id)}
@@ -126,57 +81,9 @@ export function Archived({ view, active }: { view: PluginSidebarViewProps; activ
               ))
           : null}
         {open && data && data.length > most ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setMost(most + STEP * 2)}
-            style={(state: Press) => ({
-              ...pressed(view, state),
-              paddingLeft: 28,
-              paddingVertical: compact ? 12 : 7,
-            })}
-          >
-            <Text style={muted}>{`Show more, ${data.length - most} left`}</Text>
-          </Pressable>
+          <More view={view} left={data.length - most} press={() => setMost(most + STEP * 2)} />
         ) : null}
       </Smooth>
     </View>
-  );
-}
-
-function Line({
-  item,
-  view,
-  on,
-  press,
-}: {
-  item: { title: string; project: string; at: string };
-  view: PluginSidebarViewProps;
-  on: boolean;
-  press(): void;
-}) {
-  const { muted, title } = lineOf(view);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${item.title}, archived`}
-      onPress={press}
-      aria-selected={on}
-      style={(state: Press) => ({
-        ...pressed(view, state, on),
-        paddingVertical: view.layout.compact ? 8 : 5,
-        paddingLeft: 28,
-        paddingRight: 8,
-      })}
-    >
-      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-        <Text numberOfLines={1} style={{ ...title, flex: 1 }}>
-          {unmarked(item.title)}
-        </Text>
-        <Text style={muted}>{age(item.at, Date.now())}</Text>
-      </View>
-      <Text numberOfLines={1} style={{ ...muted, opacity: 0.75 }}>
-        {item.project}
-      </Text>
-    </Pressable>
   );
 }

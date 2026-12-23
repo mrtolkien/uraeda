@@ -22,4 +22,12 @@ in the bodies of the commits that make them. None binds future work: those are d
   touch, a long press on the row opens both under it.
 - **Rationale**: a phone has no pointer to show a button with, and a row full of facts has no place
   for one that is easy to press by mistake.
-- **Where**: task 5, `paseo/client/sidebar.tsx`.
+- **Where**: task 5, `paseo/client/row.tsx`.
+
+## R3: The time on a row counts from the session's last turn
+
+- **Decision**: a row says how long ago its last turn ended, or how long the turn that runs has been
+  running.
+- **Rationale**: Paseo's own time moves with every write of the plugin, so opening a session made
+  its row say "now".
+- **Where**: task 5, `paseo/client/state.ts`.

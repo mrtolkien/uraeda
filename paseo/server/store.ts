@@ -4,6 +4,7 @@ import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow.ts";
 import { INBOX, type Item, kept, openQuestions, readItems } from "../shared/inbox.ts";
 import { type Progress, PROGRESS, readProgress } from "../shared/progress.ts";
 import type { Metadata } from "../shared/stored.ts";
+import { readTurn, type Turn, TURN } from "../shared/turn.ts";
 
 export type Paseo = AgentToolContext["paseo"];
 
@@ -69,6 +70,13 @@ export const changeInbox = (paseo: Paseo, agentId: string, next: (before: Item[]
     const metadata = ref.metadata ?? {};
     const waiting = new Set(openQuestions(metadata).map(({ id }) => id));
     await ref.setMetadata({ [INBOX]: kept(next(readItems(metadata)), waiting) });
+  });
+
+export const changeTurn = (paseo: Paseo, agentId: string, next: (last: Turn | null) => Turn) =>
+  inTurn(agentId, async () => {
+    const ref = paseo.agents.ref(agentId);
+    await ref.refresh();
+    await ref.setMetadata({ [TURN]: next(readTurn(ref.metadata ?? {})) });
   });
 
 const KEPT = 200;

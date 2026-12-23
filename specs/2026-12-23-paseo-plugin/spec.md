@@ -261,9 +261,9 @@ are split. One thing is new since the views: what you are still writing is kept.
   subagent ends.
 - **The state of a session** is one rule for every view: needs you, stopped, ready, working, or
   quiet.
-- **Settled** is a mark on the session, that your device writes. A turn that starts ends it, on the
-  server's side, so that it ends with no app open. Paseo's time of the last activity cannot serve:
-  it also moves when the plugin writes its own data.
+- **Settled** is a mark on the session, that your device writes. It names the session's last turn,
+  which the server's side records with no app open, so a later turn ends it. Paseo's time of the
+  last activity cannot serve: it also moves when the plugin writes its own data.
 - **The views** are the sidebar, the overview, the inbox, and the reply with its comments. They hold
   the look alone.
 - **The sample sessions**, now in [`paseo/samples/`](/paseo/samples/), move to the repository too.
