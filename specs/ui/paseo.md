@@ -78,8 +78,8 @@ light, and letters for titles.
 
 Paseo gives a theme fourteen flat colours. The rest is one sheet of styles (`paseo/client/skin.ts`),
 which does nothing under any other theme. `paseo/wallpapers.py` renders the wallpapers in Blender,
-without a window, and `paseo/street.py` holds the street of Sakura. Paseo's app on a phone has no
-page, and shows the flat colours.
+without a window, and `paseo/street.py` holds the street of Sakura, with its houses in `houses.py`
+and its food stalls in `stalls.py`. Paseo's app on a phone has no page, and shows the flat colours.
 
 ## Movement asks for attention
 

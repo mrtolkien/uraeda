@@ -408,11 +408,12 @@ def webp(image, path, quality):
 
 def smooth(points, reach):
     """A Gaussian blur: the picture is mirrored at its edges."""
-    steps = np.arange(-3 * reach, 3 * reach + 1)
+    far = int(3 * reach)
+    steps = np.arange(-far, far + 1)
     weights = np.exp(-(steps**2) / (2 * reach**2))
     for axis in (0, 1):
         edges = [(0, 0)] * 3
-        edges[axis] = (3 * reach, 3 * reach)
+        edges[axis] = (far, far)
         wide = np.pad(points, edges, mode="symmetric")
         points = sum(
             weight * np.take(wide, np.arange(points.shape[axis]) + at, axis)
@@ -455,9 +456,10 @@ def pack(folder):
         image.scale(160, 100)
         points = np.empty(160 * 100 * 4, dtype=np.float32)
         image.pixels.foreach_get(points)
-        points = np.clip(smooth(points.reshape(100, 160, 4)[::-1, :, :3], 5), 0, 1)
+        points = np.clip(smooth(points.reshape(100, 160, 4)[::-1, :, :3], 4), 0, 1)
         points = calm(points, name not in ("latte", "riso"))
-        data = webp(picture(points), f"{folder}/{name}-blur.webp", 97)
+        # Without loss: the blocks of a lossy picture show as steps once it fills a window.
+        data = webp(picture(points), f"{folder}/{name}-blur.webp", 100)
         spots = ", ".join(f'"{one}"' for one in ends(points))
         blurs.append(f'  {name}: {{\n    spots: [{spots}],\n    data: "{data}",\n  }},')
     with open(f"{HERE}/server/walls.ts", "w") as file:
