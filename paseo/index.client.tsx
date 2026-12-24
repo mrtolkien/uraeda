@@ -20,6 +20,7 @@ import { hangWallpaper } from "./client/wallpaper.tsx";
 import { chooseOrComment, watchChoice } from "./client/web-choice.ts";
 import { hideChips } from "./client/web-dock.ts";
 import { keepDrafts, keepsDrafts } from "./client/web-drafts.ts";
+import { outsideFiles } from "./client/web-editor.ts";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
@@ -76,6 +77,10 @@ export default function contribute(client: PluginClientContext) {
     run: (context) => void settleOpen(context),
   });
   client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
+  // Not Ctrl+S elsewhere: the programs of a terminal use it.
+  const stopSave = outsideFiles(() =>
+    client.addKeybinding({ action: "settle", id: "settle-short", combo: "Cmd+S" }),
+  );
   addWalk(client);
   if (keepsDrafts) {
     client.addAction({
@@ -99,6 +104,7 @@ export default function contribute(client: PluginClientContext) {
     unhang,
     undress,
     keepDrafts(client),
+    stopSave,
   ];
   return () => stops.forEach((stop) => stop());
 }

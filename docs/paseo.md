@@ -41,12 +41,13 @@ stops or needs you. A project whose sessions all work has no place of its own un
 where you put them, on all your devices, whatever starts or ends in them. One that you never moved
 comes at the end, by name.
 
-**Settle a session when you are done with it**: press the check on its row, or ⇧⌘S with the session
-open (Ctrl+Shift+S on Linux and Windows). On a phone, hold the row. Settling stops nothing and
-deletes nothing. A settled session moves to "Settled", the folded line at the bottom of the sidebar,
-and comes back by itself when a turn starts in it. The same shortcut, or the arrow on its line,
-takes it back. With a file or a terminal in front, the shortcut is about every session of that
-workspace. After it settles one, the shortcut opens the next session of the sidebar.
+**Settle a session when you are done with it**: press the check on its row, or ⌘S with the session
+open (Ctrl+Shift+S on Linux and Windows). While you write in a file, ⌘S saves it, and ⇧⌘S settles.
+On a phone, hold the row. Settling stops nothing and deletes nothing. A settled session moves to
+"Settled", the folded line at the bottom of the sidebar, and comes back by itself when a turn starts
+in it. The same shortcut, or the arrow on its line, takes it back. With a file or a terminal in
+front, the shortcut is about every session of that workspace. After it settles one, the shortcut
+opens the next session of the sidebar.
 
 **A session that you write and do not send yet stays in the sidebar**, in its project, with a dashed
 circle. ⌘N (Ctrl+N) starts one in the project that you look at, and the "+" beside a project's name

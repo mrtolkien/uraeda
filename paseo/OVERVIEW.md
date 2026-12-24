@@ -24,7 +24,7 @@ that does not call the tools shows its title and its state alone.
 
 - The sidebar groups sessions by project, with what needs you first, and those that work at the
   bottom. One that ended its turn is ready, even with a server left running. Drag a project by its
-  name to move it. Settle a session with ⇧⌘S.
+  name to move it. Settle a session with ⌘S.
 - A session that you write and do not send yet has its own row, with its words, project, and model.
   ⌘N starts one.
 - Double-click a session to open its overview.
