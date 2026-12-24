@@ -1,8 +1,8 @@
 import { partsShown } from "./comments.ts";
 import { isMoved, isPushed, isRead } from "./place.ts";
 import {
-  type Box,
   COMPOSER,
+  isGoing,
   type PageEvent,
   type PageNode,
   page,
@@ -51,7 +51,8 @@ const active = () => page?.document.activeElement ?? null;
 
 /** True during a scroll of this file, which says so to the chat at once: nothing answers it. */
 let moves = false;
-function moveUp(scroller: PageNode, by: number, from: NonNullable<typeof page>) {
+type Page = NonNullable<typeof page>;
+function moveUp(scroller: PageNode, by: number, from: Page) {
   moves = true;
   scrollUp(scroller, by, from);
   moves = false;
@@ -77,7 +78,7 @@ function spotIn(node: PageNode, scroller: PageNode): Spot | null {
  * Keeps a view where it is on screen while the user is at it, whatever comes or goes around it: the
  * chat follows its own end, and a reply that arrives over the view would push it away.
  */
-function hold(node: PageNode, scroller: PageNode, from: NonNullable<typeof page>, read: boolean) {
+function hold(node: PageNode, scroller: PageNode, from: Page, end?: { room(): PageNode | null }) {
   const own: Held = { spot: null, left: null, put: false };
   const look = () => {
     const [pane, box] = [scroller.getBoundingClientRect(), node.getBoundingClientRect()];
@@ -91,18 +92,24 @@ function hold(node: PageNode, scroller: PageNode, from: NonNullable<typeof page>
     last = look();
     own.spot = spotIn(node, scroller);
   };
-  const isHere = () => node.contains(active()) || (read && isRead(last, last.pane));
+  const isHere = () => node.contains(active()) || (end !== undefined && isRead(last, last.pane));
   // A scroll is not always the user's: the chat follows its end, and a fold can cut it short.
   const settle = () => {
     if (own.left !== null) return;
     if (moves) return note();
     const now = look();
-    const byHand = Date.now() - scrolledAt < SCROLLS || justSent();
+    const byHand = Date.now() - scrolledAt < SCROLLS || justSent() || isGoing();
     if (byHand) own.put = false;
+    const room = end?.room() ?? null;
+    // The card folds once it is answered, and the room that kept it in place folds with it.
+    const focused = active();
+    const isWriting = focused !== null && node.contains(focused) && isField(focused);
+    const folded = isWriting ? 0 : Math.max(0, last.height - now.height);
+    if (room) setRoom(room, justSent() ? 0 : roomOf(room) - folded);
     const pushed = own.put ? isMoved(last, now) : !byHand && isPushed(last, now) && isHere();
     const moved = now.top - last.top;
     note();
-    if (pushed) moveUp(scroller, -moved, from);
+    if (pushed) moveDown(scroller, moved, from, room);
   };
   // It runs once the chat has moved, and before anything is drawn.
   const sizes = new from.ResizeObserver(settle);
@@ -110,10 +117,11 @@ function hold(node: PageNode, scroller: PageNode, from: NonNullable<typeof page>
   for (const child of Array.from(scroller.children)) sizes.observe(child);
   // The field can lose the keys because its card goes away, which is no act of the user.
   const later = () => void setTimeout(note);
-  // The page itself scrolls to what is written.
+  // What the user does in the card can move it, and the page itself scrolls to what is written.
   const write = () => void (own.put = false);
   scroller.addEventListener("scroll", settle, { passive: true });
   node.addEventListener("keydown", write);
+  node.addEventListener("click", write);
   node.addEventListener("focusin", note);
   node.addEventListener("focusout", later);
   note();
@@ -122,6 +130,7 @@ function hold(node: PageNode, scroller: PageNode, from: NonNullable<typeof page>
     sizes.disconnect();
     scroller.removeEventListener("scroll", settle);
     node.removeEventListener("keydown", write);
+    node.removeEventListener("click", write);
     node.removeEventListener("focusin", note);
     node.removeEventListener("focusout", later);
   };
@@ -132,10 +141,22 @@ function hold(node: PageNode, scroller: PageNode, from: NonNullable<typeof page>
  * Holds a card: at the end of the chat while it is read, and in the chat once it has the keys. Its
  * place is known when it leaves, for the card that comes after it: see `takePlace`.
  */
-export function holdCard(view: unknown, where: Where, agentId: string, id: string): () => void {
+export function holdCard(
+  view: unknown,
+  where: Where,
+  agentId: string,
+  id: string,
+  /** An empty view under the cards of the end: see `moveDown`. */
+  room?: () => unknown,
+): () => void {
   const scroller = page && view ? scrollerOf(view as PageNode, page) : null;
   if (!page || !scroller) return () => {};
-  const { own, leave } = hold(view as PageNode, scroller, page, where === "end");
+  const { own, leave } = hold(
+    view as PageNode,
+    scroller,
+    page,
+    room && { room: () => room() as PageNode | null },
+  );
   const name = nameOf(where, agentId, id);
   held.set(name, own);
   return () => {
@@ -158,7 +179,7 @@ export function holdWriting(view: unknown): () => void {
   const node = view ? (view as PageNode).closest(PARAGRAPH) : null;
   const scroller = page && node ? scrollerOf(node, page) : null;
   if (!page || !node || !scroller) return () => {};
-  const { own, leave, topOf } = hold(node, scroller, page, false);
+  const { own, leave, topOf } = hold(node, scroller, page);
   return () => {
     const spot = own.spot ?? { mark: -1, top: topOf(), field: null };
     const [before, tall] = [lastFold(scroller), scroller.getBoundingClientRect().height];
@@ -250,9 +271,7 @@ export function putAt(view: unknown, { mark, top, field }: Spot, room: unknown) 
   const node = view as PageNode;
   const at = marksIn(node)[mark] ?? node;
   const moved = at.getBoundingClientRect().top - scroller.getBoundingClientRect().top - top;
-  const under = () => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
-  if (moved > under()) growRoom(room as PageNode | null, moved - under(), scroller, under);
-  moveUp(scroller, -moved, page);
+  moveDown(scroller, moved, page, room as PageNode | null);
   if (!field) return;
   const { selectionStart: start, selectionEnd: end } = field;
   const enter = () => {
@@ -271,15 +290,27 @@ export function putAt(view: unknown, { mark, top, field }: Spot, room: unknown) 
   });
 }
 
-function growRoom(room: PageNode | null, by: number, scroller: PageNode, under: () => number) {
-  if (!room) return;
-  let height = Math.ceil(by);
-  const set = () => void (room.style.height = `${height}px`);
-  const trim = () => {
-    height = Math.max(0, height - Math.max(0, under()));
-    set();
-    if (!height || !room.isConnected) scroller.removeEventListener("scroll", trim);
-  };
-  set();
-  scroller.addEventListener("scroll", trim, { passive: true });
+const underOf = (scroller: PageNode) =>
+  scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+
+const roomOf = (room: PageNode) => Number.parseFloat(room.style.height ?? "") || 0;
+function setRoom(room: PageNode, height: number) {
+  if (roomOf(room) !== height) room.style.height = `${Math.max(0, height)}px`;
+}
+
+/**
+ * Moves the chat down by so much, also past its end: `room`, an empty view under the cards, makes up
+ * for what is missing, and goes as soon as the user scrolls up from it.
+ */
+function moveDown(scroller: PageNode, by: number, from: Page, room: PageNode | null) {
+  const missing = by - underOf(scroller);
+  if (room && missing > 0) {
+    const trim = () => {
+      setRoom(room, roomOf(room) - Math.max(0, underOf(scroller)));
+      if (!roomOf(room) || !room.isConnected) scroller.removeEventListener("scroll", trim);
+    };
+    setRoom(room, Math.ceil(roomOf(room) + missing));
+    scroller.addEventListener("scroll", trim, { passive: true });
+  }
+  moveUp(scroller, -by, from);
 }

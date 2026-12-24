@@ -7,6 +7,8 @@ import { BUBBLE, marginOf } from "./web-choice.ts";
 
 const HEIGHT = 32;
 const GAP = 6;
+/** How far into a framed part it reaches: less than the frame's padding over its first line. */
+const LAP = 8;
 /** About how wide it is, with some space on both sides. */
 const WIDE = 150;
 /** A page leaves no width to what stands in the margin, and breaks words anywhere to fit in it. */
@@ -21,6 +23,7 @@ export function Bubble({
   theme,
   part,
   room,
+  framed = false,
   onPress,
 }: {
   at: Choice["at"];
@@ -28,6 +31,8 @@ export function Bubble({
   part: RefObject<View | null>;
   /** How wide the part is: the button stays over it. */
   room: number;
+  /** The part has a frame of its own: the button lies on its top edge, where it hides no words. */
+  framed?: boolean;
   onPress(): void;
 }) {
   const { colors } = theme;
@@ -35,7 +40,8 @@ export function Bubble({
   const [margin, setMargin] = useState(false);
   useLayoutEffect(() => setMargin(marginOf(part.current) > WIDE), [part, room]);
   const left = at ? Math.max(0, Math.min(at.left - wide / 2, room - wide)) : null;
-  const top = at ? (at.under ? at.top + GAP : at.top - HEIGHT - GAP) : margin ? -3 : -HEIGHT - GAP;
+  const over = framed ? LAP - HEIGHT : -HEIGHT - GAP;
+  const top = at ? (at.under ? at.top + GAP : at.top - HEIGHT - GAP) : margin ? -3 : over;
   return (
     <View
       testID={BUBBLE}
@@ -44,7 +50,11 @@ export function Bubble({
         position: "absolute",
         zIndex: 2,
         top,
-        ...(left !== null ? { left } : margin ? { left: "100%", marginLeft: 16 } : { right: 0 }),
+        ...(left !== null
+          ? { left }
+          : margin
+            ? { left: "100%", marginLeft: 16 }
+            : { right: framed ? 12 : 0 }),
         // Its width is known a moment after it is drawn.
         opacity: wide ? 1 : 0,
         borderRadius: 8,

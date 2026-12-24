@@ -17,6 +17,7 @@ import {
   thin,
   type,
 } from "./look.ts";
+import { Gallery } from "./gallery.tsx";
 import { shapeOf } from "./picture.ts";
 import { openAddress } from "./links.ts";
 import { Smooth } from "./smooth.tsx";
@@ -32,6 +33,8 @@ interface Shared {
   /** Now, for how long something takes. */
   now: number;
   open(made: Made): void;
+  /** Shows one of these pictures large, over the page as in a chat, with a way to the others. */
+  show(pictures: readonly Made[], at: number): void;
   openSubagent(subagent: Subagent): void;
 }
 
@@ -68,14 +71,18 @@ export function Canvas({
   ...rest
 }: CanvasProps) {
   const [opened, setOpened] = useState<string | null>(null);
+  const [shown, setShown] = useState<{ names: string[]; at: number | null }>(NONE);
   const layout = useWorkspaceLayout(workspaceId);
   const beside = { placement: { type: "beside" } } as const;
+  const openFile = (path: string) =>
+    layout.open({ panelId: "paseo/file", params: { path } }, beside);
   const shared: Shared = {
     ...rest,
     open({ kind, target }) {
-      if (kind !== "link") layout.open({ panelId: "paseo/file", params: { path: target } }, beside);
+      if (kind !== "link") openFile(target);
       else openAddress(target, { navigation, workspaceId });
     },
+    show: (pictures, at) => setShown({ names: pictures.map(({ target }) => target), at }),
     openSubagent({ id, own }) {
       layout.open(
         own
@@ -93,9 +100,28 @@ export function Canvas({
     setOpened(opened === name ? null : name);
   }
   const [only] = steps;
-  if (only?.name === ALONE) return <Alone step={only} shared={shared} />;
-  return flat ? <Flat {...views} /> : <Tall {...views} />;
+  return (
+    <View>
+      {only?.name === ALONE ? (
+        <Alone step={only} shared={shared} />
+      ) : flat ? (
+        <Flat {...views} />
+      ) : (
+        <Tall {...views} />
+      )}
+      <Gallery
+        agentId={rest.agentId}
+        theme={rest.theme}
+        compact={rest.compact}
+        {...shown}
+        go={(at) => setShown({ ...shown, at })}
+        useUri={usePicture}
+        otherwise={openFile}
+      />
+    </View>
+  );
 }
+const NONE = { names: [], at: null };
 
 interface Views {
   steps: readonly Step[];
@@ -405,7 +431,6 @@ function Above({ step, press, shared }: { step: Step; press(): void; shared: Sha
           pictures={pictures}
           label={`Show the ${count(pictures.length, "picture")} of ${name}`}
           width={step.mark === "now" ? 230 : 180}
-          press={press}
           shared={shared}
         />
       ) : null}
@@ -428,18 +453,19 @@ function Above({ step, press, shared }: { step: Step; press(): void; shared: Sha
 
 const EDGE = 4;
 
-/** The pictures of a step in the room of one: the newest on top, and the edges of those under it. */
+/**
+ * The pictures of a step in the room of one: the newest on top, and the edges of those under it. A
+ * press shows the newest large.
+ */
 function Pile({
   pictures,
   label,
   width,
-  press,
   shared,
 }: {
   pictures: readonly Made[];
   label: string;
   width: number;
-  press(): void;
   shared: Shared;
 }) {
   const { colors } = shared.theme;
@@ -449,7 +475,7 @@ function Pile({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={press}
+      onPress={() => shared.show(pictures, 0)}
       style={{
         width: "100%",
         maxWidth: width,
@@ -756,12 +782,12 @@ function Detail({
       {said && mark === "done" ? <Text style={look.body}>{unmarked(said)}</Text> : null}
       {pictures.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
-          {pictures.map((made) => (
+          {pictures.map((made, index) => (
             <Pressable
               key={made.target}
               accessibilityRole="button"
               accessibilityLabel={`Open ${made.name}`}
-              onPress={() => shared.open(made)}
+              onPress={() => shared.show(pictures, index)}
               style={{ width: wide ? 260 : compact ? "100%" : 220, gap: 5 }}
             >
               {({ hovered }: Press) => (
@@ -947,7 +973,6 @@ function StepHead({
             pictures={pictures}
             label={`Show the ${count(pictures.length, "picture")} of ${name}`}
             width={84}
-            press={press}
             shared={shared}
           />
         </View>
@@ -965,12 +990,12 @@ function Body({ step: { pictures, files, subagents }, shared }: { step: Step; sh
       {pictures.length || files.length ? (
         <View style={{ gap: 6 }}>
           {all ? (
-            pictures.map((made) => (
+            pictures.map((made, index) => (
               <Pressable
                 key={made.target}
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${made.name}`}
-                onPress={() => shared.open(made)}
+                onPress={() => shared.show(pictures, index)}
               >
                 <Picture made={made} border={theme.colors.border} shared={shared} />
               </Pressable>
@@ -980,12 +1005,16 @@ function Body({ step: { pictures, files, subagents }, shared }: { step: Step; sh
               pictures={pictures}
               label={`Show the ${count(pictures.length, "picture")}`}
               width={260}
-              press={() => setAll(true)}
               shared={shared}
             />
           ) : null}
-          {all ? (
-            <Count icon="ChevronUp" words="Show one" press={() => setAll(false)} theme={theme} />
+          {pictures.length > 1 ? (
+            <Count
+              icon={all ? "ChevronUp" : "ChevronDown"}
+              words={all ? "Show one" : `Show all ${pictures.length}`}
+              press={() => setAll(!all)}
+              theme={theme}
+            />
           ) : null}
           <View>
             {files.map((made) => (

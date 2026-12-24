@@ -7,15 +7,18 @@ export interface OpenField {
 }
 
 const fields = new Map<string, OpenField>();
+/** The questions whose answer is changed, once it is in the message box: in each card of theirs. */
+const changed = new Set<string>();
 const listeners = new Set<() => void>();
 const listen = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
+const tell = () => listeners.forEach((listener) => listener());
 function set(agentId: string, field: OpenField | null) {
   if (field) fields.set(agentId, field);
   else if (!fields.delete(agentId)) return;
-  listeners.forEach((listener) => listener());
+  tell();
 }
 
 /**
@@ -28,4 +31,16 @@ export function useOpenField(agentId: string) {
   const field = useSyncExternalStore(listen, () => fields.get(agentId) ?? null);
   const shut = useCallback(() => set(agentId, null), [agentId]);
   return { field, shut };
+}
+
+/** Whether an answer is being changed. The card that stands in for a folded one goes on with it. */
+export function useChanging(agentId: string, id: string) {
+  const name = JSON.stringify([agentId, id]);
+  const changing = useSyncExternalStore(listen, () => changed.has(name));
+  const setChanging = (on: boolean) => {
+    if (on) changed.add(name);
+    else changed.delete(name);
+    tell();
+  };
+  return [changing, setChanging] as const;
 }

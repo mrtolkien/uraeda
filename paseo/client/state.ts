@@ -1,5 +1,6 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { readSubagents } from "../shared/flow.ts";
+import { keptComments, waiting } from "../shared/comment.ts";
 import { newMessages, openQuestions, readRead } from "../shared/inbox.ts";
 import { readProgress } from "../shared/progress.ts";
 import { readTurn } from "../shared/turn.ts";
@@ -96,11 +97,22 @@ export interface Lines {
   total: number;
 }
 
+/** A question whose answer is in the message box: the agent does not have it yet. */
+export const NOT_SENT = "Answered, not sent";
+
+/** The first question that has no answer yet, sent or not. */
+function asked({ metadata }: PluginAgentSnapshot) {
+  const placed = waiting(keptComments.read(metadata)).map(({ question }) => question);
+  const questions = openQuestions(metadata);
+  const next = questions.find(({ id }) => !placed.includes(id));
+  return next?.question ?? (questions.length ? NOT_SENT : undefined);
+}
+
 export function linesOf(agent: PluginAgentSnapshot, asks: boolean): Lines {
   const state = stateOf(agent, asks);
   const { title, now, tasks = [], done = 0 } = readProgress(agent.metadata);
   const news = {
-    needs: asks ? "Asks for your permission" : openQuestions(agent.metadata)[0]?.question,
+    needs: asks ? "Asks for your permission" : asked(agent),
     ready: newMessages(agent.metadata)[0]?.about ?? now,
     working: now,
     failed: "Stopped with an error",

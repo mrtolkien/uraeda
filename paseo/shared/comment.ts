@@ -1,5 +1,6 @@
 import { defineAttachmentSource, defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
+import { isDecisionReply } from "./inbox.ts";
 import { listOf, type Metadata } from "./stored.ts";
 
 const noItems = defineRpc({
@@ -76,6 +77,8 @@ const commentSchema = z.object({
    * that shows it instead, the last one before the message, or nothing until the server finds it.
    */
   after: z.string().optional(),
+  /** Of an answer: the question of the inbox that it is for, whose words are the passage. */
+  question: z.string().optional(),
 });
 export type Comment = z.output<typeof commentSchema>;
 type List = readonly Comment[];
@@ -85,6 +88,18 @@ export const keptComments = {
   name: COMMENTS,
   read: (metadata: Metadata): List => stored.safeParse(metadata[COMMENTS]).data ?? [],
 };
+
+/** An answer goes with the next message, as a comment does. A question has one: another replaces it. */
+export const answerTo = ({ id, question }: { id: string; question: string }, text: string) => ({
+  id: `answer-${id}`,
+  reply: id,
+  block: 0,
+  passage: question,
+  text,
+  sentAt: null,
+  question: id,
+});
+export const isAnswer = ({ question }: Pick<Comment, "question">) => question !== undefined;
 
 const hashOf = (text: string) => {
   let hash = 0;
@@ -163,6 +178,9 @@ export function withFinal(list: List, last: Comment): List {
   const { open: _, changes: __, ...written } = field;
   const rest = without(list, [written.id]);
   const old = changedBy(list, field);
+  // Another answer to the same question keeps its place among those that wait.
+  if (written.text && waiting(list).some(({ id }) => id === written.id))
+    return list.map((one) => (one.id === written.id ? written : one));
   if (!old) return written.text ? [...rest, written] : rest;
   if (!written.text) return without(rest, [old.id]);
   return rest.map((one) => (one.id === old.id ? { ...one, text: written.text } : one));
@@ -185,23 +203,34 @@ export const withSent = (
 export const withPlaced = (list: List, reply: string): List =>
   list.map((one) => (one.after === "" ? { ...one, after: reply } : one));
 
-/** Taken out of the message box: the words come back when the part is commented again. */
+/**
+ * Taken out of the message box: the words come back when the part is commented again. Those of an
+ * answer are still at its question.
+ */
 export const withCrossed = (list: List, ids: readonly string[]): List =>
-  list.map((one) => (ids.includes(one.id) && !one.sentAt ? { ...one, open: "" } : one));
+  list.flatMap((one) =>
+    !ids.includes(one.id) || one.sentAt ? [one] : isAnswer(one) ? [] : [{ ...one, open: "" }],
+  );
 
 /** The user's words, or the agent's, can hold a closing tag of ours: a backslash keeps them apart. */
 const guarded = (text: string) => text.replace(/<(\\*\/(?:quote|comment)>)/g, "<\\$1");
 const unguarded = (text: string) => text.replace(/<\\(\\*\/(?:quote|comment)>)/g, "<$1");
 
-type Said = Pick<Comment, "passage" | "text">;
+type Said = Pick<Comment, "passage" | "text" | "question">;
 
 /** What was said, and what about: the tags leave a model no doubt on which words are whose. */
 const tagged = ({ passage, text }: Said) =>
   `<comment>\n<quote>\n${guarded(passage)}\n</quote>\n${guarded(text)}\n</comment>`;
 
 /** What the agent reads of a comment that the message box takes along. */
-export const attached = (comment: Said) =>
-  `The user comments on a part of your reply, which is in the quote:\n\n${tagged(comment)}`;
+export const attached = (comment: Said & Partial<Pick<Comment, "reply">>) => {
+  const said = isAnswer(comment)
+    ? "answers your question"
+    : isDecisionReply(comment.reply ?? "")
+      ? "comments on a choice that you made for them"
+      : "comments on a part of your reply";
+  return `The user ${said}, which is in the quote:\n\n${tagged(comment)}`;
+};
 
 /** Whether messages that wait in Paseo's queue have all of these comments. */
 export function isQueued(items: readonly unknown[], list: readonly Comment[]): boolean {
@@ -211,13 +240,12 @@ export function isQueued(items: readonly unknown[], list: readonly Comment[]): b
   );
 }
 
-/** One message: what was typed, then each comment with the passage that it is about. */
-export const messageOf = (typed: string, list: readonly Said[]): string =>
-  [typed.trim(), ...list.map(tagged)].filter(Boolean).join("\n\n");
-
 const TAGGED = /<comment>\n<quote>\n([\s\S]*?)\n<\/quote>\n([\s\S]*?)\n<\/comment>/g;
 
-/** The reverse of `messageOf`, to draw a sent message; null for any other text. */
+/**
+ * Answers were once messages of their own, with their tags in the text: such a message is still drawn
+ * as what it says. Null for any other text.
+ */
 export function readMessage(text: string): z.output<typeof sentSchema> | null {
   const found = [...text.matchAll(TAGGED)];
   if (!found.length) return null;

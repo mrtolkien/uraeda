@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, type View } from "react-native";
+import type { Comment } from "../shared/comment.ts";
+import { viewOf } from "./comments.ts";
 import { nativeDriver } from "./look.ts";
 import { bringInView } from "./web.ts";
 import { holdCard } from "./web-place.ts";
@@ -63,4 +65,11 @@ export function useEnd(agentId: string, open: (id: string) => void) {
 /** Brings the chat to one thing of its inbox. */
 export function findCard(agentId: string, id: string) {
   if (!cards.get(spot(agentId, id))?.()) ends.get(agentId)?.(id);
+}
+
+/** Brings the chat to what a comment is about: nothing when the chat does not have it on screen. */
+export function finderOf(agentId: string, { question, reply, block }: Comment) {
+  if (question) return () => findCard(agentId, question);
+  const view = viewOf({ agentId, reply, block });
+  return view ? () => void bringInView(view) : null;
 }

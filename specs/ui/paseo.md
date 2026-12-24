@@ -94,8 +94,9 @@ light, and letters for titles.
 
 Paseo gives a theme fourteen flat colours. The rest is one sheet of styles (`paseo/client/skin.ts`),
 which does nothing under any other theme. `paseo/wallpapers.py` renders the wallpapers in Blender,
-without a window, and `paseo/street.py` holds the street of Sakura, with its houses in `houses.py`
-and its food stalls in `stalls.py`. Paseo's app on a phone has no page, and shows the flat colours.
+without a window, and `paseo/street.py` holds the lane of Sakura, with its huts in `shacks.py`, its
+towers in `houses.py`, and its food stall in `stalls.py`. Paseo's app on a phone has no page, and
+shows the flat colours.
 
 ## Movement asks for attention
 
@@ -131,7 +132,7 @@ nothing, and that goes by itself when the session works again.
 
 A message is read once the human presses "Mark as read" or archives it, and a question once they
 answer it. Nothing else counts: not being on screen, not being opened, not a time that passes. The
-button stands under the message in the chat, where it is read.
+button stands under the message in the chat, where it is read. An answer counts once it is sent.
 
 > "There should not be a popup here. It should focus it in the chat, that's it. The small list is
 > good."
@@ -161,6 +162,11 @@ the last reply.
   on a dark theme fainter. Its platform, its severity, its parts, and its bar stay: "I like stuff
   like this".
 - No row of the sidebar says how long ago something happened: "it's clutter".
+- The pull request of a session's branch is "a small mark on the row and in the overview": an icon
+  and `#136`, in the small code font, at the end of the row's second line. A failed check or a
+  conflict with the base branch changes the icon, in the red of a failure. No word repeats the icon,
+  the mark goes once the pull request is merged or closed, and nothing lists the pull requests
+  apart.
 - A session that is written and not sent has a row, "like a workspace that hasn't started yet, and
   to which I could navigate, and which would stay as-is": its words, its project, and its model come
   back as they were left. An open circle stands where the others have their state, and its name is
@@ -183,6 +189,16 @@ the last reply.
 - **What the human adds is part of the message box.** "It should be clear those comments are 'part'
   of the composer." They leave with the normal send, with no button of their own, and stand there
   with the words they are about.
+- **An answer is one of them.** "Answering questions should behave like commenting a line, or
+  commenting an image: it should be put in the composer!" An answer that left at once made
+  "answering multiple questions" start a turn each. It stands in the message box under its question,
+  the chat goes to the next question, and all the answers leave together. Until they do, the
+  question is calm, and the session still needs the human.
+- **What the agent chose alone is commented on, not switched.** A list of those choices was proposed
+  with a button to change one: "Instead of "change it" it should behave like our comment system imo.
+  I can just click one and enter text, and it goes in the composer. I like the idea though." Why and
+  what else was possible are open on each card, since a press is the field's. The list calls for
+  nothing: its count over the message box is grey, and nothing lights, moves, or notifies.
 - **A press opens the field itself.** A click on a paragraph, or words dragged over, "should open
   the comment field directly ... I don't think the extra steps adds anything". It closes "if they
   click anywhere else", unless something is written in it.

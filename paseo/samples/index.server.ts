@@ -53,6 +53,15 @@ export default function contribute(server: PluginServerContext) {
             ),
           }
         : {}),
+      ...(scene.decisions
+        ? {
+            "uraeda.decisions": scene.decisions.map(({ hoursAgo, ...one }, index) => ({
+              id: `made-up-decision-${index}`,
+              at: ago(hoursAgo),
+              ...one,
+            })),
+          }
+        : {}),
       ...(scene.inbox
         ? {
             "uraeda.inbox": scene.inbox.map(({ hoursAgo, ...item }, index) => ({

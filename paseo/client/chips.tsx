@@ -19,14 +19,15 @@ import {
 } from "../shared/comment.ts";
 import { plain, plainLines } from "./blocks.ts";
 import { sendWith, takeSend } from "./choice.ts";
-import { useComments, viewOf } from "./comments.ts";
+import { nounOf, useComments } from "./comments.ts";
 import { Button, commentKeys, Growing, hideKeyboard, IconButton } from "./controls.tsx";
+import { finderOf } from "./find-card.ts";
 import { Heading } from "./heading.tsx";
 import { flush } from "./kept.ts";
 import { comeBack, isSend, isUnsure, leave, leaveAlone, leftHere, wasQueued } from "./leaving.ts";
 import { accentInk, type Theme, thin, type, wellColor } from "./look.ts";
 import { Quotes } from "./quotes.tsx";
-import { bringInView, followsPage, watchChips } from "./web.ts";
+import { followsPage, watchChips } from "./web.ts";
 import { NAME, OURS, pressSend } from "./web-dock.ts";
 
 /** How many letters a chip shows: fewer when several share the line, and never a few alone. */
@@ -202,7 +203,7 @@ export function CommentChips({
   theme,
   layout,
 }: PluginComposerPillItemProps) {
-  const { comments, act } = useComments(agentId);
+  const { comments, act, leave: left } = useComments(agentId);
   const hostId = useAgent(agentId, (agent) => agent.hostId);
   const [composer] = useComposers({ agentId });
   const keep = useRpc(keepSent);
@@ -254,7 +255,7 @@ export function CommentChips({
         if (!words.current) {
           leaveAlone(ids);
           setTimeout(() => void noteQueued(), QUEUED);
-          return act("send", ids, at, true);
+          return left(gone, at, true);
         }
         const list = gone.map(shortened);
         const show = (row: string) => {
@@ -266,7 +267,7 @@ export function CommentChips({
         const add = leave(ids, show, ARRIVED);
         arrival.current = { before: promptedBefore.current, add };
         if (arrived) add();
-        act("send", ids, at);
+        left(gone, at);
       };
       const unsure = isUnsure(look);
       if (!typed && !unsure) return settle();
@@ -288,11 +289,14 @@ export function CommentChips({
     const back = cameBack(composer, chips, comments);
     if (back.length) {
       comeBack(back, (row) => keep({ agentId, id: row, ids: [], comments: [] }).catch(notShown));
-      act("send", back, null);
+      left(
+        comments.filter(({ id }) => back.includes(id)),
+        null,
+      );
     }
     fill(composer, waiting, { agentId, hostId, screen });
     goAlong(composer, chips, waiting, agentId);
-  }, [agentId, comments, composer, hostId, keep, paseo, prompted, screen, act]);
+  }, [agentId, comments, composer, hostId, keep, paseo, prompted, screen, act, left]);
   if (!followsPage || !waitingOf(comments).length) return null;
   return <Quotes agentId={agentId} theme={theme} compact={layout.compact} />;
 }
@@ -338,7 +342,8 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
     act("remove", [comment.id, ...(left ? [left.id] : [])]);
     close();
   };
-  const view = viewOf({ agentId, reply: comment.reply, block: comment.block });
+  const find = finderOf(agentId, comment);
+  const noun = nounOf(comment);
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
@@ -346,19 +351,19 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
       contentContainerStyle={{ padding: 14, gap: 12 }}
     >
       {layout.compact ? null : (
-        <Heading icon="MessageSquare" title="Your comment" theme={theme}>
-          {view ? (
+        <Heading icon="MessageSquare" title={`Your ${noun}`} theme={theme}>
+          {find ? (
             <IconButton
               icon="LocateFixed"
               label="Show it in the chat"
               theme={theme}
               onPress={() => {
                 close();
-                bringInView(view);
+                find();
               }}
             />
           ) : null}
-          <IconButton icon="Trash2" label="Delete the comment" theme={theme} onPress={remove} />
+          <IconButton icon="Trash2" label={`Delete the ${noun}`} theme={theme} onPress={remove} />
         </Heading>
       )}
       <About passage={comment.passage} theme={theme} />
@@ -375,8 +380,8 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
           autoFocus
           theme={theme}
           compact={layout.compact}
-          label="Your comment"
-          placeholder="Write a comment"
+          label={`Your ${noun}`}
+          placeholder={noun === "answer" ? "Write an answer" : "Write a comment"}
           words={words}
           change={(next) =>
             typed({

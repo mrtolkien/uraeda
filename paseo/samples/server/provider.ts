@@ -337,6 +337,13 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** What the made-up agent told the user during its turn, each time after some commands. */
 function fillInbox(scene: Scene, call: (id: string, name: string, detail: object) => void) {
+  scene.decisions?.forEach(({ hoursAgo: _hoursAgo, ...input }, index) => {
+    call(`decision-${index}`, "record_decision", {
+      type: "unknown",
+      input,
+      output: "Recorded.",
+    });
+  });
   scene.inbox?.forEach(({ hoursAgo: _hoursAgo, ...input }, index) => {
     call(`inbox-${index}`, "question" in input ? "ask_user_question" : "send_user_message", {
       type: "unknown",

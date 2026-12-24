@@ -69,6 +69,7 @@ test("only the plugin's own tools run without a permission", async () => {
     "send_user_message",
     "ask_user_question",
     "close_user_question",
+    "record_decision",
   ];
   const others = [
     { kind: "tool", mcp: { server: "paseo", tool: "create_agent" } },

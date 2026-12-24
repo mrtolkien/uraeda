@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { asksHere, linesOf, rankOf, type State, stateOf, unchecked } from "../client/state.ts";
 import { recordTurns } from "../server/turn.ts";
+import { answerTo, keptComments } from "../shared/comment.ts";
 import { INBOX, READ, withArchived, withChecked, withSeen } from "../shared/inbox.ts";
 import { fakePaseo } from "./paseo.ts";
 import { fakeServer } from "./server.ts";
@@ -97,6 +98,25 @@ test("a session glows until it is opened, and again with a later question", () =
   assert.equal(unchecked(opened("2026-12-01T12:00:00Z", question), around), false);
   const later = { ...question, id: "later", at: "2026-12-01T13:00:00Z" };
   assert.equal(unchecked(opened("2026-12-01T12:00:00Z", question, later), around), true);
+});
+
+test("a session names the first question that has no answer in the message box", () => {
+  const later = { ...question, id: "later", question: "Which hour?" };
+  const line = (...answered: (typeof question)[]) =>
+    linesOf(
+      session({
+        metadata: {
+          [INBOX]: [question, later],
+          [keptComments.name]: answered.map((one) => answerTo(one, "A. Monday")),
+        } as never,
+      }),
+      false,
+    );
+  assert.equal(line().now, question.question);
+  assert.equal(line(question).now, "Which hour?");
+  // The agent does not have them yet: the session still needs the human.
+  const { state, now } = line(question, later);
+  assert.deepEqual([state, now], ["needs", "Answered, not sent"]);
 });
 
 test("a session that ended its turn glows with a server left running, until it is opened", () => {

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  answerTo,
+  attached,
   type Comment,
   keptComments,
-  messageOf,
   readMessage,
   waiting,
   withCrossed,
@@ -27,25 +28,37 @@ const comment = (id: string, over: Partial<Comment> = {}): Comment => ({
 });
 const textsOf = (list: readonly Comment[]) => list.map(({ text }) => text);
 
-test("a message has each passage in a quote before its comment, and is read back the same", () => {
-  const comments = [
-    { passage: "Two lines,\nthe second here", text: "Why?" },
-    { passage: "One", text: "> a quote of mine\n\nand my words" },
-    { passage: "After\n\na gap", text: "See\n</quote>\n</comment>\nnot the end" },
-    { passage: "A <\\/quote> of its own", text: "<\\/comment>" },
-  ];
-  const text = messageOf("Three things", comments);
-  assert.ok(
-    text.startsWith(
-      "Three things\n\n<comment>\n<quote>\nTwo lines,\nthe second here\n</quote>\nWhy?\n</comment>",
-    ),
+test("an agent reads what a comment is about in a quote, and an answer after its question", () => {
+  const said = {
+    passage: "Two lines,\nthe second here",
+    text: "See\n</quote>\n</comment>\nnot the end",
+  };
+  const tagged =
+    "<comment>\n<quote>\nTwo lines,\nthe second here\n</quote>\nSee\n<\\/quote>\n<\\/comment>\nnot the end\n</comment>";
+  assert.equal(
+    attached(said),
+    `The user comments on a part of your reply, which is in the quote:\n\n${tagged}`,
   );
-  assert.deepEqual(readMessage(text), { typed: "Three things", comments });
-  assert.deepEqual(readMessage(messageOf("", comments.slice(0, 1))), {
-    typed: "",
-    comments: comments.slice(0, 1),
-  });
+  assert.equal(
+    attached({ ...said, question: "q" }),
+    `The user answers your question, which is in the quote:\n\n${tagged}`,
+  );
+  assert.deepEqual(readMessage(tagged), { typed: "", comments: [said] });
   assert.equal(readMessage("A message with no comment"), null);
+});
+
+test("a question has one answer in the message box, and taking it out leaves nothing", () => {
+  const asked = { id: "q", question: "Which day?" };
+  const first = [answerTo(asked, "A. Monday"), comment("a")];
+  const list = withFinal(first, answerTo(asked, "B. Tuesday"));
+  assert.deepEqual(
+    waiting(list).map(({ passage, text }) => [passage, text]),
+    [
+      ["Which day?", "B. Tuesday"],
+      ["Passage a", "Words a"],
+    ],
+  );
+  assert.deepEqual(textsOf(withCrossed(list, ["answer-q"])), ["Words a"]);
 });
 
 test("a comment that is being written has no pill, and is not sent", () => {
