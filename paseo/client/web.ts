@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import { imageMark, marksFor, withoutImage } from "./image-marks.ts";
 
 /** The parts of the page this file uses: the app's code is typed without the DOM. */
-interface Box {
+export interface Box {
   left: number;
   top: number;
   bottom: number;
@@ -19,25 +19,34 @@ export interface PageNode {
   scrollIntoView(options: object): void;
   prepend(node: PageNode): void;
   setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
   dispatchEvent(event: object): void;
   addEventListener(name: string, listener: (event: PageEvent) => void, options?: object): void;
   removeEventListener(name: string, listener: (event: PageEvent) => void, options?: object): void;
   readonly tagName: string;
   readonly parentElement: PageNode | null;
+  readonly isContentEditable: boolean;
+  readonly isConnected: boolean;
+  click(): void;
+  focus(options?: object): void;
+  blur(): void;
   scrollTop: number;
   readonly scrollHeight: number;
   readonly textContent: string | null;
 }
-interface TextBox extends PageNode {
+export interface TextBox extends PageNode {
   readonly value: string;
   readonly selectionStart: number;
-  focus(): void;
+  readonly selectionEnd: number;
   setSelectionRange(start: number, end: number): void;
 }
-interface PageEvent {
+export interface PageEvent {
   /** Each host has its own plugin: the first one to see an event takes it. */
   uraedaTook?: boolean;
-  clipboardData?: { items: ArrayLike<{ kind: string; type: string }> } | null;
+  clipboardData?: {
+    items: ArrayLike<{ kind: string; type: string }>;
+    setData(type: string, words: string): void;
+  } | null;
   target: PageNode;
   clientX: number;
   clientY: number;
@@ -46,13 +55,23 @@ interface PageEvent {
   ctrlKey: boolean;
   isTrusted: boolean;
   metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  key: string;
+  isComposing: boolean;
   preventDefault(): void;
   stopPropagation(): void;
 }
 interface Selection {
   isCollapsed: boolean;
-  anchorNode: unknown;
-  focusNode: unknown;
+  rangeCount: number;
+  getRangeAt(index: number): {
+    readonly endContainer: unknown;
+    readonly endOffset: number;
+    intersectsNode(node: PageNode): boolean;
+    getClientRects(): ArrayLike<Box>;
+  };
+  removeAllRanges(): void;
   toString(): string;
 }
 interface Picker {
@@ -93,16 +112,29 @@ interface Page {
     disconnect(): void;
   };
   ResizeObserver: new (sized: () => void) => { observe(node: PageNode): void; disconnect(): void };
-  getComputedStyle(node: PageNode): { overflowY: string };
+  getComputedStyle(node: PageNode): { overflowY: string; cursor: string };
+  addEventListener(name: string, listener: (event: PageEvent) => void, options?: object): void;
+  removeEventListener(name: string, listener: (event: PageEvent) => void, options?: object): void;
   document: PageNode & {
+    readonly activeElement: PageNode | null;
     execCommand(name: string, ui: boolean, words?: string): boolean;
     createElement(name: "input"): Picker;
     createElement(name: "canvas"): Drawing;
+    createElement(name: "style"): { textContent: string };
+    readonly head: { append(node: object): void };
   };
   getSelection(): Selection | null;
+  matchMedia(query: string): { matches: boolean };
+  Highlight?: new (range: object) => object;
+  CSS: { highlights?: { set(name: string, marks: object): void; delete(name: string): void } };
   localStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
 }
 export const page = Platform.OS === "web" ? (globalThis as unknown as Page) : null;
+
+/** The page's own events choose a part of a reply: see `watchChoice`. */
+export const followsPage = page !== null;
+/** A mouse comes with a keyboard: a device that is touched has its own on the screen. */
+export const hasKeyboard = () => page?.matchMedia("(pointer: fine)").matches ?? false;
 
 export const CHIP = '[data-testid="composer-plugin-resource-attachment-pill"]';
 export const TRAY = '[data-testid="composer-attachment-tray"]';
@@ -144,7 +176,7 @@ export function watchChips(
 
 export const BOX = "textarea[data-composer-input]";
 export const COMPOSER = '[data-testid="message-input-root"]';
-const LINE = '[data-testid="attachment-line"]';
+export const LINE = '[data-testid="attachment-line"]';
 const IMAGE = '[data-testid="composer-image-attachment-pill"]';
 /** How long Paseo takes at most to show a pasted picture above the words. */
 const SHOWN = 5000;
@@ -231,16 +263,7 @@ export function lineWith(words: string): number | null {
   return line ? line.getBoundingClientRect().width : null;
 }
 
-/** The words selected inside a view, or nothing when the selection leaves it. */
-export function selectedIn(view: unknown): string | null {
-  const selection = page?.getSelection();
-  if (!selection || selection.isCollapsed || !view) return null;
-  const node = view as PageNode;
-  if (!node.contains(selection.anchorNode) || !node.contains(selection.focusNode)) return null;
-  return selection.toString().trim() || null;
-}
-
-function scrollerOf(node: PageNode, { getComputedStyle }: Page): PageNode | null {
+export function scrollerOf(node: PageNode, { getComputedStyle }: Page): PageNode | null {
   let box = node.parentElement;
   while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
   return box;
@@ -250,7 +273,7 @@ function scrollerOf(node: PageNode, { getComputedStyle }: Page): PageNode | null
  * Moves the chat, and makes it stay there. It follows its own end until the user turns the wheel
  * upward, so it is told that they did.
  */
-function scrollUp(scroller: PageNode, by: number, { Event, WheelEvent }: Page) {
+export function scrollUp(scroller: PageNode, by: number, { Event, WheelEvent }: Page) {
   scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: -1 }));
   scroller.scrollTop -= by;
   scroller.dispatchEvent(new Event("scroll"));
@@ -303,9 +326,10 @@ const OPENS = 500;
 
 /**
  * Keeps the top of a view where it is while it grows. The chat follows its own end, which would
- * take the start of what was opened off the screen.
+ * take the start of what was opened off the screen. `whole` is the free space to leave under a view
+ * that is read from its end, such as one with a field: it moves up by no more than that takes.
  */
-export function holdTop(view: unknown) {
+export function holdTop(view: unknown, whole: number | null = null) {
   if (!page || !view) return;
   const from = page;
   const node = view as PageNode;
@@ -314,8 +338,11 @@ export function holdTop(view: unknown) {
   const { top } = node.getBoundingClientRect();
   // It runs once the chat has moved, and before anything is drawn.
   const sizes = new from.ResizeObserver(() => {
-    const moved = top - node.getBoundingClientRect().top;
-    if (moved > 1) scrollUp(scroller, moved, from);
+    const box = node.getBoundingClientRect();
+    const moved = top - box.top;
+    const end = whole === null ? 0 : scroller.getBoundingClientRect().bottom - whole;
+    const late = whole === null ? 0 : Math.max(0, box.bottom + moved - end);
+    if (moved - late > 1 || (late && moved - late < -1)) scrollUp(scroller, moved - late, from);
   });
   const leave = ({ isTrusted }: { isTrusted: boolean }) => {
     if (!isTrusted) return;

@@ -18,13 +18,16 @@ import {
   writtenFor,
 } from "../shared/comment.ts";
 import { plain, plainLines } from "./blocks.ts";
+import { takeSend } from "./choice.ts";
 import { useComments, viewOf } from "./comments.ts";
 import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
 import { Heading } from "./heading.tsx";
 import { flush } from "./kept.ts";
 import { comeBack, isSend, isUnsure, leave, leaveAlone, leftHere, wasQueued } from "./leaving.ts";
 import { accentInk, thin, type } from "./look.ts";
-import { bringInView, lineWith, watchChips } from "./web.ts";
+import { Quotes } from "./quotes.tsx";
+import { bringInView, followsPage, lineWith, watchChips } from "./web.ts";
+import { OURS, pressSend } from "./web-dock.ts";
 
 /** How many letters a chip shows: fewer when several share the line, and never a few alone. */
 const LONGEST = 28;
@@ -37,7 +40,7 @@ type Composer = ReturnType<typeof useComposers>[number];
 
 const wordsOf = ({ text }: Pick<Comment, "text">) => plain(text) || text.trim();
 const cut = (line: string, most: number) =>
-  line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line;
+  (line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line) + OURS;
 
 /** Paseo folds the chips into "4 attachments" when they do not fit: shorter ones still do. */
 function lettersFor(list: readonly Comment[], room: number | null): number {
@@ -123,7 +126,11 @@ function fill(
   const letters = lettersFor(waiting, line);
   const changed = waiting.findIndex((comment) => {
     const chip = chips.get(comment.id);
-    return chip?.text !== attached(comment) || chip.title !== cut(wordsOf(comment), letters);
+    return (
+      chip?.text !== attached(comment) ||
+      chip.title !== cut(wordsOf(comment), letters) ||
+      chip.identifier !== OURS
+    );
   });
   for (const comment of changed < 0 ? [] : waiting.slice(changed)) {
     if (chips.has(comment.id))
@@ -132,7 +139,7 @@ function fill(
       sourceId: source.id,
       item: {
         id: comment.id,
-        identifier: "",
+        identifier: OURS,
         title: cut(wordsOf(comment), letters),
         subtitle: plain(comment.passage),
         url: `paseo://h/${encodeURIComponent(hostId)}/agent/${encodeURIComponent(agentId)}`,
@@ -144,11 +151,54 @@ function fill(
   return line;
 }
 
+const shortened = ({ passage, text }: Comment) => ({ passage: passage.slice(0, PASSAGE), text });
+
+/** Takes away the chips of comments that wait no more, but for those whose message came back. */
+function cameBack(
+  composer: Composer,
+  chips: ReadonlyMap<string, unknown>,
+  comments: readonly Comment[],
+): string[] {
+  const back: string[] = [];
+  for (const id of chips.keys()) {
+    const comment = comments.find((one) => one.id === id);
+    if (comment && !comment.sentAt && !isWritten(comment)) continue;
+    if (comment && leftHere(id)) back.push(id);
+    else composer.removeAttachment({ sourceId: source.id, itemId: id });
+  }
+  return back;
+}
+
+/** Sends the message once a comment that ⌘↵ ended is in it, with its last words. */
+function goAlong(
+  composer: Composer,
+  chips: ReadonlyMap<string, { text?: string | null }>,
+  waiting: Comment[],
+  agentId: string,
+) {
+  const inBox = (id: string) => {
+    const comment = waiting.find((one) => one.id === id);
+    return comment !== undefined && chips.get(id)?.text === attached(comment);
+  };
+  if (!takeSend(agentId, inBox)) return;
+  composer
+    .focus()
+    .then(pressSend)
+    .catch((error) => console.error("The message was not sent", error));
+}
+
 /**
  * Keeps one chip in the message box for each comment that waits. The normal send takes them along,
- * and the cross of a chip removes its comment. It draws nothing of its own.
+ * and the cross of a chip removes its comment. In a page, the message box shows each comment whole in
+ * place of its chip. A phone's app has no way in there: the chip stays, and opens the comment.
  */
-export function CommentChips({ agentId, workspaceId, openPopover }: PluginComposerPillItemProps) {
+export function CommentChips({
+  agentId,
+  workspaceId,
+  openPopover,
+  theme,
+  layout,
+}: PluginComposerPillItemProps) {
   const { comments, act } = useComments(agentId);
   const hostId = useAgent(agentId, (agent) => agent.hostId);
   const [composer] = useComposers({ agentId });
@@ -204,10 +254,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
           setTimeout(() => void noteQueued(), QUEUED);
           return act("send", ids, at, true);
         }
-        const list = gone.map(({ passage, text }) => ({
-          passage: passage.slice(0, PASSAGE),
-          text,
-        }));
+        const list = gone.map(shortened);
         const show = (row: string) => {
           arrival.current = null;
           noteQueued()
@@ -236,24 +283,20 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
     promptedBefore.current = prompted;
     had.current = new Set(chips.keys());
     words.current = composer.prompt.trim();
-    const back: string[] = [];
-    for (const id of chips.keys()) {
-      const comment = comments.find((one) => one.id === id);
-      if (comment && !comment.sentAt && !isWritten(comment)) continue;
-      if (comment && leftHere(id)) back.push(id);
-      else composer.removeAttachment({ sourceId: source.id, itemId: id });
-    }
+    const back = cameBack(composer, chips, comments);
     if (back.length) {
       comeBack(back, (row) => keep({ agentId, id: row, ids: [], comments: [] }).catch(notShown));
       act("send", back, null);
     }
     const line = fill(composer, waiting, { agentId, hostId, screen });
+    goAlong(composer, chips, waiting, agentId);
     if (!waiting.length || line) return;
     // The line of chips is measured once it is on the page.
     const timer = setTimeout(() => setDrawn((times) => times + 1), 200);
     return () => clearTimeout(timer);
   }, [agentId, comments, composer, hostId, keep, paseo, prompted, screen, act, drawn]);
-  return null;
+  if (!followsPage || !waitingOf(comments).length) return null;
+  return <Quotes agentId={agentId} theme={theme} compact={layout.compact} />;
 }
 
 /** One comment, opened from its chip: what it is about, and its words to change. */
@@ -305,7 +348,6 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
         </Heading>
       )}
       <Text
-        numberOfLines={5}
         style={{
           ...type(theme).quiet,
           paddingLeft: 10,
