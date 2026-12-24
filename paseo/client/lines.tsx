@@ -3,7 +3,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { unmarked } from "./blocks.ts";
-import { type Press, size, thin } from "./look.ts";
+import { MONO, type Press, size, thin } from "./look.ts";
 import { Leaves } from "./slide.tsx";
 
 type Side = PluginSidebarViewProps;
@@ -66,6 +66,7 @@ export function Fold({
   view,
   icon,
   title,
+  many,
   open,
   press,
 }: {
@@ -73,6 +74,8 @@ export function Fold({
   /** The name of an icon, or what is drawn in its place. */
   icon: ReactNode;
   title: string;
+  /** How many it holds, for a list whose number says something. */
+  many?: number;
   open: boolean;
   press(): void;
 }) {
@@ -81,7 +84,7 @@ export function Fold({
     <Pressable
       accessibilityRole="button"
       aria-expanded={open}
-      accessibilityLabel={`${title} sessions`}
+      accessibilityLabel={many ? `${title} sessions: ${many}` : `${title} sessions`}
       onPress={press}
       style={({ hovered }: Press) => ({
         ...pressed(view, hovered),
@@ -95,7 +98,14 @@ export function Fold({
       <View style={{ width: 16, alignItems: "center" }}>
         {typeof icon === "string" ? <Icon name={icon} size={14} color={color} /> : icon}
       </View>
-      <Text style={{ ...lineOf(view).muted, flex: 1 }}>{title}</Text>
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Text style={lineOf(view).muted}>{title}</Text>
+        {many ? (
+          <Text style={{ ...lineOf(view).muted, fontFamily: MONO, fontVariant: ["tabular-nums"] }}>
+            {many}
+          </Text>
+        ) : null}
+      </View>
       <Icon name={open ? "ChevronDown" : "ChevronRight"} size={14} color={color} />
     </Pressable>
   );

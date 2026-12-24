@@ -421,7 +421,7 @@ function Working({
   const placeOf = ({ workspace }: PluginAgentSnapshot) =>
     places.get(workspace.key) ?? groups.length;
   const works = (agent: PluginAgentSnapshot) => shown(agent) && isWorking(asks)(agent);
-  const some = useAgents({ where: works }).length > 0;
+  const many = useAgents({ where: works }).length;
   // Folded, the open one stays in sight.
   const projects = useAgents({
     where: (agent) => works(agent) && (open || isOpen(view, agent)),
@@ -434,7 +434,7 @@ function Working({
   const order = agents.map(({ key }) => key);
   return (
     <Smooth>
-      {some ? (
+      {many ? (
         <View
           style={{ borderTopWidth: 1, borderTopColor: view.theme.colors.border, paddingTop: 4 }}
         >
@@ -442,6 +442,7 @@ function Working({
             view={view}
             icon={<Dot state="working" theme={view.theme} />}
             title="Working"
+            many={many}
             open={open}
             press={() => {
               remember(SHUT, open ? "shut" : "");

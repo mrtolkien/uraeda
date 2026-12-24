@@ -126,7 +126,8 @@ the last reply.
   bottom of the sidebar, with the logo of their project", in the order of the projects, "but without
   the huge padding and bar". They are drawn muted, and lower than the others. Icons there "are
   distracting": "one icon per group", the logo beside its first session. A line names them,
-  "Working", as one names the settled, and folds them too: it alone carries the blue dot.
+  "Working", as one names the settled, and folds them too: it alone carries the blue dot, and their
+  count.
 - No row of the sidebar says how long ago something happened: "it's clutter".
 - A session that is written and not sent has a row, "like a workspace that hasn't started yet, and
   to which I could navigate, and which would stay as-is": its words, its project, and its model come
