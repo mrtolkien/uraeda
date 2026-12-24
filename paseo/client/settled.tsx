@@ -50,7 +50,7 @@ export function Settled({
             contentContainerStyle={{ paddingBottom: 4 }}
           >
             {agents.length ? null : (
-              <Text style={{ ...lineOf(view).muted, paddingLeft: 28, paddingVertical: 6 }}>
+              <Text style={{ ...lineOf(view).muted, paddingLeft: 36, paddingVertical: 6 }}>
                 Nothing is settled.
               </Text>
             )}

@@ -20,9 +20,10 @@ import { type Kind, readProgress } from "../shared/progress.ts";
 import { isSettled } from "../shared/settled.ts";
 import { type Arrange, Grip, Names, useArrange, useOrder } from "./arrange.tsx";
 import { type Asks, useAsks } from "./asks.ts";
+import { Dot } from "./dot.tsx";
 import { hasFailed, kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
-import { SideButton } from "./lines.tsx";
+import { Fold, SideButton } from "./lines.tsx";
 import { dotColor, type Press, size, thin } from "./look.ts";
 import { byPlace, NO_PROJECT } from "./order.ts";
 import { openProject } from "./pages.ts";
@@ -322,10 +323,11 @@ function Project({
 }
 
 const WORKING = "working";
+const SHUT = "uraeda.working";
 
 /**
- * What works, from every project, at the foot of the list and of the sidebar. One logo says the
- * project of the rows under it, in place of a line with its name.
+ * What works, from every project, at the foot of the list and of the sidebar, under a line that
+ * folds it as the settled ones. One logo says the project of the rows under it.
  */
 function Working({
   groups,
@@ -341,6 +343,7 @@ function Working({
   sight: Sight;
 }) {
   const entered = useEntered();
+  const [open, setOpen] = useState(() => remembered(SHUT) !== "shut");
   const [heights] = useState<Heights>(() => new Map());
   const places = useMemo(
     () =>
@@ -349,8 +352,11 @@ function Working({
   );
   const placeOf = ({ workspace }: PluginAgentSnapshot) =>
     places.get(workspace.key) ?? groups.length;
+  const works = (agent: PluginAgentSnapshot) => shown(agent) && isWorking(asks)(agent);
+  const some = useAgents({ where: works }).length > 0;
+  // Folded, the open one stays in sight.
   const projects = useAgents({
-    where: (agent) => shown(agent) && isWorking(asks)(agent),
+    where: (agent) => works(agent) && (open || isOpen(view, agent)),
     orderBy: (a, b) => placeOf(a) - placeOf(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
     groupBy: (agent) => String(placeOf(agent)),
   });
@@ -360,18 +366,36 @@ function Working({
   const order = agents.map(({ key }) => key);
   return (
     <Smooth>
-      {agents.map((agent) => (
-        <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
-          <View style={{ paddingTop: firsts.has(agent.key) ? 8 : 0 }}>
-            <SessionRow
-              agent={agent}
-              view={view}
-              sight={sight}
-              apart={firsts.has(agent.key) ? "first" : "under"}
-            />
-          </View>
-        </Slide>
-      ))}
+      {some ? (
+        <View
+          style={{ borderTopWidth: 1, borderTopColor: view.theme.colors.border, paddingTop: 4 }}
+        >
+          <Fold
+            view={view}
+            icon={<Dot state="working" theme={view.theme} />}
+            title="Working"
+            open={open}
+            press={() => {
+              remember(SHUT, open ? "shut" : "");
+              setOpen(!open);
+            }}
+          />
+          <Smooth>
+            {agents.map((agent, index) => (
+              <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
+                <View style={{ paddingTop: index && firsts.has(agent.key) ? 8 : 0 }}>
+                  <SessionRow
+                    agent={agent}
+                    view={view}
+                    sight={sight}
+                    apart={firsts.has(agent.key) ? "first" : "under"}
+                  />
+                </View>
+              </Slide>
+            ))}
+          </Smooth>
+        </View>
+      ) : null}
     </Smooth>
   );
 }

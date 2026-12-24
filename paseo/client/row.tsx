@@ -6,7 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import type { Kind, Progress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { Button } from "./controls.tsx";
-import { Dot, Marked } from "./dot.tsx";
+import { Dot } from "./dot.tsx";
 import { allOver, KIND } from "./kinds.ts";
 import { SideButton } from "./lines.tsx";
 import { dotColor, hushed, inkColor, MONO, size, thin } from "./look.ts";
@@ -181,16 +181,7 @@ function Side({
   kind,
   project,
 }: Pick<RowProps, "view" | "state" | "glows" | "kind" | "project">) {
-  if (project)
-    return (
-      <View style={{ paddingTop: 2, width: 16 }}>
-        {project.logo ? (
-          <Marked state={state} theme={theme}>
-            {project.logo}
-          </Marked>
-        ) : null}
-      </View>
-    );
+  if (project) return <View style={{ paddingTop: 2, width: 16 }}>{project.logo}</View>;
   return (
     <View style={{ paddingTop: 2, alignItems: "center", gap: 3 }}>
       <Dot state={state} theme={theme} glows={glows} />

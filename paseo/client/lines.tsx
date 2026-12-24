@@ -1,6 +1,6 @@
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { unmarked } from "./blocks.ts";
 import { type Press, size, thin } from "./look.ts";
@@ -70,7 +70,8 @@ export function Fold({
   press,
 }: {
   view: Side;
-  icon: string;
+  /** The name of an icon, or what is drawn in its place. */
+  icon: ReactNode;
   title: string;
   open: boolean;
   press(): void;
@@ -91,7 +92,9 @@ export function Fold({
         minHeight: view.layout.compact ? 44 : 30,
       })}
     >
-      <Icon name={icon} size={14} color={color} />
+      <View style={{ width: 16, alignItems: "center" }}>
+        {typeof icon === "string" ? <Icon name={icon} size={14} color={color} /> : icon}
+      </View>
       <Text style={{ ...lineOf(view).muted, flex: 1 }}>{title}</Text>
       <Icon name={open ? "ChevronDown" : "ChevronRight"} size={14} color={color} />
     </Pressable>
@@ -105,7 +108,7 @@ export function More({ view, left, press }: { view: Side; left: number; press():
       onPress={press}
       style={({ hovered }: Press) => ({
         ...pressed(view, hovered),
-        paddingLeft: 28,
+        paddingLeft: 30,
         paddingVertical: view.layout.compact ? 12 : 7,
       })}
     >
@@ -150,7 +153,7 @@ export function Line({
           style={{
             ...pressed(view, over && !compact, on),
             paddingVertical: compact ? 8 : 5,
-            paddingLeft: 28,
+            paddingLeft: 30,
             paddingRight: compact && back ? 48 : 8,
           }}
         >
