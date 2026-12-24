@@ -207,7 +207,7 @@ fix, or a job. The tasks come first, under the title, then what fits the kind:
 The plugin adds six themes to Settings > Appearance. Sakura, Neon, Ember, and Mocha are dark. Latte
 and Riso are light.
 
-![The empty page in the six themes: Sakura, a tree of light in blossom over a wet street of food stalls, Neon, black liquid metal lit in pink and cyan, Ember, dunes at sunset, Mocha, mountains under stars, Latte, waves of pastel paper, and Riso, a print in two inks](images/paseo/themes.webp)
+![The empty page in the six themes: Sakura, a tree of light in blossom over the wet lane of a town of scrap, Neon, black liquid metal lit in pink and cyan, Ember, dunes at sunset, Mocha, mountains under stars, Latte, waves of pastel paper, and Riso, a print in two inks](images/paseo/themes.webp)
 
 - **A wallpaper lies behind the whole window**, and the sidebar, the chats, the settings, and the
   menus are panes of glass over it.

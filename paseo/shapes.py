@@ -358,7 +358,7 @@ def paint(name, rough=0.5):
 
 def asphalt():
     """A road after the rain: still water in the hollows, and rough stone between them."""
-    one = matter("asphalt", "#0b0d10", 0.3, 0.0, Specular_IOR_Level=0.9)
+    one = matter("asphalt", "#17141a", 0.3, 0.0, Specular_IOR_Level=0.9)
     tree = one.node_tree
     solid = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
     place = tree.nodes.new("ShaderNodeNewGeometry")
@@ -371,8 +371,8 @@ def asphalt():
         0.6,
     )
     span.inputs["To Min"].default_value, span.inputs["To Max"].default_value = (
-        0.025,
-        0.24,
+        0.03,
+        0.5,
     )
     grain = tree.nodes.new("ShaderNodeTexNoise")
     grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 14, 6
