@@ -103,7 +103,13 @@ the last reply.
 ## Where things belong
 
 - **What the human adds is part of the message box.** "It should be clear those comments are 'part'
-  of the composer." They leave with the normal send, with no button of their own.
+  of the composer." They leave with the normal send, with no button of their own, and stand there
+  with the words they are about.
+- **A press opens the field itself.** A click on a paragraph, or words dragged over, "should open
+  the comment field directly ... I don't think the extra steps adds anything". It closes "if they
+  click anywhere else", unless something is written in it.
+- **The keys are the message box's.** "Enter should comment, CMD + Enter should send. Shift + Enter
+  for line jumps like the normal composer."
 - **A question can be answered days later, with nothing else open.** "I want context, pros and cons,
   ... Like uraeda's clarifications." It shows what exists, an example with real names, and what
   speaks for and against each answer.

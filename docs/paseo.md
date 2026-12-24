@@ -69,10 +69,23 @@ and frees its worktree. It takes every session of the workspace.
 
 ## Comments inside a reply
 
-Press the button beside a paragraph, or select a few words and press ⇧⌘L, and write. The comment
-stays under its paragraph, and becomes a pill of the message box. Send as usual: the agent gets one
-message, with each passage quoted above its comment. A comment that you have not sent, even half
-written, is still there after a reload, and on your other devices.
+**Click a paragraph of a reply, or drag over a few words**, and a field opens under it. A click
+anywhere else closes a field with nothing in it. ⌘C still copies the words that you dragged over.
+
+| Keys        | In the field of a comment                                     |
+| ----------- | ------------------------------------------------------------- |
+| Enter       | keeps the comment for your next message                       |
+| ⌘Enter      | sends it now, with everything that waits in the message box   |
+| Shift+Enter | starts a new line                                             |
+| Esc         | closes the field, and what you wrote is still there next time |
+
+**Without the mouse**, press ⇧⌘L, move from one paragraph to the next with ↑ and ↓, and start to
+write, or press Enter. On a phone, tap a paragraph, then "Comment".
+
+A comment waits in the message box, with the words that it is about. Press it to see the whole
+passage, or to change what you wrote. Send as usual: the agent gets one message, with each passage
+marked as a quote above its comment. A comment that you have not sent, even half written, is still
+there after a reload, and on your other devices.
 
 **A picture that you paste is named where you paste it**, as `[Image 1]`, so that you can write
 about each one. The pictures stay above the words, in the same order, and removing one takes its
