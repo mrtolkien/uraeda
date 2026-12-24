@@ -1,5 +1,5 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
-import { useAgent } from "@getpaseo/plugin/client";
+import { useAgent, useComposers } from "@getpaseo/plugin/client";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import {
   memo,
@@ -22,18 +22,28 @@ import {
   versionOf,
   writtenFor,
 } from "../shared/comment.ts";
-import { blocks, mermaidIn, plain, plainLines } from "./blocks.ts";
-import { InView, type Place, place, useComments } from "./comments.ts";
-import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
+import { blocks, mermaidIn, plainLines } from "./blocks.ts";
+import { Bubble } from "./bubble.tsx";
+import {
+  cameByKeys,
+  choosePart,
+  commentOnChoice,
+  holdField,
+  sendWith,
+  useChoice,
+} from "./choice.ts";
+import { InView, keyOf, type Place, place, useComments } from "./comments.ts";
+import { Button, commentKeys, Growing, hideKeyboard, IconButton } from "./controls.tsx";
 import { Diagram } from "./diagram.tsx";
 import { flush } from "./kept.ts";
-import { accentInk, type Press, size, steady, type Theme, thin, type } from "./look.ts";
+import { accentInk, size, steady, type Theme, thin, type } from "./look.ts";
 import { canPeek, Peek } from "./peek.tsx";
 import { SentAfter } from "./sent.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
 import { RunInTerminal } from "./terminal.tsx";
-import { type Named, namedUnder, selectedIn } from "./web.ts";
+import { followsPage, hasKeyboard, type Named, namedUnder } from "./web.ts";
+import { followEnd, holdPart, toBox, unmark } from "./web-choice.ts";
 
 export const replySchema = z.object({
   text: z.string(),
@@ -81,7 +91,6 @@ export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: Pa
   const reply = useDeferredValue(name);
   const kept = useComments(agentId);
   const workspaceId = useAgent(agentId, (agent) => agent.workspaceId) ?? "";
-  const [chosen, choose] = useState<number | null>(null);
   return (
     <View>
       {parts.map((part, index) => (
@@ -95,8 +104,6 @@ export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: Pa
           workspaceId={workspaceId}
           theme={theme}
           compact={compact}
-          chosen={chosen === index}
-          choose={choose}
           kept={kept}
         />
       ))}
@@ -104,31 +111,35 @@ export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: Pa
   );
 }
 
-/** Where a part is on screen, for its comments' pills, and what ⌘⇧L does on words selected in it. */
-function useSpot(at: Place, ready: boolean, body: RefObject<View | null>, comment: () => void) {
+/** Where a part is on screen, for the pointer and the keys that choose it, and for its comments. */
+function useSpot(
+  { agentId, reply, block, compact }: PartProps,
+  body: RefObject<View | null>,
+  comment: (words: string | null, first: string) => void,
+) {
+  const here = useContext(InView);
   const latest = useRef(comment);
   useEffect(() => {
     latest.current = comment;
   });
-  const { agentId, reply, block } = at;
   useEffect(() => {
-    if (!ready) return;
-    const spot = { agentId, reply, block };
-    place(spot, body.current);
-    const leave = onComment(() => {
-      if (!selectedIn(body.current)) return false;
-      latest.current();
-      return true;
+    // A reply has its name once it is whole.
+    if (!reply) return;
+    return place({
+      agentId,
+      reply,
+      block,
+      here,
+      view: body.current,
+      compact,
+      comment: (words, first) => latest.current(words, first),
     });
-    return () => {
-      place(spot, null);
-      leave();
-    };
-  }, [agentId, block, body, ready, reply]);
+  }, [agentId, block, body, compact, here, reply]);
+  return keyOf({ agentId, reply, block, here });
 }
 
-/** The colour behind a part: one the pointer is on, or one that has a comment waiting. */
-function Behind({ color }: { color: string }) {
+/** The colour behind a part: one the pointer is on, or one that has a comment waiting. A bar marks the chosen one. */
+function Behind({ color, bar }: { color: string; bar: string | null }) {
   return (
     <View
       style={{
@@ -139,12 +150,26 @@ function Behind({ color }: { color: string }) {
         bottom: -3,
         borderRadius: 6,
         backgroundColor: color,
+        overflow: "hidden",
       }}
-    />
+    >
+      {bar ? (
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 3,
+            backgroundColor: bar,
+          }}
+        />
+      ) : null}
+    </View>
   );
 }
 
-/** The text itself, or its diagram. By touch, a press on it shows the comment button. */
+/** The text itself, or its diagram. In a phone's app, a press on it chooses it: a page has its own way. */
 function Written({
   text,
   agentId,
@@ -176,7 +201,7 @@ function Written({
       />
     );
   if (!ready) return written;
-  if (compact)
+  if (!followsPage)
     return (
       <Pressable accessibilityHint="Shows the comment button" onPress={press}>
         {written}
@@ -191,62 +216,18 @@ function Written({
   );
 }
 
-/** At the corner of a part, for a mouse and for the keyboard. */
-function CommentButton({
-  text,
-  theme,
-  shown,
-  focus,
-  press,
-}: {
-  text: string;
-  theme: Theme;
-  shown: boolean;
-  focus(on: boolean): void;
-  press(): void;
-}) {
-  const { colors } = theme;
-  return (
-    <Pressable
-      onFocus={() => focus(true)}
-      onBlur={() => focus(false)}
-      accessibilityRole="button"
-      accessibilityLabel={`Comment on "${plain(text).slice(0, 60)}"`}
-      onPress={press}
-      style={({ hovered }: Press) => ({
-        position: "absolute",
-        right: -20,
-        top: -5,
-        width: 28,
-        height: 28,
-        borderRadius: 7,
-        opacity: shown ? 1 : 0,
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: hovered ? colors.surface2 : colors.surface1,
-      })}
-    >
-      <Icon name="MessageSquarePlus" size={15} color={colors.foreground} />
-    </Pressable>
-  );
-}
-
 interface PartProps extends Place {
   text: string;
   gap: number;
   workspaceId: string;
   theme: Theme;
   compact: boolean;
-  chosen: boolean;
-  choose(block: number | null): void;
   kept: ReturnType<typeof useComments>;
 }
 
 /** The field of a part: whether it is open in this view, and what opens, fills, and closes it. */
-function useField(props: PartProps) {
-  const { text, agentId, reply, block, theme, compact, kept, choose } = props;
+function useField(props: PartProps, body: RefObject<View | null>) {
+  const { text, agentId, reply, block, theme, compact, kept } = props;
   const here = useContext(InView);
   const sheets = useSheets(compact);
   const { comments, type, close: end } = kept;
@@ -255,8 +236,11 @@ function useField(props: PartProps) {
   const old = comments.find(({ id }) => id === field?.changes);
   // The paragraph can leave the screen while its field is open: its words are stored first.
   useEffect(() => () => flush(agentId), [agentId]);
+  /** The field that has just closed: its sheet says once more that it closes, before it is drawn again. */
+  const closed = useRef<string | null>(null);
   /** About a passage, or a comment that waits. Words that were left there come back. */
-  const edit = (passage: string | null, comment?: Comment) => {
+  const edit = (passage: string | null, first = "", comment?: Comment) => {
+    closed.current = null;
     const left = writtenFor(comments, { reply, block }, comment?.id);
     const again = left && (passage === null || left.passage === passage);
     const start = {
@@ -264,24 +248,45 @@ function useField(props: PartProps) {
       reply,
       block,
       passage: passage ?? comment?.passage ?? text,
-      text: comment?.text ?? "",
+      text: comment?.text ?? first,
       sentAt: null,
       ...(comment ? { changes: comment.id } : {}),
     };
     type({ ...(again ? left : start), open: here });
   };
+  /** The words of the field are a comment: its name. */
+  const keep = (words: string): string | null => {
+    if (!field) return null;
+    const kept = words && words !== old?.text;
+    end({ ...field, text: words }, kept ? "keep" : "drop");
+    unmark();
+    return old?.id ?? (words ? field.id : null);
+  };
   const close = (how: Closing) => {
-    if (!field) return;
+    if (!field || closed.current === field.id) return false;
+    closed.current = field.id;
     hideKeyboard();
+    if (!compact) holdPart(body.current);
     const words = field.text.trim();
     // Esc hides the field: its words are there when it opens again.
-    end({ ...field, text: words }, how === "hide" && words === old?.text ? "drop" : how);
-    choose(null);
+    if (how === "hide" && words !== (old?.text ?? "")) end({ ...field, text: words }, "hide");
+    else if (how === "drop") end(field, "drop");
+    else {
+      const id = keep(words);
+      if (how === "send" && id) sendWith(agentId, id);
+    }
+    unmark();
+    // The keys go on from the part that they were at.
+    if (how === "leave" || how === "send" || compact) return Boolean(words);
+    if (cameByKeys()) choosePart(keyOf({ agentId, reply, block, here }));
+    else toBox(body.current);
+    return Boolean(words);
   };
   const draw = () =>
     field ? (
       <Field
         key={field.id}
+        agentId={agentId}
         theme={theme}
         compact={compact}
         words={field.text}
@@ -296,39 +301,44 @@ function useField(props: PartProps) {
 }
 
 /**
- * With a mouse, the button shows on the part under the pointer. By touch, on the part tapped. While a
- * reply grows, only the parts that change are drawn again.
+ * A part that is chosen, by a press or with the keys, takes a comment, and so do words that are
+ * selected in it. While a reply grows, only the parts that change are drawn again.
  */
 const Part = memo(function Part(props: PartProps) {
-  const { text, gap, agentId, reply, block, workspaceId, theme, compact, chosen, kept } = props;
-  // A reply has its name once it is whole.
+  const { text, gap, agentId, reply, workspaceId, theme, compact, kept } = props;
   const ready = reply !== "";
   const { colors } = theme;
   const [over, setOver] = useState(false);
-  const [focused, setFocused] = useState(false);
+  const [room, setRoom] = useState(0);
   const body = useRef<View>(null);
-  const { field, shown, sheets, edit, close, draw } = useField(props);
-  /** About the words that are selected in it, or else about the whole part. */
-  const comment = () => edit(selectedIn(body.current));
-  useSpot({ agentId, reply, block }, ready, body, comment);
-  const marked = ready && (field !== undefined || chosen || ((over || focused) && !compact));
-  const noted = shown.some((comment) => !comment.sentAt);
+  const { field, shown, sheets, edit, close, draw } = useField(props, body);
+  const key = useSpot(props, body, edit);
+  const choice = useChoice(key);
+  const whole = choice !== null && choice.words === null;
+  const comment = () => void commentOnChoice(false);
+  const noted = shown.some((one) => !one.sentAt);
+  const tint = !ready
+    ? "transparent"
+    : field || whole
+      ? thin(colors.foreground, 0.06)
+      : noted
+        ? thin(colors.statusWarning, 0.08)
+        : over && !compact
+          ? thin(colors.foreground, 0.035)
+          : "transparent";
+  const above = over || choice ? 1 : 0;
   return (
     <View
-      style={{ paddingTop: gap, zIndex: over ? 1 : 0 }}
+      style={{ paddingTop: gap, zIndex: choice ? 2 : above }}
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
     >
-      <View ref={body} style={{ zIndex: over ? 1 : 0 }}>
-        <Behind
-          color={
-            marked
-              ? thin(colors.foreground, 0.05)
-              : noted
-                ? thin(colors.statusWarning, 0.08)
-                : "transparent"
-          }
-        />
+      <View
+        ref={body}
+        style={{ zIndex: above }}
+        onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
+      >
+        <Behind color={tint} bar={field || whole ? accentInk(theme) : null} />
         <Written
           text={text}
           agentId={agentId}
@@ -336,38 +346,32 @@ const Part = memo(function Part(props: PartProps) {
           theme={theme}
           compact={compact}
           ready={ready}
-          press={() => props.choose(chosen ? null : block)}
+          press={() => choosePart(key)}
         />
-        {ready && !compact && !field ? (
-          <CommentButton
-            text={text}
-            theme={theme}
-            shown={marked}
-            focus={setFocused}
-            press={comment}
-          />
+        {choice && !field && !(whole && compact) ? (
+          <Bubble at={choice.at} part={body} room={room} theme={theme} onPress={comment} />
         ) : null}
       </View>
       {ready ? (
         <RunInTerminal text={text} theme={theme} workspaceId={workspaceId} compact={compact} />
       ) : null}
       <Smooth>
-        {compact && chosen && !field ? (
+        {compact && whole && !field ? (
           <View style={{ paddingTop: 8, flexDirection: "row" }}>
             <Button label="Comment" icon="MessageSquarePlus" theme={theme} tall onPress={comment} />
           </View>
         ) : null}
-        {shown.map((comment) =>
-          !sheets && field?.changes === comment.id ? (
+        {shown.map((one) =>
+          !sheets && field?.changes === one.id ? (
             draw()
           ) : (
             <Note
-              key={comment.id}
-              comment={comment}
-              about={comment.passage === text ? null : comment.passage}
+              key={one.id}
+              comment={one}
+              about={one.passage === text ? null : one.passage}
               theme={theme}
-              edit={() => edit(null, comment)}
-              remove={() => kept.act("remove", [comment.id])}
+              edit={() => edit(null, "", one)}
+              remove={() => kept.act("remove", [one.id])}
             />
           ),
         )}
@@ -381,14 +385,6 @@ const Part = memo(function Part(props: PartProps) {
     </View>
   );
 });
-
-/** The parts that can take a comment on the words that are selected in them. */
-const parts = new Set<() => boolean>();
-function onComment(take: () => boolean) {
-  parts.add(take);
-  return () => void parts.delete(take);
-}
-export const commentOnSelection = () => [...parts].some((take) => take());
 
 const REST = 350;
 
@@ -520,23 +516,40 @@ function Note({
   );
 }
 
-type Closing = "keep" | "drop" | "hide";
+/** `leave`: the user pressed elsewhere. */
+type Closing = "keep" | "send" | "drop" | "hide" | "leave";
 
 interface FieldProps {
+  agentId: string;
   theme: Theme;
   compact: boolean;
   words: string;
   about: string | null;
   off: boolean;
   change(words: string): void;
-  close(how: Closing): void;
+  /** True when it had words. */
+  close(how: Closing): boolean;
 }
 
-function Field({ theme, compact, words, about, off, change, close }: FieldProps) {
+function Field({ agentId, theme, compact, words, about, off, change, close }: FieldProps) {
   const { colors } = theme;
-  const { small } = size(theme);
+  const [composer] = useComposers({ agentId });
+  const view = useRef<View>(null);
+  const last = useRef(close);
+  useEffect(() => {
+    last.current = close;
+  });
+  useEffect(() => holdField({ view: view.current, leave: () => last.current("leave") }), []);
+  useEffect(() => (compact ? undefined : followEnd(view.current)), [compact]);
+  const send = () => {
+    if (off) return;
+    close("send");
+    // The message box takes the comment once it is on screen, and then goes: see `CommentChips`.
+    composer?.focus().catch((error) => console.error("The message was not sent", error));
+  };
+  const byKeys = !compact && hasKeyboard();
   return (
-    <View style={{ paddingTop: 8 }}>
+    <View ref={view} style={{ paddingTop: 8 }}>
       <View
         style={{
           borderRadius: 8,
@@ -557,8 +570,9 @@ function Field({ theme, compact, words, about, off, change, close }: FieldProps)
           label="Your comment"
           placeholder="Write a comment"
           words={words}
+          least={compact ? 64 : 40}
           change={change}
-          press={keys({ keep: () => close("keep"), leave: () => close("hide") })}
+          press={commentKeys({ keep: () => close("keep"), send, leave: () => close("hide") })}
         />
         <View
           style={{
@@ -569,16 +583,22 @@ function Field({ theme, compact, words, about, off, change, close }: FieldProps)
             padding: 8,
           }}
         >
-          {compact ? null : (
-            <Text
-              style={{ flex: 1, paddingLeft: 4, color: colors.foregroundMuted, fontSize: small }}
-            >
-              ⌘↵ adds it to your message, esc closes
-            </Text>
+          {byKeys ? null : (
+            <Button label="Cancel" theme={theme} tall={compact} onPress={() => close("drop")} />
           )}
-          <Button label="Cancel" theme={theme} tall={compact} onPress={() => close("drop")} />
+          {followsPage ? (
+            <Button
+              label="Send"
+              hint={byKeys ? "⌘↵" : undefined}
+              theme={theme}
+              tall={compact}
+              off={off}
+              onPress={send}
+            />
+          ) : null}
           <Button
             label="Comment"
+            hint={byKeys ? "↵" : undefined}
             theme={theme}
             tall={compact}
             strong

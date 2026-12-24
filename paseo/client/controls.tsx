@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { type Press, size, type Theme } from "./look.ts";
+import { hasKeyboard, toEnd } from "./web.ts";
 
 interface GrowingProps {
   theme: Theme;
@@ -39,6 +40,41 @@ export const keys =
     }
   };
 
+interface Key {
+  key: string;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  shiftKey?: boolean;
+  isComposing?: boolean;
+  keyCode?: number;
+}
+/** An input method's own ↵ picks a word: it ends no comment. */
+const COMPOSES = 229;
+
+/**
+ * A comment's field, with the keys of the message box: ↵ is done with it, ⌘↵ sends the message with
+ * it, and ⇧↵ starts a line. A keyboard on the screen has its ↵ for a new line only.
+ */
+export const commentKeys =
+  ({ keep, send, leave }: { keep(): void; send(): void; leave(): void }) =>
+  (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
+    const { key, metaKey, ctrlKey, shiftKey, isComposing, keyCode } = event.nativeEvent as Key;
+    if (isComposing || keyCode === COMPOSES) return;
+    const strong = metaKey || ctrlKey;
+    const act =
+      key === "Escape"
+        ? leave
+        : key !== "Enter" || shiftKey || !(strong || hasKeyboard())
+          ? null
+          : strong
+            ? send
+            : keep;
+    if (!act) return;
+    event.preventDefault();
+    event.stopPropagation();
+    act();
+  };
+
 /** Before a field goes away: the phone's app gives the keyboard to the next field otherwise. */
 export function hideKeyboard() {
   if (Platform.OS !== "web") Keyboard.dismiss();
@@ -56,6 +92,7 @@ function useFocus(autoFocus: boolean) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const native = Platform.OS !== "web";
   useEffect(() => {
+    if (autoFocus && !native) toEnd(field.current);
     if (native && autoFocus) timer.current = setTimeout(() => field.current?.focus(), OPENED);
     return () => clearTimeout(timer.current);
   }, [autoFocus, native]);
@@ -155,6 +192,7 @@ export function IconButton({
 
 export function Button({
   label,
+  hint,
   icon,
   theme,
   strong,
@@ -163,6 +201,8 @@ export function Button({
   onPress,
 }: {
   label: string;
+  /** The keys that do the same. */
+  hint?: string | undefined;
   icon?: string;
   theme: Theme;
   strong?: boolean;
@@ -194,6 +234,11 @@ export function Button({
       <Text style={{ color: ink, fontSize: size(theme).small + 1, fontWeight: "500" }}>
         {label}
       </Text>
+      {hint ? (
+        <Text aria-hidden style={{ color: ink, opacity: 0.7, fontSize: size(theme).small }}>
+          {hint}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }

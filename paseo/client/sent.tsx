@@ -7,11 +7,15 @@ import { plain } from "./blocks.ts";
 import { useComments } from "./comments.ts";
 import { paseoShows } from "./leaving.ts";
 import { size, type Theme, thin } from "./look.ts";
+import { followsPage } from "./web.ts";
+
+/** A page hides the chips of a sent message: its comments show whole, as they do once it is loaded again. */
+const inChips = (id: string) => !followsPage && paseoShows(id);
 
 type Said = z.output<typeof sentSchema>;
 
 export const SentComments = ({ item, theme }: PluginTimelineItemProps<Said>) =>
-  item.data.ids?.some(paseoShows) ? null : <Message {...item.data} theme={theme} />;
+  item.data.ids?.some(inChips) ? null : <Message {...item.data} theme={theme} />;
 
 /** The messages with comments and no words that followed a reply: Paseo's app leaves them out. */
 export function SentAfter({
@@ -24,7 +28,7 @@ export function SentAfter({
   theme: Theme;
 }) {
   const { comments } = useComments(agentId);
-  const alone = comments.filter(({ id, after }) => after === reply && !paseoShows(id));
+  const alone = comments.filter(({ id, after }) => after === reply && !inChips(id));
   return [...new Set(alone.map(({ sentAt }) => sentAt))].map((sentAt) => (
     <Fragment key={sentAt}>
       <View style={{ height: 28 }} />

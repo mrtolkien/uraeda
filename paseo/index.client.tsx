@@ -3,16 +3,19 @@ import { Annotator, startAnnotating } from "./client/annotate.tsx";
 import { CommentChips } from "./client/chips.tsx";
 import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
+import { addMentions } from "./client/mentions.tsx";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
 import { Overview, ProgressPill } from "./client/overview.tsx";
 import { PALETTES } from "./client/palettes.ts";
 import { holdPages, PROJECT } from "./client/pages.ts";
 import { ProjectPage } from "./client/project.tsx";
-import { commentOnSelection, Reply, replySchema } from "./client/reply.tsx";
+import { Reply, replySchema } from "./client/reply.tsx";
 import { SentComments } from "./client/sent.tsx";
 import { settleOpen } from "./client/settle.ts";
 import { Sessions, SIDEBAR } from "./client/sidebar.tsx";
 import { nameImages } from "./client/web.ts";
+import { chooseOrComment, watchChoice } from "./client/web-choice.ts";
+import { hideChips } from "./client/web-dock.ts";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
@@ -53,10 +56,10 @@ export default function contribute(client: PluginClientContext) {
   client.addComposerPillItem({ id: "comments", title: "Your comment", Component: CommentChips });
   client.addAction({
     id: "comment",
-    title: "Comment on the selected words",
+    title: "Comment on the selected words, or choose a paragraph with the arrows",
     icon: "MessageSquarePlus",
     context: "global",
-    run: () => void commentOnSelection(),
+    run: chooseOrComment,
   });
   client.addKeybinding({ action: "comment", combo: "Mod+Shift+L" });
   client.addAction({
@@ -70,8 +73,14 @@ export default function contribute(client: PluginClientContext) {
   addWalk(client);
   client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
   client.addComposerPillItem({ id: "annotate", title: "Annotate", Component: Annotator });
-  const leave = [nameImages(), startAnnotating(client)];
-  return () => leave.forEach((stop) => stop());
+  const stops = [
+    addMentions(client),
+    nameImages(),
+    watchChoice(),
+    hideChips(),
+    startAnnotating(client),
+  ];
+  return () => stops.forEach((stop) => stop());
 }
 
 /** From one session to another with the keys: the sidebar knows their order, and handles them. */
