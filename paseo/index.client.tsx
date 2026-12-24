@@ -1,4 +1,5 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
+import { Annotator, startAnnotating } from "./client/annotate.tsx";
 import { CommentChips } from "./client/chips.tsx";
 import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
@@ -71,7 +72,14 @@ export default function contribute(client: PluginClientContext) {
   client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
   addWalk(client);
   client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
-  const stops = [addMentions(client), nameImages(), watchChoice(), hideChips()];
+  client.addComposerPillItem({ id: "annotate", title: "Annotate", Component: Annotator });
+  const stops = [
+    addMentions(client),
+    nameImages(),
+    watchChoice(),
+    hideChips(),
+    startAnnotating(client),
+  ];
   return () => stops.forEach((stop) => stop());
 }
 

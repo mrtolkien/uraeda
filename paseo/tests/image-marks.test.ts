@@ -13,3 +13,12 @@ test("a picture that is taken out takes its mark, and the next ones count one le
   assert.equal(withoutImage(words, 2), "[Image 1] is wide, is tall, as [Image 2]");
   assert.equal(withoutImage(words, 4), words);
 });
+
+test("a picture that is taken out takes the notes of its marks with it", () => {
+  const notes = (place: number) =>
+    `[Image ${place}] with my numbered marks:\n1. Wider\n2. (no note)`;
+  assert.equal(withoutImage(`${notes(1)}\n\n`, 1), "");
+  assert.equal(withoutImage(`See both\n\n${notes(1)}\n\nThanks`, 1), "See both\n\nThanks");
+  assert.equal(withoutImage(`See\n\n${notes(1)}\n\n${notes(2)}\n\n`, 1), `See\n\n${notes(1)}\n\n`);
+  assert.equal(withoutImage(`${notes(1)}\n\n${notes(2)}`, 2), notes(1));
+});

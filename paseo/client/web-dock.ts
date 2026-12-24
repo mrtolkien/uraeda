@@ -91,10 +91,14 @@ export function addStyle(rules: string) {
   page.document.head.append(style);
 }
 
+/** Tells a folded line of comments from one with something else in it, by its name. */
+export const onlyComments = (folded: PageNode) =>
+  ONLY_OURS.test(folded.getAttribute("aria-label") ?? "");
+
 /** Chips that Paseo folds are hidden when they are all comments: their names say so, and no style can. */
 function markFolded(folded: PageNode | undefined) {
   if (!folded) return;
-  if (ONLY_OURS.test(folded.getAttribute("aria-label") ?? "")) folded.setAttribute(REDUNDANT, "");
+  if (onlyComments(folded)) folded.setAttribute(REDUNDANT, "");
   else folded.removeAttribute(REDUNDANT);
 }
 
