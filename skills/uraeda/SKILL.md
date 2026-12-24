@@ -187,11 +187,10 @@ in the feature's checkout, by hand or through a page like `ura serve`'s, and com
 next agent step does. `git status -- specs/<folder>/` shows their work: a round or a reviewed file
 whose `status` they set, and a new `spec-review.md` or `plan-review.md`.
 
-Before anything else, commit the human's files alone, exactly as left, with the message a human's
-step takes in [Commits](references/conventions.md#commits): `discovery(<slug>): answer round 01`,
-`spec(<slug>): approve`, `plan(<slug>): request changes`. Its body says: "Answered by the human,
-committed by the next step." Never edit their files in that commit: turning the block into a note,
-and all else the step changes, goes in the step's own commit.
+Before anything else, commit the human's files alone, exactly as left, with the message and the body
+that [Commits](references/conventions.md#commits) gives for a human's step. Never edit their files
+in that commit: turning the block into a note, and all else the step changes, goes in the step's
+own.
 
 Uncommitted edits that set no status, a round half answered, are the human's work in progress: leave
 them, and stop as the gate says. Uncommitted files an agent writes, a new `spec.md` or
@@ -228,15 +227,10 @@ Stop before a gate only for what a step's file names: a choice only the human ca
 that cannot be undone. Then say why in your last message, in a sentence.
 
 **A question stops only the work that depends on its answer.** The human is often asleep, and a turn
-that ends with work left waits for nothing, for hours. So:
-
-- Write the question as a round file, commit it, and keep building every task, review, measure, and
-  check that does not depend on the answer. End the turn only when nothing else is left.
-- Never ask with a dialog during a run nobody watches: it blocks the session until the human wakes.
-- Never ask whether to shrink, split, or ship early what an approved spec or plan already settles,
-  however many hours are left. Time and effort are never a question.
-- A target the spec states, missed while building, is work: profile it and fix it. Ask only when
-  every way to meet it would change behaviour the spec states.
+that ends with work left waits for hours. So write the question as a round file, commit it, and go
+on with all that does not depend on it. Never ask with a dialog during a run nobody watches: it
+blocks the session. Never ask whether to shrink, split, or ship early what an approved spec or plan
+settles: time and effort are never a question.
 
 ### Going back to the human with new questions
 
