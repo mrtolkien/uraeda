@@ -131,6 +131,11 @@ They write only what you see in these views, and run without asking you:
 It was tried with Claude Code. An agent that never calls them still has a row, with Paseo's title
 and its state.
 
+A session also starts with your own notes for the repository, when you keep some in
+`AGENTS.local.md`, a file that git ignores. A new worktree never has that file, so the plugin takes
+it from the main checkout, unless the worktree has its own. The whole text is in the context of
+every session: keep it short.
+
 ## A script that says where it is
 
 A release script can show each platform's state itself, while the agent waits for it. In any script
