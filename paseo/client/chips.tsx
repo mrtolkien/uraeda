@@ -35,6 +35,11 @@ const AROUND = 64;
 
 type Composer = ReturnType<typeof useComposers>[number];
 
+/** The workspaces that the message names have chips too, which are not this file's. */
+const ownIn = (composer: Composer | undefined) =>
+  (composer?.attachments ?? []).flatMap(({ sourceId, item }) =>
+    sourceId === source.id ? [item] : [],
+  );
 const wordsOf = ({ text }: Pick<Comment, "text">) => plain(text) || text.trim();
 const cut = (line: string, most: number) =>
   line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line;
@@ -89,7 +94,7 @@ function useChipPresses(
   useEffect(() => {
     // In the list of a folded line, the kind of the attachment follows its words.
     const chipOf = (words: string, place: number) => {
-      const own = (last.current.composer?.attachments ?? []).map(({ item }) => item);
+      const own = ownIn(last.current.composer);
       const same = own.filter(({ title }) => words.trim() === title);
       return (same.length ? same : own.filter(({ title }) => words.startsWith(title)))[place]?.id;
     };
@@ -116,7 +121,7 @@ function fill(
   waiting: readonly Comment[],
   { agentId, hostId, screen }: { agentId: string; hostId: string; screen: number },
 ) {
-  const chips = new Map(composer.attachments.map(({ item }) => [item.id, item]));
+  const chips = new Map(ownIn(composer).map((item) => [item.id, item]));
   // A changed chip is a new one, put last: those after it follow, so that the order stays.
   const shown = waiting.flatMap(({ id }) => chips.get(id)?.title ?? [])[0];
   const line = Platform.OS === "web" ? (shown ? lineWith(shown) : null) : screen - EDGES;
@@ -175,7 +180,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
 
   useEffect(() => {
     if (!composer || !hostId) return;
-    const chips = new Map(composer.attachments.map(({ item }) => [item.id, item]));
+    const chips = new Map(ownIn(composer).map((item) => [item.id, item]));
     const waiting = waitingOf(comments);
     const gone = waiting.filter((comment) => had.current.has(comment.id) && !chips.has(comment.id));
     if (gone.length) {

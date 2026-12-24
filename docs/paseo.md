@@ -81,6 +81,18 @@ name away. Paseo's own app on a phone does not name them.
 In a reply, a Mermaid block is drawn as a diagram, a file name shows its lines under the pointer,
 and a shell block can run in a terminal.
 
+## Another session in your message
+
+Type `[[` in a message box, then a few letters of a session's title, project, or branch. ↑ and ↓
+move in the list, Enter or Tab picks, and Esc closes it. The sessions that are not settled come
+first. Your message then says `[[Its title]]`, and the agent also gets which session and workspace
+it is, its project, its branch, its folder, and its state. Remove the words, and the rest goes with
+them.
+
+It works for a new session and a new workspace too. On a phone, Paseo leaves a plugin no place in
+the message box of those two: press "+", then "Attach Workspace", which finds the same sessions. In
+Paseo's own app on a phone, the first matches stand above the message box of a session, to press.
+
 ## The inbox
 
 A turn can last hours. An agent puts in the inbox what you should not miss before it ends: an
