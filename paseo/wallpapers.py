@@ -14,137 +14,27 @@ import sys
 
 import bpy
 import numpy as np
-from mathutils import Vector
 
-WIDE, TALL = 2880, 1800
-# A part of the size, to look at a change in seconds: PART=30
-PART = int(os.environ.get("PART", "100"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(HERE)
+sys.dont_write_bytecode = True
 
-
-def noise(x, y, seed):
-    """Smooth noise from -1 to 1: gradients on a grid, eased between its points."""
-    roll = np.random.default_rng(seed)
-    turn = roll.random((256, 256)) * 2 * np.pi
-    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
-    fx, fy = x - x0, y - y0
-
-    def at(dx, dy):
-        a = turn[(x0 + dx) % 256, (y0 + dy) % 256]
-        return np.cos(a) * (fx - dx) + np.sin(a) * (fy - dy)
-
-    ease = lambda t: t * t * t * (t * (t * 6 - 15) + 10)
-    u, v = ease(fx), ease(fy)
-    low = at(0, 0) * (1 - u) + at(1, 0) * u
-    high = at(0, 1) * (1 - u) + at(1, 1) * u
-    return (low * (1 - v) + high * v) * 1.5
-
-
-def layers(x, y, seed, many=5, ridge=False):
-    total, high, size = 0, 1.0, 1.0
-    for step in range(many):
-        part = noise(x * size, y * size, seed + step)
-        total = total + high * ((1 - np.abs(part)) ** 2 if ridge else part)
-        high, size = high * 0.5, size * 2.03
-    return total
-
-
-def linear(color, much=1.0):
-    parts = [int(color[at : at + 2], 16) / 255 for at in (1, 3, 5)]
-    return [
-        much * (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
-        for c in parts
-    ]
-
-
-def start(sky, samples=160):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    chosen = bpy.context.preferences.addons["cycles"].preferences
-    chosen.compute_device_type = "METAL"
-    chosen.get_devices()
-    for device in chosen.devices:
-        device.use = device.type == "METAL"
-    scene.cycles.device = "GPU"
-    scene.cycles.samples = samples if PART == 100 else 32
-    scene.cycles.use_denoising = True
-    scene.render.resolution_x, scene.render.resolution_y = WIDE, TALL
-    scene.render.resolution_percentage = PART
-    scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Medium High Contrast"
-    world = bpy.data.worlds.new("sky")
-    world.use_nodes = True
-    back = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
-    back.inputs["Color"].default_value = (*linear(sky[0]), 1)
-    back.inputs["Strength"].default_value = sky[1]
-    scene.world = world
-    return scene
-
-
-def camera(scene, at, to, lens, focus=None, stop=2.8):
-    data = bpy.data.cameras.new("camera")
-    data.lens = lens
-    data.clip_end = 5000
-    if focus:
-        data.dof.use_dof = True
-        data.dof.focus_distance = focus
-        data.dof.aperture_fstop = stop
-    one = bpy.data.objects.new("camera", data)
-    one.location = at
-    one.rotation_euler = (Vector(to) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
-    scene.collection.objects.link(one)
-    scene.camera = one
-
-
-def lamp(scene, at, to, color, power, size, kind="AREA"):
-    data = bpy.data.lights.new("lamp", kind)
-    data.color = linear(color)
-    data.energy = power
-    if kind == "AREA":
-        data.shape = "RECTANGLE"
-        data.size, data.size_y = size
-    else:
-        data.angle = size
-    one = bpy.data.objects.new("lamp", data)
-    one.location = at
-    one.rotation_euler = (Vector(to) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
-    scene.collection.objects.link(one)
-
-
-def matter(name, color, rough, metal=0.0, **more):
-    one = bpy.data.materials.new(name)
-    one.use_nodes = True
-    node = next(n for n in one.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    node.inputs["Base Color"].default_value = (*linear(color), 1)
-    node.inputs["Roughness"].default_value = rough
-    node.inputs["Metallic"].default_value = metal
-    for key, value in more.items():
-        node.inputs[key.replace("_", " ")].default_value = value
-    return one
-
-
-def field(scene, name, xs, ys, height, material):
-    """A ground whose height is an array over the points of xs and ys."""
-    gx, gy = np.meshgrid(xs, ys)
-    many_y, many_x = gx.shape
-    points = np.stack([gx, gy, height(gx, gy)], axis=-1).reshape(-1, 3)
-    index = np.arange(many_x * many_y).reshape(many_y, many_x)
-    faces = np.stack(
-        [index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], axis=-1
-    ).reshape(-1, 4)
-    mesh = bpy.data.meshes.new(name)
-    mesh.vertices.add(len(points))
-    mesh.vertices.foreach_set("co", points.astype(np.float32).ravel())
-    mesh.loops.add(faces.size)
-    mesh.loops.foreach_set("vertex_index", faces.astype(np.int32).ravel())
-    mesh.polygons.add(len(faces))
-    mesh.polygons.foreach_set("loop_start", np.arange(0, faces.size, 4, dtype=np.int32))
-    mesh.polygons.foreach_set("use_smooth", np.ones(len(faces), dtype=bool))
-    mesh.update()
-    mesh.materials.append(material)
-    one = bpy.data.objects.new(name, mesh)
-    scene.collection.objects.link(one)
-    return one
+from scene import (
+    PART,
+    TALL,
+    WIDE,
+    bloom,
+    camera,
+    field,
+    lamp,
+    layers,
+    linear,
+    matter,
+    noise,
+    picture,
+    start,
+)
+from street import sakura
 
 
 def around(scene, axis, stops, strength=1.0, stars=0.0):
@@ -248,6 +138,53 @@ def hazed(material, color, reach, much=1.0):
     return material
 
 
+def grainy(material):
+    """Sand up close: ripples that the wind draws, that fork and fade, and the grain between them."""
+    tree = material.node_tree
+    solid = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+    place = tree.nodes.new("ShaderNodeNewGeometry")
+    turn = tree.nodes.new("ShaderNodeMapping")
+    turn.inputs["Rotation"].default_value = (0, 0, 1.1)
+    ripple = tree.nodes.new("ShaderNodeTexWave")
+    for name, value in (
+        ("Scale", 0.85),
+        ("Distortion", 5),
+        ("Detail", 3),
+        ("Detail Scale", 0.35),
+    ):
+        ripple.inputs[name].default_value = value
+    grain = tree.nodes.new("ShaderNodeTexNoise")
+    grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 26, 6
+    where = tree.nodes.new("ShaderNodeTexNoise")
+    where.inputs["Scale"].default_value, where.inputs["Detail"].default_value = 0.11, 3
+    span = tree.nodes.new("ShaderNodeMapRange")
+    span.inputs["From Min"].default_value, span.inputs["From Max"].default_value = (
+        0.38,
+        0.62,
+    )
+    span.inputs["To Min"].default_value, span.inputs["To Max"].default_value = (
+        0.12,
+        0.75,
+    )
+    waves, fine = tree.nodes.new("ShaderNodeBump"), tree.nodes.new("ShaderNodeBump")
+    waves.inputs["Distance"].default_value = 0.09
+    fine.inputs["Strength"].default_value, fine.inputs["Distance"].default_value = (
+        0.5,
+        0.02,
+    )
+    tree.links.new(place.outputs["Position"], turn.inputs["Vector"])
+    tree.links.new(turn.outputs[0], ripple.inputs["Vector"])
+    for one in (grain, where):
+        tree.links.new(place.outputs["Position"], one.inputs["Vector"])
+    tree.links.new(where.outputs[0], span.inputs["Value"])
+    tree.links.new(span.outputs[0], waves.inputs["Strength"])
+    tree.links.new(ripple.outputs["Fac"], waves.inputs["Height"])
+    tree.links.new(grain.outputs[0], fine.inputs["Height"])
+    tree.links.new(waves.outputs[0], fine.inputs["Normal"])
+    tree.links.new(fine.outputs[0], solid.inputs["Normal"])
+    return material
+
+
 def neon():
     """Folds of black liquid metal: one side of the room is pink, the other is cyan."""
     scene = start(("#05050c", 0.4))
@@ -278,8 +215,8 @@ def neon():
     field(
         scene,
         "liquid",
-        np.linspace(-16, 16, 1900),
-        np.linspace(-9, 17, 1500),
+        np.linspace(-16, 16, 3800),
+        np.linspace(-9, 17, 3000),
         high,
         matter("liquid", "#b4b4c6", 0.11, 1.0),
     )
@@ -319,7 +256,7 @@ def ember():
         np.linspace(-130, 130, 2400),
         np.linspace(-6, 260, 2600),
         high,
-        hazed(matter("sand", "#c4683c", 0.9), "#e0784a", 170, 0.7),
+        hazed(grainy(matter("sand", "#c4683c", 0.9)), "#e0784a", 170, 0.7),
     )
     camera(scene, (0, -10, 17), (6, 50, 4.5), 34)
     lamp(scene, (80, 62, 27), (0, 30, 0), "#ffc48a", 12, 0.02, "SUN")
@@ -364,7 +301,7 @@ def mocha():
         def high(x, y, far=far, foot=foot, tall=tall, index=index):
             across = np.exp(-(((y - far) / (10 + far * 0.1)) ** 2))
             broad = 0.5 + 0.5 * noise(x * 1.5 / tall, y * 0.7 / tall, 40 + index)
-            fine = layers(x * 1.6 / tall, y * 1.6 / tall, 31 + index * 7, 6, True) / 1.9
+            fine = layers(x * 1.6 / tall, y * 1.6 / tall, 31 + index * 7, 9, True) / 1.9
             return foot + tall * across * (0.62 * broad + 0.38 * fine)
 
         rock = misty(
@@ -379,8 +316,8 @@ def mocha():
         field(
             scene,
             f"rock{index}",
-            np.linspace(-wide, wide, 1300),
-            np.linspace(far - 16 - far * 0.14, far + 16 + far * 0.14, 300),
+            np.linspace(-wide, wide, 4200),
+            np.linspace(far - 16 - far * 0.14, far + 16 + far * 0.14, 900),
             high,
             rock,
         )
@@ -404,7 +341,7 @@ def latte():
         "#a9c0f8",
     ]
     for index, tone in enumerate(tones):
-        xs = np.linspace(-9, 9, 900)
+        xs = np.linspace(-9, 9, 5000)
         edge = (
             3.7
             - index * 1.02
@@ -454,14 +391,6 @@ def glowing(path, at, reach, color, much):
     points[..., :3] = 1 - (1 - points[..., :3]) * (1 - np.clip(light, 0, 1))
     image.pixels.foreach_set(points.ravel())
     image.save()
-
-
-def picture(points):
-    tall, wide = points.shape[:2]
-    image = bpy.data.images.new("picture", wide, tall)
-    whole = np.concatenate([points[..., :3], np.ones((tall, wide, 1))], -1)[::-1]
-    image.pixels.foreach_set(whole.astype(np.float32).ravel())
-    return image
 
 
 def webp(image, path, quality):
@@ -517,11 +446,11 @@ def ends(points):
 
 def pack(folder):
     walls, blurs = [], []
-    for name in ("mocha", "latte", "neon", "ember", "riso"):
+    for name in ("mocha", "latte", "sakura", "neon", "ember", "riso"):
         image = bpy.data.images.load(f"{folder}/{name}.png")
-        image.scale(2560, 1600)
+        image.scale(WIDE, TALL)
         walls.append(
-            f'  {name}:\n    "{webp(image, f"{folder}/{name}.webp", 60 if name == "riso" else 82)}",'
+            f'  {name}:\n    "{webp(image, f"{folder}/{name}.webp", 82 if name == "riso" else 90)}",'
         )
         image.scale(160, 100)
         points = np.empty(160 * 100 * 4, dtype=np.float32)
@@ -531,13 +460,12 @@ def pack(folder):
         data = webp(picture(points), f"{folder}/{name}-blur.webp", 97)
         spots = ", ".join(f'"{one}"' for one in ends(points))
         blurs.append(f'  {name}: {{\n    spots: [{spots}],\n    data: "{data}",\n  }},')
-    here = os.path.dirname(os.path.abspath(__file__))
-    with open(f"{here}/server/walls.ts", "w") as file:
+    with open(f"{HERE}/server/walls.ts", "w") as file:
         file.write(
             "/** The wallpaper of each theme, as WebP. `wallpapers.py` makes them. */\nexport const WALLS = {\n"
         )
         file.write("\n".join(walls) + "\n};\n")
-    with open(f"{here}/client/blurs.ts", "w") as file:
+    with open(f"{HERE}/client/blurs.ts", "w") as file:
         file.write(
             "/**\n * A small blurred copy of each wallpaper, as WebP, and the colours at its ends.\n"
             " * `wallpapers.py` makes them.\n */\nexport const BLURS = {\n"
@@ -594,7 +522,13 @@ def riso(path):
     image.save()
 
 
-THEMES = {"neon": neon, "ember": ember, "mocha": mocha, "latte": latte}
+THEMES = {
+    "neon": neon,
+    "ember": ember,
+    "mocha": mocha,
+    "latte": latte,
+    "sakura": sakura,
+}
 folder, *names = sys.argv[sys.argv.index("--") + 1 :]
 if names == ["--pack"]:
     pack(folder)
@@ -608,3 +542,5 @@ for name in names or [*THEMES, "riso"]:
     bpy.ops.render.render(write_still=True)
     if name == "ember":
         glowing(scene.render.filepath, (0.674, 0.23), 0.55, "#ff8a3a", 0.75)
+    if name == "sakura":
+        bloom(scene.render.filepath)

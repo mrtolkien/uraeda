@@ -596,7 +596,7 @@ function drawn(image: object, width: number, height: number) {
   return { canvas, paper };
 }
 
-const WIDEST = 2560;
+const WIDEST = 5120;
 
 /** More colour and less contrast, as `calm` of `wallpapers.py` does: thin glass is then enough. */
 function calmed(from: ArrayLike<number>, dark: boolean): number[] {

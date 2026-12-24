@@ -162,6 +162,37 @@ const EMBER: Palette = {
   },
 };
 
+/** A tree of light in blossom, in a wet street at night: rose, iris, and foam on a violet that is nearly black. */
+const SAKURA: Palette = {
+  id: "sakura",
+  name: "Uraeda Sakura",
+  appearance: "dark",
+  status: { needs: "#ffae5c", ready: "#8fe3b0", working: "#86cdf0", failed: "#ff8592" },
+  lit: {
+    light: ["#ff8fb4", "#b49bff"],
+    glass: "#100c1b",
+    pane: 0.48,
+    radius: 9,
+    font: "neon",
+  },
+  colors: {
+    background: "#1a1626",
+    foreground: "#ebe5fb",
+    raised: "#241f35",
+    control: "#2f2944",
+    border: "#443b60",
+    accent: "#f4b3cb",
+    mutedForeground: "#cbc1e6",
+    ring: "#b49bff",
+    sidebar: "#14111f",
+    sidebarHover: "#282139",
+    sidebarSelected: "#372e50",
+    surface3: "#372e50",
+    surface4: "#645886",
+    foregroundExtraMuted: "#beb3dc",
+  },
+};
+
 /** A print in two inks, blue and fluorescent pink, on grey paper. */
 const RISO: Palette = {
   id: "riso",
@@ -225,4 +256,4 @@ export const CODE = {
 /** The family of a theme's titles, as the page knows it. */
 export const fontOf = ({ lit }: Palette) => `Uraeda ${lit.font}`;
 
-export const PALETTES = [MOCHA, LATTE, NEON, EMBER, RISO];
+export const PALETTES = [MOCHA, LATTE, SAKURA, NEON, EMBER, RISO];

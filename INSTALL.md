@@ -104,7 +104,7 @@ Then, in each app that you use, the phone's too:
 
 1. Press "Allow" when Paseo asks if the plugin may run in this app.
 2. Pick "Uraeda" in Settings > Sidebar, under "View".
-3. Pick one of the five "Uraeda" themes in Settings > Appearance, if you like one
+3. Pick one of the six "Uraeda" themes in Settings > Appearance, if you like one
    ([what they look like](docs/paseo.md#the-themes)).
 
 A session that was open before gets the plugin's tools at its next message. The plugin needs neither

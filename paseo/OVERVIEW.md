@@ -14,8 +14,8 @@ records the subagents of a session, and draws the replies in place of Paseo's ow
 ## Setup
 
 1. Pick the sidebar in Settings > Sidebar, under View: Uraeda.
-2. Optional: pick a theme in Settings > Appearance. Uraeda Mocha, Neon, and Ember are dark, and
-   Uraeda Latte and Riso are light.
+2. Optional: pick a theme in Settings > Appearance. Uraeda Mocha, Sakura, Neon, and Ember are dark,
+   and Uraeda Latte and Riso are light.
 
 It needs Paseo 0.22.3 or later, and no account. It was tried on macOS, with Claude Code. An agent
 that does not call the tools shows its title and its state alone.
@@ -39,7 +39,7 @@ that does not call the tools shows its title and its state alone.
 - The overview shows a feature step by step, with its files, pictures, and subagents. Features come
   from a [Uraeda](https://github.com/mrtolkien/uraeda) `specs/` folder, or from what the agent says.
 - Mermaid blocks are drawn as diagrams.
-- Five themes put a wallpaper behind the whole window, and draw Paseo in panes of glass over it. A
+- Six themes put a wallpaper behind the whole window, and draw Paseo in panes of glass over it. A
   picture of yours can take its place.
 - A session starts with the `AGENTS.local.md` of its repository, in a worktree too.
 - A script can show its progress with the command in `URAEDA_PROGRESS`.

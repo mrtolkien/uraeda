@@ -177,14 +177,14 @@ fix, or a job. The tasks come first, under the title, then what fits the kind:
 
 ## The themes
 
-The plugin adds five themes to Settings > Appearance. Neon, Ember, and Mocha are dark. Latte and
-Riso are light.
+The plugin adds six themes to Settings > Appearance. Sakura, Neon, Ember, and Mocha are dark. Latte
+and Riso are light.
 
-![The empty page in the five themes: Neon, black liquid metal lit in pink and cyan, Ember, dunes at sunset, Mocha, mountains under stars, Latte, waves of pastel paper, and Riso, a print in two inks](images/paseo/themes.webp)
+![The empty page in the six themes: Sakura, a tree of light in blossom over a wet street with red lanterns, Neon, black liquid metal lit in pink and cyan, Ember, dunes at sunset, Mocha, mountains under stars, Latte, waves of pastel paper, and Riso, a print in two inks](images/paseo/themes.webp)
 
 - **A wallpaper lies behind the whole window**, and the sidebar, the chats, the settings, and the
   menus are panes of glass over it.
-- **Your own picture can take its place**, under all five themes. Press Cmd+K (Ctrl+K), pick "Change
+- **Your own picture can take its place**, under all six themes. Press Cmd+K (Ctrl+K), pick "Change
   the wallpaper", and choose a file. The same page is in Settings > Plugins > Uraeda. The glass gets
   thicker over a picture that would make the words hard to read. The picture stays on this device.
 - **The light says where your keys go**: around the message box, a field of the plugin, or a

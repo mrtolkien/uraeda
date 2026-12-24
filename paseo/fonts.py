@@ -1,6 +1,6 @@
 # The fonts of the themes' titles, cut to Latin letters and put in the plugin as text: it may load
 # no file of its own. Each keeps its authors' notice, and its licence is in `fonts/`.
-# Run: nix shell --impure --expr '(builtins.getFlake "nixpkgs").legacyPackages.${builtins.currentSystem}.python3.withPackages (p: [ p.fonttools p.brotli ])' -c python3 -I fonts.py <folder of the four fonts> client/fonts.ts
+# Run: nix shell --impure --expr '(builtins.getFlake "nixpkgs").legacyPackages.${builtins.currentSystem}.python3.withPackages (p: [ p.fonttools p.brotli ])' -c python3 -I fonts.py <folder of the five fonts> client/fonts.ts
 import base64
 import io
 import sys
@@ -17,6 +17,7 @@ FONTS = [
         {"wght": 700, "wdth": 100, "slnt": 0},
         ("Monaspace Xenon", "Uraeda Slab"),
     ),
+    ("neon", "Oxanium.ttf", {"wght": 700}, None),
     ("chamfer", "ChakraPetch-Bold.ttf", None, None),
     ("print", "Bricolage.ttf", {"wght": 800, "wdth": 88, "opsz": 24}, None),
     ("press", "ZillaSlab-SemiBold.ttf", None, None),

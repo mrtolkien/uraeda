@@ -52,11 +52,14 @@ On a theme that is not the plugin's, the state colours are Catppuccin's.
 > glass panes above it?"
 
 Catppuccin came first, Mocha in the dark and Latte in the light: "Ok with Catpuccin as the main
-theme." Three more go further: Neon, Ember, and Riso. Each one has its own wallpaper, glass, light,
-and letters for titles.
+theme." Four more go further: Sakura, Neon, Ember, and Riso. Each one has its own wallpaper, glass,
+light, and letters for titles.
 
 - **One wallpaper lies behind the whole window.** It shows sharp between the panes and on the empty
   page, where nothing is read, and it never moves. On a narrow window a pane takes the whole width.
+- **A wallpaper is composed around the panel of the empty page**, where it is seen the most: "Test
+  the composition against the new workspace view." What matters in it is over the panel, under it,
+  and at its sides. It has the pixels of a 5K screen, and is judged on one.
 - **Everything is a pane of glass over it.** The glass is a small blurred copy of the wallpaper
   under a tint, laid where the wallpaper is. Nothing is blurred as the page is drawn, so a scroll
   costs what it costs under Paseo's own themes.
@@ -74,7 +77,8 @@ and letters for titles.
 
 Paseo gives a theme fourteen flat colours. The rest is one sheet of styles (`paseo/client/skin.ts`),
 which does nothing under any other theme. `paseo/wallpapers.py` renders the wallpapers in Blender,
-without a window. Paseo's app on a phone has no page, and shows the flat colours.
+without a window, and `paseo/street.py` holds the street of Sakura. Paseo's app on a phone has no
+page, and shows the flat colours.
 
 ## Movement asks for attention
 
