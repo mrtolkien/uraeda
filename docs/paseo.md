@@ -13,8 +13,10 @@ install it. Its views are a first version, and will change.
 
 ## The sidebar
 
-Sessions are grouped by project, those without one together, and what needs you comes first. Each
-row says what the session is for and what it does now, with its task while it builds.
+Sessions are grouped by project, those without one together, and what needs you comes first. Those
+that work are at the bottom, out of the way, in "Working", under the logo of their project: press
+that line to fold them. Each row says what the session is for and what it does now, with its task
+while it builds.
 
 | Colour | State                                 |
 | ------ | ------------------------------------- |
@@ -28,8 +30,10 @@ row says what the session is for and what it does now, with its task while it bu
   until you answer or the session goes on.
 - **The counts at the top open the next session** of that state at each press.
 - **A release shows its platforms** until all are out, with the reason under them when one fails.
-- **Reports and jobs that ask for nothing fold into one line** per project. One that needs you
-  leaves it.
+- **Reports and jobs that are done fold into one line** per project. One that needs you leaves it.
+
+**A session moves by itself** to the bottom when it starts to work, and back to its project when it
+stops or needs you. A project whose sessions all work has no place of its own until then.
 
 **Drag a project by its name to move it.** On a phone, hold the name first. The projects then stay
 where you put them, on all your devices, whatever starts or ends in them. One that you never moved
@@ -164,6 +168,11 @@ They write only what you see in these views, and run without asking you:
 
 It was tried with Claude Code. An agent that never calls them still has a row, with Paseo's title
 and its state.
+
+A session also starts with your own notes for the repository, when you keep some in
+`AGENTS.local.md`, a file that git ignores. A new worktree never has that file, so the plugin takes
+it from the main checkout, unless the worktree has its own. The whole text is in the context of
+every session: keep it short.
 
 ## A script that says where it is
 
