@@ -1,0 +1,16 @@
+{
+  "name": "uraeda-paseo-checks",
+  "private": true,
+  "description": "What `just paseo` checks the plugin with. Paseo installs none of it.",
+  "type": "module",
+  "devDependencies": {
+    "@getpaseo/plugin": "0.22.3",
+    "@tanstack/react-query": "5.108.9",
+    "@types/node": "24.19.5",
+    "@types/react": "19.2.18",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
+  }
+}

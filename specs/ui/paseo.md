@@ -1,0 +1,97 @@
+# The Paseo plugin
+
+How the plugin's views look, move, and speak. Read it before you draw or change one. The human said
+all of this on views they had in front of them, in December 2026.
+
+It is a first version. The human approved the views as a start: "it's more that I want to iterate
+after once the core is done. Don't be too strict in your language." What they say next on a view
+changes this page.
+
+## What the views are for
+
+> "The idea is really to see at a glance where this feature is at."
+
+The human follows many sessions, on a Mac first, then on a phone, "with turns sometimes taking days
+now". A view answers three questions, in this order: does anything need me, where does this stand,
+and what came out of it. What answers none of them waits behind a press.
+
+The chat keeps the agent's natural words, and scrolls. What the human must not miss lives beside it:
+"They should not be just in the main view but be separated imo. Because the main view will scroll."
+
+## Hierarchy comes from size, and colour from the state
+
+> "Visual hierarchy is KEY. We transmit temporal information with color, so we need to transmit
+> information hierarchy with font sizes/weight (or even different fonts!). And likely icons."
+
+- **Size and weight rank.** A category is a clear heading, "at h2", and what is under it, like the
+  answers of a question, is "at ~h3". A fact, a time, or a path is small, in the code font.
+- **An icon names what a thing is**: a section, a kind of session, a file, a subagent.
+- **Colour says the state, and nothing else.** Severity, a kind, and a platform have no colour of
+  their own: severity is arrows and weight.
+
+| State                       | Colour | What it asks of the human |
+| --------------------------- | ------ | ------------------------- |
+| Needs you                   | orange | an answer or a permission |
+| Stopped                     | red    | a look at the error       |
+| Ready, or a message to read | green  | a look at the result      |
+| Working                     | blue   | nothing                   |
+| Quiet                       | grey   | nothing                   |
+
+The theme is Catppuccin, Mocha in the dark and Latte in the light: "Ok with Catpuccin as the main
+theme." On another theme, the state colours stay Catppuccin's.
+
+## Movement asks for attention
+
+> "I want movement to be something that _requires my attention_. Not just an agent working …"
+
+- **Only what needs the human moves by itself.** That is one thing today: the glow behind a
+  session's dot, for what needs them, stopped, or is ready. It is "~5px", with grain, and ends when
+  they open the session. Work that goes on is drawn still, however long it takes.
+- **What the human's own act moves is animated**, briefly: a row that opens, a list that shifts.
+  Content never jumps.
+
+## What is done takes less room
+
+> "The inbox is too big for past messages right now."
+
+Something that waits is a card. Once read, answered, or done, it is one line, and a press opens it
+again. A step that is over narrows to its time and its result. Several calm things of one sort fold
+into one line with their count, and leave the fold as soon as they need the human.
+
+> "Remember every inbox needs an archive"
+
+Nothing is thrown away without a place to find it again, folded at the foot of its list. A session
+that is done with is _settled_, "something lighter, smoother" than an archive: a mark that stops
+nothing, and that goes by itself when the session works again.
+
+## Lists and flows
+
+- "The top of sidebar is _ONLY IMPORTANT INFORMATION_." What is done with is "easy to _go and see_":
+  one line at the bottom, folded, and always in reach. Nothing of it shows before the press, not
+  even a count.
+- Sessions are "grouped by project" and "sorted by status inside the project", what needs the human
+  first.
+- A feature reads as a flow: "1 card per step, linking the artifacts, and flowing from one step to
+  the other", what a step made above it, and its subagents under it. A card is a step, never a task,
+  so a build of thirty tasks still reads at a glance.
+- A flow never scrolls sideways. Where it does not fit side by side, it goes from top to bottom in
+  the same order.
+- Nothing is placed by hand, so every feature is read the same way.
+
+## Where things belong
+
+- **What the human adds is part of the message box.** "It should be clear those comments are 'part'
+  of the composer." They leave with the normal send, with no button of their own.
+- **A question can be answered days later, with nothing else open.** "I want context, pros and cons,
+  ... Like uraeda's clarifications." It shows what exists, an example with real names, and what
+  speaks for and against each answer.
+- **The views know no project.** "Should be pretty agnostic to the project": the names of platforms,
+  steps, and parts are the agent's words, never a list in the plugin.
+
+## The phone
+
+The same views, in the same order, 390 points wide. Text that wraps takes the full width, and icons,
+counts, and times go on the line of the title. An overview never opens by itself there.
+
+A field, and what is opened at the end of the chat, open in a sheet: it stays above the keyboard,
+and is read from its top.

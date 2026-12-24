@@ -34,7 +34,7 @@ check:
 # --- Once, at the end of a feature --------------------------------------------------------------
 
 # The full pass: every check of the repository.
-ready: fmt-check lint specs test
+ready: fmt-check lint specs test paseo
 
 # --- The parts ----------------------------------------------------------------------------------
 
@@ -60,6 +60,15 @@ lint-workflows:
 test *args:
     {{ heavy }} cargo nextest run "$@"
 
+# The npm packages that the plugin's lock file pins are installed when that file changed, and serve
+# these checks alone.
+# The plugin for Paseo, in `paseo/`: its types, its limits and boundaries, and its tests.
+paseo:
+    cmp -s paseo/package-lock.json paseo/node_modules/.checked-lock || (cd paseo && npm ci --ignore-scripts --no-audit --no-fund --loglevel error && cp package-lock.json node_modules/.checked-lock)
+    cd paseo && node_modules/.bin/tsc
+    cd paseo && oxlint --deny-warnings --report-unused-disable-directives
+    {{ isolated }} node --test 'paseo/tests/*.test.ts'
+
 # `ura check` on the specs and on the skill's example, following their links.
 specs:
     cargo run -q -p uraeda-cli -- check specs
@@ -70,6 +79,12 @@ specs:
 # `--port 0`, `--folder DIR`.
 sandbox *args:
     {{ isolated }} scripts/sandbox.sh "$@"
+
+# `scripts/paseo-sandbox.sh`: a Paseo of its own at http://127.0.0.1:4430, built again at each start;
+# Ctrl+C stops it. `--port 0` takes a free port, and `--folder DIR` puts it elsewhere.
+# The plugin for Paseo over sample sessions, to try its views.
+paseo-sandbox *args:
+    {{ isolated }} scripts/paseo-sandbox.sh "$@"
 
 # Takes your own projects and settings, with a dev build of this checkout that rebuilds in seconds.
 # Flags go to `ura serve`: `just serve --port 4311`. Ctrl+C stops it.

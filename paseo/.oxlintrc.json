@@ -1,0 +1,393 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "off"
+  },
+  "plugins": ["typescript", "react", "import"],
+  "ignorePatterns": ["node_modules/**", "server/pele/**"],
+  "rules": {
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 100,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-params": [
+      "error",
+      {
+        "max": 7
+      }
+    ],
+    "max-depth": [
+      "error",
+      {
+        "max": 4
+      }
+    ],
+    "no-unused-vars": "error",
+    "react/rules-of-hooks": "error",
+    "no-restricted-properties": [
+      "error",
+      {
+        "property": "toSorted",
+        "message": "The phone's app has no such function: it runs on Hermes. Copy the list, then sort it."
+      },
+      {
+        "property": "groupBy",
+        "message": "The phone's app has no such function: it runs on Hermes. Fill a Map in a loop."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["client/**", "index.client.tsx"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "document",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "window",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "localStorage",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "navigator",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "location",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "HTMLElement",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "getSelection",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "getComputedStyle",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "ResizeObserver",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "IntersectionObserver",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          },
+          {
+            "name": "MutationObserver",
+            "message": "Paseo's app on a phone has no page. Put it in client/web.ts, behind Platform.OS === \"web\"."
+          }
+        ],
+        "react/forbid-elements": [
+          "error",
+          {
+            "forbid": [
+              {
+                "element": "div",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "span",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "p",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "a",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "button",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "input",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "textarea",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "select",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "form",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "label",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "img",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "svg",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "path",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "canvas",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "video",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "audio",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "ul",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "ol",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "li",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "h1",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "h2",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "h3",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "h4",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "table",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "tr",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "td",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "pre",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "code",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "strong",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "em",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "br",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "hr",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "h5",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "h6",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "thead",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "tbody",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "th",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "section",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "article",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "header",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "footer",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "main",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "nav",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "aside",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              },
+              {
+                "element": "option",
+                "message": "A phone draws no HTML. Use View, Text, Pressable, or Image of react-native."
+              }
+            ]
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^node:|/server/",
+                "message": "The app runs no code of the server's side. Ask it with an RPC, in shared/."
+              },
+              {
+                "group": [
+                  "*",
+                  "!./**",
+                  "!../**",
+                  "!.",
+                  "!..",
+                  "!react",
+                  "!react-native",
+                  "!@tanstack",
+                  "!@tanstack/react-query",
+                  "!zod",
+                  "!@getpaseo",
+                  "!@getpaseo/plugin",
+                  "!@getpaseo/plugin/**"
+                ],
+                "message": "Paseo gives a plugin only @getpaseo/plugin, react, react-native, @tanstack/react-query, and zod. Copy what is needed in the folder, as server/pele/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["client/web.ts"],
+      "rules": {
+        "no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": ["server/**", "index.server.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^react|^@getpaseo/plugin/client|/client/",
+                "message": "The server's side draws nothing, and has no code of the app's. Share a rule in shared/."
+              },
+              {
+                "group": [
+                  "*",
+                  "!./**",
+                  "!../**",
+                  "!.",
+                  "!..",
+                  "!react",
+                  "!react-native",
+                  "!@tanstack",
+                  "!@tanstack/react-query",
+                  "!zod",
+                  "!@getpaseo",
+                  "!@getpaseo/plugin",
+                  "!@getpaseo/plugin/**",
+                  "!node:*",
+                  "!node:*/**"
+                ],
+                "message": "Paseo gives a plugin only @getpaseo/plugin, react, react-native, @tanstack/react-query, and zod. Copy what is needed in the folder, as server/pele/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^node:|^react|^@getpaseo/plugin/|/client/|/server/",
+                "message": "Both sides read shared/: it holds rules and formats alone."
+              },
+              {
+                "group": [
+                  "*",
+                  "!./**",
+                  "!../**",
+                  "!.",
+                  "!..",
+                  "!react",
+                  "!react-native",
+                  "!@tanstack",
+                  "!@tanstack/react-query",
+                  "!zod",
+                  "!@getpaseo",
+                  "!@getpaseo/plugin",
+                  "!@getpaseo/plugin/**"
+                ],
+                "message": "Paseo gives a plugin only @getpaseo/plugin, react, react-native, @tanstack/react-query, and zod. Copy what is needed in the folder, as server/pele/."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

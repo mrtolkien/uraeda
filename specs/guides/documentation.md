@@ -25,8 +25,9 @@ it, and start:
 
 - **The order is the product's identity**: a workflow first, then `ura`, the CLI that enforces it,
   then the pages that drive it. The web UI of the quote is `ura serve`'s pages today, which are part
-  of `ura`: since version 3, Uraeda has no app. A README that opens on `ura`, or lists the parts as
-  equals, says something else about what Uraeda is.
+  of `ura`: since version 3, Uraeda has no app. The Paseo plugin comes after them, while it does
+  less than they do. A README that opens on `ura`, or lists the parts as equals, says something else
+  about what Uraeda is.
 - **It shows what a person will use**: the human once asked for screenshots of the app, "generated
   from the sandbox "realistic" env, for both 1440px and mobile". They went with the app. Pictures of
   `ura serve`'s pages, from `just sandbox`, would take their place, at a desk's width and a phone's,
@@ -47,8 +48,9 @@ it, and start:
 | ---------------------------- | ----------------------- | ----------------------------------------------------------------- |
 | `README.md`                  | someone discovering it  | what Uraeda is, what it looks like, a quick install, how to start |
 | `INSTALL.md`                 | someone installing it   | every way to install                                              |
-| `docs/`                      | someone using it        | reference: the `ura` CLI and its pages, the `specs/` folder       |
+| `docs/`                      | someone using it        | reference: `ura` and its pages, the Paseo plugin, `specs/`        |
 | `CONTRIBUTING.md`            | someone building Uraeda | building, testing, releasing                                      |
+| `paseo/OVERVIEW.md`          | someone in Paseo's list | what the plugin does, reads, and needs, with no install command   |
 | [the skill](/skills/uraeda/) | an agent                | the workflow, naming tools only as examples                       |
 
 The README links the others, and holds none of their content beyond the quick install.

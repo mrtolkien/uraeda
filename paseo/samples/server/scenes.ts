@@ -1,0 +1,624 @@
+type Option = {
+  answer: string;
+  effect: string;
+  pros: string[];
+  cons: string[];
+  recommended?: string;
+};
+
+/** Made-up sessions, one per state the views show. No name or text is a real session's. */
+export interface Scene {
+  /** Its folder in `projects/`. */
+  project: string;
+  /** Where it works, in a worktree of its own: `main` by default. */
+  branch?: string;
+  prompt: string;
+  replies: string[];
+  /** Put in the user's inbox during the turn, each before some commands. */
+  inbox?: ({ hoursAgo: number } & (
+    | { about: string; message: string }
+    | { question: string; why: string; context: string; options: Option[] }
+  ))[];
+  commands?: string[];
+  end: "running" | "completed" | "failed" | "permission";
+  /** The human was done with it so many hours ago. */
+  settledHoursAgo?: number;
+  subagents?: {
+    stage: string;
+    task: string;
+    state: "working" | "apart" | "done" | "failed";
+    /** When it started, and when it ended. */
+    minutesAgo: number[];
+  }[];
+  progress?: Record<string, unknown> & {
+    /** When a part started and ended. */
+    parts?: { minutesAgo?: number[]; [key: string]: unknown }[];
+  };
+}
+
+const DUE = `I moved the due date parser into the core, and the command line and the pages now read the same rule.
+
+There are two things to know before you review:
+
+1. A date without a year means the next one that comes, so "3 March" typed in December is next year.
+2. An empty date is no longer an error: the task simply has none.
+
+The parser is one function, and it returns a reason when it refuses a date:
+
+\`\`\`rust
+pub fn parse_due(text: &str, today: Date) -> Result<Due, Refusal> {
+    match split(text).as_slice() {
+        [] => Ok(Due::None),
+        [day, month] => next_after(today, day, month),
+        words => Err(Refusal::TooManyWords(words.len())),
+    }
+}
+\`\`\`
+
+| Typed | Read as | Before |
+| --- | --- | --- |
+| 3 March | 3 March 2027 | an error |
+| (empty) | no date | an error |
+| 31 February | refused, with a reason | 3 March |
+
+I did not change how a repeating task finds its next day. It still counts from the day you complete it, and I think it should count from the day it was due.
+
+The rule and its cases are in \`crates/core/src/due.rs:15\`. You can try it on any date:
+
+\`\`\`sh
+./due "3 March"
+./due "31 February"
+\`\`\``;
+
+const REPEAT = `The repeat menu works, and every case of the spec passes, except one that the spec does not settle. I asked you about it, and I go on with the reminders.`;
+
+const LATE = {
+  hoursAgo: 3,
+  question: "When a late task repeats, which day does it count from?",
+  why: "It decides where every repeating task lands after a late week. Changing it later moves tasks that you already rely on.",
+  context: `The spec says “every Monday”, and never speaks of a task that is done late.
+
+Example: “Water the plants” repeats every Monday. It was due on Monday 4 January, and you do it on Wednesday 6 January.
+
+I ran both rules on your list of last month, and 4 of its 31 tasks change day:
+
+| Task | From the due day | From the day you did it |
+| --- | --- | --- |
+| Water the plants | Mon 11 Jan | Wed 13 Jan |
+| Take the bins out | Thu 7 Jan | Fri 8 Jan |
+| Call home | Sun 10 Jan | Tue 12 Jan |
+| Clean the filter | Fri 5 Feb | Mon 8 Feb |`,
+  options: [
+    {
+      answer: "Count from the due day",
+      effect: "The plants come back on Monday 11 January.",
+      pros: ["“Every Monday” stays on Mondays, however late you are."],
+      cons: ["A task done on Sunday can come back the next morning."],
+      recommended: "Three of the four tasks are tied to a day of the week, like the bins.",
+    },
+    {
+      answer: "Count from the day you did it",
+      effect: "The plants come back on Wednesday 13 January.",
+      pros: ["You always get the whole week between two."],
+      cons: ["The day drifts: after a late month, the bins are on Saturday."],
+    },
+    {
+      answer: "Let each task say which one it uses",
+      effect: "The plants keep Mondays, and the filter counts from the day you cleaned it.",
+      pros: ["Both kinds of task are right."],
+      cons: ["One more choice to make on every repeating task."],
+    },
+  ],
+};
+
+const STAGES = ["Proposal", "Questions", "Views", "Spec", "Plan", "Build", "Pull request"];
+/** Hours since each stage started. */
+const since = (...hours: number[]) => ({ stages: STAGES, startedHoursAgo: hours });
+
+const OFFLINE = [
+  {
+    about: "What happens when both are offline",
+    hoursAgo: 50,
+    message: `Nothing is lost: each device keeps its own changes, and they merge when both are back.
+
+\`\`\`mermaid
+flowchart LR
+  A[Edit on the Mac] --> M{Same field?}
+  B[Edit on the phone] --> M
+  M -->|no| K[Keep both]
+  M -->|yes| L[Keep the later one]
+  L --> H[(The other stays in the history)]
+\`\`\`
+
+The rule is one function, \`crates/sync/src/merge.rs\`.`,
+  },
+  {
+    about: "The first copy takes 40 seconds",
+    hoursAgo: 21,
+    message: `With your 12,000 tasks, a new device copies the list in 40 seconds, and I can get it to 6 by sending it in one piece. I do that now, before the history.`,
+  },
+  {
+    about: "Two devices already work together",
+    hoursAgo: 0,
+    message: `You can try it: \`just two-devices\` opens two lists side by side, and an edit takes under a second to cross.
+
+The history view is not there yet: I build it next.`,
+  },
+];
+
+const subagent = (
+  stage: string,
+  task: string,
+  state: "working" | "apart" | "done" | "failed",
+  ...minutesAgo: number[]
+) => ({ stage, task, state, minutesAgo });
+
+const DELETED = {
+  hoursAgo: 0,
+  question: "How long should a photo you delete stay in the backup?",
+  why: "It decides how long you can undo a mistake, and how fast the disk fills. A longer time only helps from the day you set it.",
+  context: `The backup now copies every photo, and keeps what you delete until you say otherwise.
+
+I measured your last three months: you delete about 2 GB a month, and the disk has 410 GB free.
+
+| Kept for | Space it takes | Undo a mistake of |
+| --- | --- | --- |
+| 30 days | 2 GB | last month |
+| 1 year | 24 GB | last summer |`,
+  options: [
+    {
+      answer: "Keep them for a year",
+      effect: "A photo deleted by mistake in July can still come back at Christmas.",
+      pros: ["It covers a mistake that you notice late", "24 GB is 6% of the free space"],
+      cons: ["A photo that you want gone stays there for a year"],
+      recommended: "The space costs you nothing today, and a lost photo cannot be made again.",
+    },
+    {
+      answer: "Keep them for 30 days",
+      effect: "A photo deleted in July is gone for good in August.",
+      pros: ["What you delete is soon gone everywhere"],
+      cons: ["A mistake noticed after a month cannot be undone"],
+    },
+  ],
+};
+
+export const SCENES: Scene[] = [
+  {
+    project: "todo-app",
+    prompt: "Make a minor release",
+    replies: [
+      "Every check passed on 2.4, and all the builds started. The Linux package does not start: I fix it while the others go on.",
+    ],
+    commands: ["just release 2.4.0"],
+    end: "running",
+    progress: {
+      kind: "release",
+      title: "Release Todo 2.4",
+      now: "Fixes the Linux package",
+      parts: [
+        {
+          name: "iPhone",
+          state: "done",
+          now: "In TestFlight, build 240",
+          link: "https://testflight.example/todo",
+          minutesAgo: [31, 12],
+        },
+        {
+          name: "Android",
+          state: "done",
+          now: "In review at the Play Store",
+          link: "https://play.example/todo",
+          minutesAgo: [31, 17],
+        },
+        { name: "Mac", state: "working", now: "Apple checks the app", minutesAgo: [31] },
+        { name: "Windows", state: "working", now: "Builds the setup file", minutesAgo: [31] },
+        {
+          name: "Linux",
+          state: "failed",
+          now: "Does not start: `libssl` is not in the package",
+          minutesAgo: [31, 6],
+        },
+        {
+          name: "Web",
+          state: "done",
+          now: "Live",
+          link: "https://todo.example",
+          minutesAgo: [31, 28],
+        },
+        { name: "Server", state: "waiting", now: "Starts when Linux is out" },
+      ],
+      notes: [
+        {
+          title: "What is new",
+          text: "Tasks can **repeat**, and due dates are read the same way everywhere. 14 fixes, 9 of them from feedback.",
+        },
+      ],
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/badge",
+    replies: ["The phone drops a read that comes before its task. I write the test that shows it."],
+    commands: ['rg -n "fn read" crates/sync', "cargo nextest run -p sync read"],
+    end: "running",
+    progress: {
+      kind: "feedback",
+      title: "Badge stays at 1 after a read on the Mac",
+      now: "Writes the test that shows it",
+      where: "iPhone",
+      severity: "serious",
+      report: ".reports/badge",
+      notes: [
+        {
+          title: "Cause",
+          text: "A read can reach the phone **before the task** it is about. `sync` then drops it, and the task that follows counts as not read, for good.",
+        },
+      ],
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/widget",
+    replies: ["The names now take two lines in the widget. Pull request 52 is ready."],
+    end: "completed",
+    progress: {
+      kind: "feedback",
+      title: "Long names are cut in the widget",
+      now: "Fixed, pull request 52",
+      where: "Android",
+      severity: "ordinary",
+      report: ".reports/widget",
+      notes: [
+        { title: "Cause", text: "Each row of the widget had a fixed height, for one line." },
+        {
+          title: "Fix",
+          text: "A name takes up to **two lines**, and the widget shows one task less.",
+        },
+      ],
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "Read due dates the same way everywhere",
+    replies: [DUE],
+    end: "completed",
+    progress: {
+      kind: "change",
+      title: "Read due dates by one rule",
+      now: "Pull request 41 is open",
+      stage: "Pull request",
+      artifacts: [{ target: "https://github.com/example/todo/pull/41", stage: "Pull request" }],
+      said: {
+        Proposal: "One rule for every date",
+        Questions: "A date with no year is the next one",
+        Build: "The parser is in the core",
+      },
+      ...since(30, 29.5, 29, 28, 26, 25, 1),
+    },
+  },
+  {
+    project: "todo-app",
+    branch: "2027-01-08-recurring-tasks",
+    prompt: "Build the plan of recurring tasks",
+    replies: [REPEAT],
+    end: "running",
+    inbox: [LATE],
+    commands: ["cargo nextest run -p reminders", 'rg -n "fn remind" crates'],
+    subagents: [
+      subagent("Questions", "How other apps repeat a task", "done", 4480, 4466),
+      subagent("Questions", "What a calendar file can say", "done", 4480, 4471),
+      subagent("Build", "Review the next day's rule", "done", 210, 196),
+      subagent("Build", "Try reminders on three time zones", "working", 9),
+    ],
+    progress: {
+      title: "Add recurring tasks",
+      now: "Task 4: remind on the day",
+      stage: "Build",
+      said: {
+        Proposal: "Tasks that come back by themselves",
+        Questions: "2 answers: days, weeks, months",
+        Views: "The menu, and the mark in the list",
+        Spec: "Approved, with one change",
+        Plan: "9 tasks",
+      },
+      artifacts: [{ target: "tries/repeat-menu.png", title: "The menu, built", stage: "Build" }],
+      ...since(76, 75, 52, 49, 27, 26),
+      tasks: [
+        "Store how a task repeats",
+        "Work out the next day",
+        "Choose it in the repeat menu",
+        "Remind on the day",
+        "Skip one time",
+        "End after a date",
+        "Show the repeats in the list",
+        "Say it in the documentation",
+        "Try it as a user",
+      ],
+      done: 3,
+    },
+  },
+  {
+    project: "todo-app",
+    branch: "2027-01-05-sync-two-devices",
+    prompt: "Build the sync between two devices. And what happens when both are offline?",
+    replies: [
+      `I read how the list is stored, and I start with the merge. This is what one edit does, from one device to the other:
+
+\`\`\`mermaid
+sequenceDiagram
+  participant M as Mac
+  participant S as Home server
+  participant P as Phone
+  M->>S: change 212, "Water the plants"
+  S-->>M: kept
+  S->>P: change 212
+  P->>P: merge
+  P-->>S: up to date
+\`\`\`
+
+The server only passes the changes on. If it is away, both devices keep theirs and send them later, as in [Automerge](https://automerge.org/docs/hello/).`,
+    ],
+    inbox: OFFLINE,
+    commands: [
+      "cargo nextest run -p sync",
+      'rg -n "fn merge" crates',
+      "cargo nextest run -p sync merge",
+      "cargo clippy -p sync",
+    ],
+    subagents: [
+      subagent("Questions", "How four apps merge two edits", "done", 5810, 5782),
+      subagent("Questions", "What Automerge costs in size", "done", 5810, 5795),
+      subagent("Questions", "How the list is stored today", "done", 5809, 5801),
+      subagent("Views", "Walk the views as a new user", "done", 4600, 4571),
+      subagent("Spec", "Review the spec", "done", 3480, 3461),
+      subagent("Build", "Review the first copy", "done", 1300, 1282),
+      subagent("Build", "Test a lost connection", "done", 260, 238),
+      subagent("Build", "Try the merge on 1,000 edits", "working", 11),
+      subagent("Build", "Review the merge", "working", 3),
+    ],
+    end: "running",
+    progress: {
+      title: "Sync the list between two devices",
+      now: "Task 5: merge two edits of one field",
+      stage: "Build",
+      said: {
+        Proposal: "One list, on every device",
+        Questions: "3 answers: both edits are kept",
+        Views: "4 views, the history is new",
+        Spec: "Approved",
+        Plan: "9 tasks, the merge comes fifth",
+      },
+      artifacts: [
+        { target: "tries/two-devices.png", title: "Two devices at work", stage: "Build" },
+        { target: "tries/back-online.png", title: "After a lost connection", stage: "Build" },
+        { target: "crates/sync/src/merge.rs", title: "The rule of the merge", stage: "Build" },
+      ],
+      ...since(98, 97, 80, 74, 56, 52),
+      tasks: [
+        "Keep a history of each change",
+        "Send the first copy in one piece",
+        "Send the changes that follow",
+        "Go on after a lost connection",
+        "Merge two edits of one field",
+        "Show who changed what",
+        "Undo a change that came from elsewhere",
+        "Say it in the documentation",
+        "Try it on two real devices",
+      ],
+      done: 4,
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "the list flickers when i scroll fast, can you look?",
+    replies: ["I can see it too: each row measures itself again on every frame."],
+    commands: ["cargo run --example scroll -- --rows 2000"],
+    end: "running",
+    progress: {
+      kind: "fix",
+      title: "List flickers in a fast scroll",
+      now: "Keeps the heights of the rows",
+      where: "Mac",
+      severity: "ordinary",
+      ask: {
+        words: "the list flickers when i scroll fast, can you look?",
+        pictures: [".reports/flicker.png"],
+      },
+      notes: [
+        {
+          title: "Cause",
+          text: "Each row **measures itself again** on every frame. In a fast scroll, a row is drawn at its old place first, then at its new one.",
+        },
+      ],
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/search",
+    replies: ["The search compares letters as they are typed. I look at how the names are stored."],
+    commands: ['rg -n "fn matches" crates'],
+    end: "running",
+    progress: {
+      kind: "feedback",
+      title: "Search misses names with an accent",
+      now: "Looks for the cause",
+      where: "Web",
+      severity: "ordinary",
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/import",
+    replies: ["The import stops at the first empty line. I write the fix."],
+    commands: ["cargo nextest run -p import"],
+    end: "running",
+    progress: {
+      kind: "feedback",
+      title: "Import stops at an empty line",
+      now: "Writes the fix",
+      where: "Windows",
+      severity: "serious",
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "A report came in: .reports/contrast",
+    replies: ["The grey of the dates was too light. Pull request 49 is merged."],
+    end: "completed",
+    progress: {
+      kind: "feedback",
+      title: "Dates are hard to read in the sun",
+      now: "Merged, pull request 49",
+      where: "iPhone",
+      severity: "minor",
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "Update the dependencies",
+    replies: ["14 are behind, and 3 of them change how they are called."],
+    commands: ["cargo update --dry-run"],
+    end: "running",
+    progress: {
+      kind: "job",
+      title: "Update the dependencies",
+      now: "Runs the tests with 14 new ones",
+    },
+  },
+  {
+    project: "recipes",
+    prompt: "Search recipes by what is in the fridge",
+    replies: ["The search is ready to try: `just run`, then type two ingredients."],
+    end: "completed",
+    progress: {
+      kind: "change",
+      title: "Search recipes by ingredients",
+      now: "Ready to try, with 240 recipes",
+    },
+  },
+  {
+    project: "recipes",
+    prompt: "Print a recipe on one page",
+    replies: ["The print view needs the font files."],
+    end: "permission",
+    progress: {
+      kind: "change",
+      title: "Print a recipe on one page",
+      now: "Fetch the fonts for the print view",
+      tasks: ["Lay the page out", "Fetch the fonts", "Fit long recipes", "Try three printers"],
+      done: 1,
+    },
+  },
+  {
+    project: "recipes",
+    prompt: "Import the old recipe book",
+    replies: ["I read the first 80 pages."],
+    end: "failed",
+    progress: { kind: "job", title: "Import the scanned recipe book", now: "Read page 81 of 212" },
+  },
+  {
+    project: "home-server",
+    prompt: "Back up the photos every night",
+    replies: [
+      "The backup runs every night at 03:00. The first one took 40 minutes, for 84 GB, and I restored one album from it to check: all 212 photos are the same.\n\nOne choice is yours, and nothing waits for it: until you answer, the backup keeps what you delete.",
+    ],
+    inbox: [
+      {
+        hoursAgo: 0,
+        about: "Two albums are on your phone alone",
+        message:
+          "**Lisbon** and **Garden** were never copied to the server, so no backup has them yet. Open the photo app at home once, and tonight's backup takes them.",
+      },
+      DELETED,
+    ],
+    commands: ["restic backup /srv/photos", "restic check --read-data-subset=5%"],
+    end: "completed",
+    progress: {
+      kind: "change",
+      title: "Back up the photos every night",
+      now: "First backup done, 84 GB",
+    },
+  },
+  {
+    project: "home-server",
+    prompt: "Why is the disk filling up?",
+    replies: ["Old logs: 61 GB of them. I now keep 14 days."],
+    end: "completed",
+    progress: {
+      kind: "question",
+      title: "What fills the disk?",
+      now: "Old logs, 61 GB of them",
+      ask: { words: "Why is the disk filling up?", pictures: [] },
+      notes: [
+        {
+          title: "Answer",
+          text: "**Old logs: 61 GB** of them, since nothing ever deleted one. I now keep 14 days, and 61 GB are free again.",
+        },
+      ],
+    },
+  },
+  {
+    project: "home-server",
+    prompt: "Look after the server tonight",
+    replies: [
+      "The night is over. One thing needs a look: the certificate of the photo site ends in 9 days.",
+    ],
+    end: "completed",
+    progress: {
+      kind: "job",
+      title: "Night of 14 January",
+      now: "One certificate did not renew",
+      parts: [
+        {
+          name: "Backup",
+          state: "done",
+          now: "84 GB, one album restored to check",
+          minutesAgo: [310, 268],
+        },
+        {
+          name: "Updates",
+          state: "done",
+          now: "11 packages, no restart needed",
+          minutesAgo: [268, 262],
+        },
+        {
+          name: "Certificates",
+          state: "failed",
+          now: "The photo site's did not renew: port 80 is closed",
+          minutesAgo: [262, 261],
+        },
+        {
+          name: "Disk",
+          state: "done",
+          now: "61% full, 2% more than last week",
+          minutesAgo: [261, 260],
+        },
+        { name: "Logs", state: "done", now: "Nothing new", minutesAgo: [260, 254] },
+      ],
+    },
+  },
+  {
+    project: "todo-app",
+    prompt: "Let me rename a list",
+    replies: ["A press on the name of a list now edits it. Pull request 47 is merged."],
+    end: "completed",
+    settledHoursAgo: 3,
+    progress: { kind: "change", title: "Rename a list", now: "Merged, pull request 47" },
+  },
+  {
+    project: "recipes",
+    prompt: "Share a recipe with a link",
+    replies: ["Each recipe has a link that opens it without an account. It is on the site."],
+    end: "completed",
+    settledHoursAgo: 26,
+    progress: { kind: "change", title: "Share a recipe by its link", now: "On the site" },
+  },
+  {
+    project: "home-server",
+    prompt: "Can the server stay awake for less?",
+    replies: ["Yes: it slept 14 hours a day last week, and it wakes for the backups."],
+    end: "completed",
+    settledHoursAgo: 80,
+    progress: { kind: "question", title: "How long the server sleeps", now: "14 hours a day" },
+  },
+];

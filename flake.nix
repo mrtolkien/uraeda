@@ -87,6 +87,10 @@
               # workflows' linter.
               cargo-dist
               actionlint
+              # The checks of the plugin for Paseo, `just paseo`, and nothing else: Node reads its
+              # types and runs its tests, and Oxlint holds its limits.
+              nodejs_24
+              oxlint
             ]
             ++ lib.optionals stdenv.hostPlatform.isLinux [
               # `flock`, with which `scripts/isolated.sh` shares the machine's heavy slots.

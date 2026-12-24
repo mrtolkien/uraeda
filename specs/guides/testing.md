@@ -101,12 +101,12 @@ group of tasks for a drawing check that failed only under other builds' load. Th
 a question: "… should our guidelines be more open to only running the tests that matter, and one
 full run of the testing suite at the END of a feature?" Yes. That is the rule.
 
-| When                              | What runs                                           | Recipe               |
-| --------------------------------- | --------------------------------------------------- | -------------------- |
-| After a task                      | Formatting, lints, and the tests of what it touched | `just task <crates>` |
-| After a group of tasks merges     | That the merged code builds, in the background      | `just check`         |
-| Once, at the end, before the push | Every check of the repository                       | `just ready`         |
-| On the pull request               | The same as `just ready`, in the same dev shell     | CI                   |
+| When                              | What runs                                           | Recipe                             |
+| --------------------------------- | --------------------------------------------------- | ---------------------------------- |
+| After a task                      | Formatting, lints, and the tests of what it touched | `just task <crates>`, `just paseo` |
+| After a group of tasks merges     | That the merged code builds, in the background      | `just check`                       |
+| Once, at the end, before the push | Every check of the repository                       | `just ready`                       |
+| On the pull request               | The same as `just ready`, in the same dev shell     | CI                                 |
 
 A failure of the background check does not stop the next group: it is fixed beside it. Checks of
 code the feature replaces are left out when the approved plan says so, since they prove nothing
@@ -147,6 +147,11 @@ phone's, in both themes: every act, with the sample's content. A picture taken t
 look with, never a check: none fails a build, and none is committed. This is a habit, and a strong
 one: the human does not "want to come back to half-baked views again where it's mostly good but also
 very scuffed".
+
+**The Paseo plugin has a sandbox of its own**, `just paseo-sandbox`: a Paseo with made-up sessions,
+one for each state and kind. Its views are used the same way, and in Paseo's own app on an emulator
+when a change touches a field, a sheet, or a file, where the app differs from a narrow browser. Its
+tests, on Node alone, cover what is stored, sent, or computed, as the table above says.
 
 **The agent never waits for the human to look.** A draft rule once said UI work must be checked by
 the human live, and they corrected it: "Honestly that's not even really how I do it: I do multiple

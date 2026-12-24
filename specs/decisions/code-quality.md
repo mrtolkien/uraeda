@@ -4,8 +4,9 @@
 > maintainable apps. I do not intend to read a single line of code."
 
 Nobody reads the code, so checks hold it. Limits on a function's length, parameters, and nesting
-live in [`clippy.toml`](/clippy.toml), which `just lint` runs. A marker is the line that excuses one
-function from a limit, written beside it with its reason.
+live in [`clippy.toml`](/clippy.toml), which `just lint` runs. The plugin for Paseo, in `paseo/`,
+has the same limits, checked by its own linter. A marker is the line that excuses one function from
+a limit, written beside it with its reason.
 
 ## Rules
 
@@ -31,4 +32,4 @@ exception beside its code, and fails once the code is fixed. History:
 
 ## Applies to
 
-- [`crates/`](/crates/), and every feature that adds or changes code
+- [`crates/`](/crates/), `paseo/`, and every feature that adds or changes code

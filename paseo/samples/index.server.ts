@@ -1,0 +1,84 @@
+import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { resolve } from "node:path";
+import { stageProvider } from "./server/provider.ts";
+import { SCENES } from "./server/scenes.ts";
+
+const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+const sceneOf = (labels: Record<string, string> | undefined) =>
+  SCENES.find((item) => item.prompt === labels?.["stage"]);
+
+export default function contribute(server: PluginServerContext) {
+  server.registerProvider(stageProvider());
+  server.addHook("agent.turn.before", async ({ agent }, { paseo }) => {
+    const ref = paseo.agents.ref(agent.id);
+    await ref.refresh();
+    const scene = sceneOf(ref.current()?.labels);
+    if (!scene?.progress || agent.metadata["uraeda.progress"]) return;
+    const { startedHoursAgo, parts, ask, ...progress } = scene.progress as {
+      ask?: { words: string; pictures: string[] };
+      parts?: { minutesAgo?: number[] }[];
+      stages?: string[];
+      startedHoursAgo?: number[];
+    };
+    await ref.setMetadata({
+      "uraeda.progress": {
+        ...progress,
+        ...(ask
+          ? { ask: { ...ask, pictures: ask.pictures.map((path) => resolve(agent.cwd, path)) } }
+          : {}),
+        ...(parts
+          ? {
+              parts: parts.map(({ minutesAgo: [from, to] = [], ...part }) => ({
+                ...part,
+                ...(from ? { from: ago(from / 60) } : {}),
+                ...(to ? { to: ago(to / 60) } : {}),
+              })),
+            }
+          : {}),
+        since: Object.fromEntries(
+          (startedHoursAgo ?? []).map((hours, index) => [progress.stages?.[index], ago(hours)]),
+        ),
+      },
+      ...(scene.subagents
+        ? {
+            "uraeda.subagents": scene.subagents.map(
+              ({ minutesAgo: [from, to], ...one }, index) => ({
+                id: `made-up-subagent-${index}`,
+                ...one,
+                at: ago(from! / 60),
+                ...(to ? { to: ago(to / 60) } : {}),
+              }),
+            ),
+          }
+        : {}),
+      ...(scene.inbox
+        ? {
+            "uraeda.inbox": scene.inbox.map(({ hoursAgo, ...item }, index) => ({
+              kind: "question" in item ? "question" : "message",
+              id: `made-up-${index}`,
+              at: ago(hoursAgo),
+              ...item,
+            })),
+            // The older messages were read a while ago.
+            "uraeda.read": {
+              seen: scene.inbox.flatMap((item, index) =>
+                "message" in item && item.hoursAgo > 0 ? [`made-up-${index}`] : [],
+              ),
+              answers: {},
+            },
+          }
+        : {}),
+    });
+  });
+  // Its first turn alone: a message of yours brings it back, as it does any session.
+  server.addHook("agent.turn.after", async ({ agent }, { paseo }) => {
+    const ref = paseo.agents.ref(agent.id);
+    await ref.refresh();
+    const { "uraeda.turn": turn, "uraeda.read": read } = ref.metadata ?? {};
+    const hours = sceneOf(ref.current()?.labels)?.settledHoursAgo;
+    if (!hours || read) return;
+    const settled = { at: ago(hours), turn: (turn as { from: string }).from };
+    await ref.setMetadata({ "uraeda.read": { settled } });
+  });
+  return () => {};
+}

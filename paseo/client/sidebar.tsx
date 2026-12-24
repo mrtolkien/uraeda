@@ -1,0 +1,528 @@
+import type { AgentRef, WorkspaceRef } from "@getpaseo/plugin/client";
+import {
+  type PluginSidebarViewProps,
+  useAgent,
+  useAgents,
+  useRpc,
+  useProject,
+  useWorkspace,
+  useWorkspaces,
+} from "@getpaseo/plugin/client";
+import { Icon, ProjectIcon, ScrollView } from "@getpaseo/plugin/client/ui";
+import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AppState, Pressable, Text, View } from "react-native";
+import { doAct } from "../shared/acts.ts";
+import { type Kind, readProgress } from "../shared/progress.ts";
+import { isSettled } from "../shared/settled.ts";
+import { type Asks, useAsks } from "./asks.ts";
+import { hasFailed, kindOf } from "./kinds.ts";
+import { change } from "./kept.ts";
+import { SideButton } from "./lines.tsx";
+import { dotColor, type Press, size, thin } from "./look.ts";
+import { Row } from "./row.tsx";
+import { settle, useAct } from "./settle.ts";
+import { Settled } from "./settled.tsx";
+import { type Heights, Leaves, Slide } from "./slide.tsx";
+import { Smooth } from "./smooth.tsx";
+import {
+  age,
+  checkedAt,
+  isShown,
+  linesOf,
+  rankOf,
+  runs,
+  sinceOf,
+  type State,
+  stateOf,
+  unchecked,
+} from "./state.ts";
+import { remember, remembered } from "./web.ts";
+
+type Props = PluginSidebarViewProps;
+/** What the list shows: a session that is done with is at the foot of the sidebar alone. */
+const shown = (agent: PluginAgentSnapshot) => isShown(agent) && !isSettled(agent);
+/** When each workspace came in its state. */
+function useEntered(): ReadonlyMap<string, string> {
+  const groups = useWorkspaces({ groupBy: (workspace) => workspace.statusEnteredAt ?? "" });
+  return useMemo(
+    () =>
+      new Map(groups.flatMap(({ key, items }) => items.map((item) => [item.key, key] as const))),
+    [groups],
+  );
+}
+/** Paseo names no agent while another tab is in front, such as the overview: its workspace then counts. */
+const isOpen = ({ active }: Props, { ref, workspace }: PluginAgentSnapshot) =>
+  active.agent ? active.agent.key === ref.key : active.workspace?.key === workspace.key;
+const stateWith = (asks: Asks) => (agent: PluginAgentSnapshot) => stateOf(agent, asks(agent));
+
+/** Sessions under their project. In a project, what waits for the user is at the top. */
+export function Sessions(view: Props) {
+  const groups = useWorkspaces({
+    orderBy: ["createdAt", "desc"],
+    groupBy: (workspace) => workspace.projectId ?? workspace.directory,
+  });
+  const asks = useAsks();
+  const bare = useBare(groups);
+  const some = useAgents({ where: shown }).length > 0 || bare.size > 0;
+  const [height, setHeight] = useState(600);
+  return (
+    <View style={{ flex: 1 }} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+      <Counts view={view} asks={asks} />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
+        {some ? null : <NoSession view={view} all={groups.length > 0} />}
+        {groups.map((group) => (
+          <Project
+            key={group.key}
+            id={group.key}
+            workspaces={group.items}
+            bare={bare}
+            asks={asks}
+            view={view}
+          />
+        ))}
+      </ScrollView>
+      <Settled
+        view={view}
+        height={height}
+        active={groups.reduce((sum, group) => sum + group.items.length, 0)}
+      />
+    </View>
+  );
+}
+
+/** The workspaces with no session at all, such as a terminal alone: they must stay in reach. */
+function useBare(groups: readonly { items: readonly WorkspaceRef[] }[]): ReadonlySet<string> {
+  const used = useAgents({ where: isShown, groupBy: (agent) => agent.workspace.key });
+  return useMemo(() => {
+    const keys = new Set(used.map(({ key }) => key));
+    const all = groups.flatMap(({ items }) => items.map(({ key }) => key));
+    return new Set(all.filter((key) => !keys.has(key)));
+  }, [groups, used]);
+}
+
+/** They come in number, and most of them ask for nothing until they are over. */
+const FOLDS = new Set<Kind | undefined>(["feedback", "job"]);
+
+function Project({
+  id,
+  workspaces,
+  bare,
+  asks,
+  view,
+}: {
+  id: string;
+  workspaces: readonly WorkspaceRef[];
+  bare: ReadonlySet<string>;
+  asks: Asks;
+  view: Props;
+}) {
+  const entered = useEntered();
+  const memory = `uraeda.fold.${id}`;
+  const [unfolded, setUnfolded] = useState(() => remembered(memory) === "open");
+  const keys = useMemo(() => new Set(workspaces.map((workspace) => workspace.key)), [workspaces]);
+  const [places] = useState(() => new Map<string, number>());
+  const [heights] = useState<Heights>(() => new Map());
+  // The open session keeps its place: a row that you press never slides away under the pointer.
+  const place = (agent: PluginAgentSnapshot) => {
+    const { key } = agent.ref;
+    if (!isOpen(view, agent) || !places.has(key)) places.set(key, rankOf(stateWith(asks)(agent)));
+    return places.get(key) ?? 0;
+  };
+  const agents = useAgents({
+    where: (agent) => shown(agent) && keys.has(agent.workspace.key),
+    orderBy: (a, b) => place(a) - place(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  });
+  const isCalm = (agent: PluginAgentSnapshot) => {
+    const state = stateWith(asks)(agent);
+    const since = entered.get(agent.workspace.key) || null;
+    if (hasFailed(readProgress(agent.metadata).parts ?? [])) return false;
+    return (
+      state === "working" ||
+      state === "quiet" ||
+      (state === "ready" && !unchecked(agent, { asks: false, since }))
+    );
+  };
+  // The open one stands alone, so that it is always in sight.
+  const calm = useAgents({
+    where: (agent) =>
+      shown(agent) &&
+      keys.has(agent.workspace.key) &&
+      FOLDS.has(kindOf(agent.metadata)) &&
+      isCalm(agent) &&
+      (unfolded || !isOpen(view, agent)),
+    groupBy: (agent) => `${kindOf(agent.metadata)} ${stateWith(asks)(agent)}`,
+  });
+  const folded = new Set(calm.flatMap(({ items }) => items.map((agent) => agent.key)));
+  const folds = folded.size > 1;
+  const alone = folds ? agents.filter((agent) => !folded.has(agent.key)) : agents;
+  const inside = folds && unfolded ? agents.filter((agent) => folded.has(agent.key)) : [];
+  const order = [...alone, ...(folds ? [{ key: FOLD }] : []), ...inside].map(({ key }) => key);
+  const row = (agent: AgentRef) => (
+    <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
+      <View style={{ paddingLeft: inside.includes(agent) ? 12 : 0 }}>
+        <SessionRow agent={agent} view={view} />
+      </View>
+    </Slide>
+  );
+  const many = (part: string) =>
+    calm.reduce(
+      (sum, { key, items }) => sum + (key.split(" ").includes(part) ? items.length : 0),
+      0,
+    );
+  const empty = workspaces.filter(({ key }) => bare.has(key));
+  // A project with nothing but settled sessions leaves the list, and slides away as a row does.
+  if (!agents.length && !empty.length) return <Smooth>{null}</Smooth>;
+  return (
+    <Smooth>
+      {workspaces[0] ? <ProjectHead first={workspaces[0]} view={view} /> : null}
+      {alone.map(row)}
+      {folds ? (
+        <Slide key={FOLD} id={FOLD} order={order} heights={heights}>
+          <FoldRow
+            reports={many("feedback")}
+            jobs={many("job")}
+            working={many("working")}
+            open={unfolded}
+            press={() => {
+              remember(memory, unfolded ? "" : "open");
+              setUnfolded(!unfolded);
+            }}
+            view={view}
+          />
+        </Slide>
+      ) : null}
+      {inside.map(row)}
+      {empty.map((workspace) => (
+        <EmptyRow key={workspace.key} workspace={workspace} view={view} />
+      ))}
+      <View style={{ height: 16 }} />
+    </Smooth>
+  );
+}
+
+const FOLD = "fold";
+const count = (many: number, one: string) => (many ? `${many} ${one}${many === 1 ? "" : "s"}` : "");
+
+/** The reports and the jobs of a project that ask for nothing, in the room of one session. */
+function FoldRow({
+  reports,
+  jobs,
+  working,
+  open,
+  press,
+  view,
+}: {
+  reports: number;
+  jobs: number;
+  working: number;
+  open: boolean;
+  press(): void;
+  view: Props;
+}) {
+  const { colors } = view.theme;
+  const more = view.layout.compact ? 1 : 0;
+  const rest = reports + jobs - working;
+  const title = [count(reports, "report"), count(jobs, "job")].filter(Boolean).join(" and ");
+  const now = [working ? `${working} working` : "", rest ? `${rest} done` : ""]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <View style={{ paddingHorizontal: 6, paddingBottom: 2 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title}. ${now}`}
+        aria-expanded={open}
+        onPress={press}
+        style={({ hovered }: Press) => ({
+          flexDirection: "row",
+          gap: 8,
+          padding: 8,
+          paddingLeft: 6,
+          borderRadius: 8,
+          backgroundColor: hovered ? thin(colors.foreground, 0.05) : "transparent",
+        })}
+      >
+        <View style={{ width: 16, alignItems: "center", paddingTop: 3 }}>
+          <Icon name="Layers" size={14 + more} color={colors.foregroundMuted} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: colors.foregroundMuted,
+              fontSize: size(view.theme).base - 1 + more * 2,
+              lineHeight: 20 + more,
+              fontWeight: "500",
+            }}
+          >
+            {title}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: colors.foregroundMuted,
+              fontSize: size(view.theme).small + more,
+              lineHeight: 16 + more * 2,
+            }}
+          >
+            {now}
+          </Text>
+        </View>
+        <View style={{ paddingTop: 3 }}>
+          <Icon
+            name={open ? "ChevronDown" : "ChevronRight"}
+            size={14 + more}
+            color={colors.foregroundMuted}
+          />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+function NoSession({ view, all }: { view: Props; all: boolean }) {
+  return (
+    <Text
+      style={{
+        color: view.theme.colors.foregroundMuted,
+        fontSize: size(view.theme).small + 1,
+        lineHeight: 20,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+      }}
+    >
+      {all ? "Every session is settled." : "No session yet."}
+    </Text>
+  );
+}
+
+/** What waits, in one line. A press opens the next session of that state, and the next one after it. */
+function Counts({ view, asks }: { view: Props; asks: Asks }) {
+  const groups = useAgents({
+    where: shown,
+    groupBy: stateWith(asks),
+    orderBy: (a, b) => Date.parse(sinceOf(a)) - Date.parse(sinceOf(b)),
+  });
+  const { colors } = view.theme;
+  const [width, setWidth] = useState(320);
+  const words: Partial<Record<State, (count: number) => string>> = {
+    needs: (count) => (count === 1 ? "1 needs you" : `${count} need you`),
+    failed: (count) => `${count} stopped`,
+    ready: (count) => `${count} ready`,
+    working: (count) => `${count} working`,
+  };
+  // "working" asks for nothing: it gives up its word first, then its place. "need you" keeps both.
+  const all = (["needs", "failed", "ready", "working"] as const).flatMap((state) => {
+    const items = groups.find((group) => group.key === state)?.items ?? [];
+    return items.length ? [{ state, items }] : [];
+  });
+  const each = width / Math.max(all.length, 1);
+  const counted = each < 56 ? all.filter(({ state }) => state !== "working") : all;
+  const bare = (state: State) => (state === "working" ? each < 89 : state !== "needs" && each < 76);
+  return (
+    <View
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{
+        flexDirection: "row",
+        gap: 4,
+        paddingHorizontal: 8,
+        paddingTop: 4,
+        paddingBottom: 8,
+      }}
+    >
+      {counted.map(({ state, items }) => {
+        const label = words[state]!(items.length);
+        const at = items.findIndex((agent) => agent.key === view.active.agent?.key);
+        return (
+          <Pressable
+            key={state}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: open the next one`}
+            onPress={() => view.navigation.openAgent(items[(at + 1) % items.length]!)}
+            style={({ hovered }: Press) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
+              height: view.layout.compact ? 36 : 24,
+              paddingHorizontal: 8,
+              borderRadius: 18,
+              backgroundColor:
+                state === "needs"
+                  ? thin(dotColor(view.theme, state), 0.16)
+                  : hovered
+                    ? colors.surface2
+                    : "transparent",
+            })}
+          >
+            <View
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: dotColor(view.theme, state),
+              }}
+            />
+            <Text
+              numberOfLines={1}
+              style={{
+                color: state === "needs" ? colors.foreground : colors.foregroundMuted,
+                fontSize: size(view.theme).small,
+                lineHeight: 16,
+              }}
+            >
+              {bare(state) ? items.length : label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function ProjectHead({ first, view }: { first: WorkspaceRef; view: Props }) {
+  const ref = useWorkspace(first, (workspace) => workspace.project);
+  if (!ref) return <Head name="Other folders" view={view} />;
+  return <NamedHead project={ref} view={view} />;
+}
+
+function NamedHead({
+  project,
+  view,
+}: {
+  project: NonNullable<PluginWorkspaceSnapshot["project"]>;
+  view: Props;
+}) {
+  const name = useProject(project, (item) => item.displayName) ?? "";
+  return <Head name={name} project={project} view={view} />;
+}
+
+function Head({
+  name,
+  project,
+  view,
+}: {
+  name: string;
+  project?: NonNullable<PluginWorkspaceSnapshot["project"]>;
+  view: Props;
+}) {
+  const { colors } = view.theme;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingLeft: 12,
+        paddingRight: 4,
+        minHeight: view.layout.compact ? 44 : 30,
+      }}
+    >
+      {project ? <ProjectIcon project={project} size={16} /> : null}
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={{
+          flex: 1,
+          color: colors.foreground,
+          fontSize: size(view.theme).base + (view.layout.compact ? 2 : 0),
+          lineHeight: 20,
+          fontWeight: "700",
+        }}
+      >
+        {name}
+      </Text>
+      {project ? (
+        <SideButton
+          icon="Plus"
+          label={`New session in ${name}`}
+          view={view}
+          onPress={() => view.navigation.openProject(project)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function EmptyRow({ workspace, view }: { workspace: WorkspaceRef; view: Props }) {
+  const name = useWorkspace(workspace, (item) => item.title ?? item.name);
+  return (
+    <Row
+      view={view}
+      state="quiet"
+      title={name ?? ""}
+      now="No session"
+      quiet
+      active={view.active.workspace?.key === workspace.key}
+      onPress={() => view.navigation.openWorkspace(workspace)}
+      workspace={workspace}
+    />
+  );
+}
+
+function SessionRow({ agent: ref, view }: { agent: AgentRef; view: Props }) {
+  const agent = useAgent(ref);
+  return agent ? <FilledRow agent={agent} view={view} /> : null;
+}
+
+function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props }) {
+  const send = useRpc(doAct);
+  const asks = useAsks()(agent);
+  const since = useWorkspace(agent.workspace, (workspace) => workspace.statusEnteredAt) ?? null;
+  const around = { asks, since };
+  const now = useMinute();
+  const act = useAct(agent.id);
+  const lines = linesOf(agent, asks);
+  const active = isOpen(view, agent);
+  const waits = unchecked(agent, around);
+  const until = useRef("");
+  useEffect(() => {
+    until.current = checkedAt(agent, around, Date.now());
+  });
+  // Opening the session is the check: its glow goes, on every device.
+  useEffect(() => {
+    if (!active || !waits) return;
+    const check = () => {
+      if (AppState.currentState !== "active") return;
+      void change(send, agent.id, "check", [until.current]);
+    };
+    const timer = setTimeout(check, 400);
+    const back = AppState.addEventListener("change", check);
+    return () => {
+      clearTimeout(timer);
+      back.remove();
+    };
+  }, [active, agent.id, agent.metadata, send, waits]);
+  return (
+    <Leaves on={act === "leaves"}>
+      <Row
+        view={view}
+        state={lines.state}
+        title={lines.title}
+        now={lines.now}
+        quiet={!lines.said}
+        live={runs(agent)}
+        glows={waits && !active}
+        done={lines.done}
+        total={lines.total}
+        kind={kindOf(agent.metadata)}
+        progress={readProgress(agent.metadata)}
+        age={age(sinceOf(agent), now)}
+        active={active}
+        onPress={() => view.navigation.openAgent(agent.ref)}
+        settle={() => void settle(send, [agent])}
+        works={act === "refused"}
+        workspace={agent.workspace}
+      />
+    </Leaves>
+  );
+}
+
+export function useMinute(): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}

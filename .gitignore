@@ -1,6 +1,6 @@
 target/
 .env
 coverage/
-# `just sandbox`'s sample projects and data.
+# `just sandbox`'s sample projects and data, and `just paseo-sandbox`'s.
 /.sandbox/
 /.sandbox-*

@@ -1,0 +1,118 @@
+import type { PluginAgentSnapshot } from "@getpaseo/plugin";
+import { newMessages, openQuestions, readRead } from "../shared/inbox.ts";
+import { readProgress } from "../shared/progress.ts";
+import { readTurn } from "../shared/turn.ts";
+
+export type State = "needs" | "ready" | "working" | "failed" | "quiet";
+export const WORDS: Record<State, string> = {
+  needs: "Needs you",
+  ready: "Ready",
+  working: "Working",
+  failed: "Stopped",
+  quiet: "Quiet",
+};
+/** Paseo's own helpers and the subagents have no row. */
+export const isShown = (agent: PluginAgentSnapshot) => !agent.background && !agent.parentAgent;
+
+/** When its last turn ended, or began when it runs. */
+export function sinceOf(agent: PluginAgentSnapshot): string {
+  const turn = readTurn(agent.metadata);
+  return turn ? (turn.to ?? turn.from) : agent.lastActivityAt;
+}
+
+/** What waits for the user comes first, then what still moves, then what is done with. */
+const ORDER: readonly State[] = ["needs", "failed", "ready", "working", "quiet"];
+export const rankOf = (state: State) => ORDER.indexOf(state);
+
+/** What a session's workspace says, which the session's own snapshot leaves out. */
+export interface Around {
+  /** It waits for a permission. */
+  asks: boolean;
+  /** When the workspace came in its state. */
+  since: string | null;
+}
+
+export const runs = (agent: PluginAgentSnapshot) =>
+  agent.status === "running" || agent.status === "initializing" || agent.backgroundWork.count > 0;
+
+/** The plugin saw its question for a permission, and no answer to it. */
+export const asksHere = (agent: PluginAgentSnapshot) =>
+  agent.status === "running" && Boolean(readTurn(agent.metadata)?.asks?.length);
+
+/** One rule for every surface; the first that holds wins. A long command is never "needs you". */
+export function stateOf(agent: PluginAgentSnapshot, asks: boolean): State {
+  if (asks && agent.status === "running") return "needs";
+  if (agent.status === "error" || agent.attentionReason === "error") return "failed";
+  // Asked during a turn too: the agent goes on with what does not depend on the answer.
+  if (openQuestions(agent.metadata).length) return "needs";
+  // A message during a turn waits to be read, as a finished session does.
+  if (newMessages(agent.metadata).length) return "ready";
+  if (runs(agent)) return "working";
+  return agent.requiresAttention ? "ready" : "quiet";
+}
+
+/** When each thing that waits for the user came. */
+const timesOf = (agent: PluginAgentSnapshot, { asks, since }: Around) =>
+  [
+    ...openQuestions(agent.metadata).map((question) => question.at),
+    ...newMessages(agent.metadata).map((message) => message.at),
+    // Paseo clears its own mark only when the chat is seen, and a session can open on its overview.
+    ...(asks || agent.requiresAttention
+      ? [since ?? readTurn(agent.metadata)?.to ?? agent.updatedAt]
+      : []),
+  ].map((time) => Date.parse(time));
+
+/** Something waits for the user, and they did not open the session since. */
+export function unchecked(agent: PluginAgentSnapshot, around: Around): boolean {
+  const { checked } = readRead(agent.metadata);
+  return timesOf(agent, around).some((time) => !checked || time > Date.parse(checked));
+}
+
+/** Now, for all that waits: the clock of a device can be behind the host's. */
+export const checkedAt = (agent: PluginAgentSnapshot, around: Around, now: number) =>
+  new Date(Math.max(now, ...timesOf(agent, around))).toISOString();
+
+export interface Lines {
+  state: State;
+  title: string;
+  now: string;
+  /** False while the agent said nothing yet, so the words are Paseo's. */
+  said: boolean;
+  done: number;
+  total: number;
+}
+
+export function linesOf(agent: PluginAgentSnapshot, asks: boolean): Lines {
+  const state = stateOf(agent, asks);
+  const { title, now, tasks = [], done = 0 } = readProgress(agent.metadata);
+  const rest = {
+    needs: "Waits for you",
+    ready: "Finished",
+    working: "Working",
+    failed: "Stopped with an error",
+    quiet: "No news",
+  };
+  const news = {
+    needs: asks ? "Asks for your permission" : openQuestions(agent.metadata)[0]?.question,
+    ready: newMessages(agent.metadata)[0]?.about ?? now,
+    working: now,
+    failed: undefined,
+    quiet: now,
+  };
+  return {
+    state,
+    title: title ?? agent.title ?? "New session",
+    now: news[state] ?? rest[state],
+    said: Boolean(title),
+    done,
+    total: tasks.length,
+  };
+}
+
+export function age(since: string, now: number): string {
+  const minutes = Math.floor((now - Date.parse(since)) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h`;
+  return `${Math.floor(minutes / 60 / 24)}d`;
+}

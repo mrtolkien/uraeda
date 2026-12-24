@@ -11,7 +11,7 @@ You write a short proposal. An agent investigates it in depth, comes back with t
 you can answer, then with a complete spec to approve. Then it plans, implements, and opens a pull
 request. Every step is a plain text file, committed to git, and you answer whenever you have time.
 
-Uraeda has two parts, the second optional:
+Uraeda has three parts, the last two optional:
 
 - **A workflow**, shipped as an [agent skill](skills/uraeda/SKILL.md), with templates and a
   filled-in example. It works with any agent that reads
@@ -19,9 +19,11 @@ Uraeda has two parts, the second optional:
 - **`ura`**, a small command-line tool that checks the workflow's files, says what is next and on
   which model, and serves pages to answer questions and review specs on, from your phone too. It
   never commits, branches, or makes a worktree: agents do.
+- **A plugin for [Paseo](https://paseo.sh)**, an app that runs agents: comments inside a reply, an
+  inbox to answer during a turn, and an overview of each feature. It is new, and will change.
 
 Uraeda runs no agent itself. Your agents run where you already run them: a terminal, or a session
-host like T3 Code.
+host like Paseo or T3 Code.
 
 > [!WARNING]
 >
@@ -128,6 +130,7 @@ Then, in your repository:
 - [The skill](skills/uraeda/SKILL.md) and [the example project](skills/uraeda/assets/example/specs/)
 - [INSTALL.md](INSTALL.md): every way to install
 - [The `ura` CLI](docs/cli.md): its commands, `ura serve`'s pages, and your notes on your phone
+- [The Paseo plugin](docs/paseo.md): its sidebar, inbox, comments, and overview
 - [The `specs/` folder](docs/specs-folder.md): its files, features, and changes
 - [CONTRIBUTING.md](CONTRIBUTING.md): building Uraeda
 
@@ -144,7 +147,8 @@ Then, in your repository:
 
 The skill came first, then `ura`, then a web UI that ran the agents' sessions, which became a native
 app over a server inside `ura`. Version 3 drops the app and the server: Uraeda is a workflow and a
-small `ura`, and other people's tools run the agents and hold the notes. The last release with the
+small `ura`, and other people's tools run the agents and hold the notes. The Paseo plugin is where
+its views go next, and `ura` stays until the plugin does all of its work. The last release with the
 app is [v2.1.0](https://github.com/mrtolkien/uraeda/releases/tag/v2.1.0).
 
 ## License

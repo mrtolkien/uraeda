@@ -4,8 +4,8 @@ Uraeda is a git-driven, asynchronous development workflow for coding agents. Hum
 answer questions, and approve specs. Agents investigate, ask, and write specs, plans, and code, and
 every step is checkpointed as plain text in git. The project is an early proof of concept: the
 workflow ships as an agent skill, with `ura`, a small command-line tool that checks its files, says
-what is next, and serves pages to answer and review on. Other people's tools run the agents and hold
-the human's notes.
+what is next, and serves pages to answer and review on, and a plugin for the app Paseo, which takes
+over from `ura`'s pages bit by bit. Other people's tools run the agents and hold the human's notes.
 
 It works like an asynchronous [superpowers](https://github.com/obra/superpowers), with
 [Spec Kit](https://github.com/github/spec-kit)'s file names where they fit: a capable agent does the
@@ -39,12 +39,12 @@ editing it.
   file. `skills/uraeda/assets/example/notes/` is the example of the human's notes.
 - `README.md`: user-facing, for people discovering the project. It describes what Uraeda is and
   links into the skill and the example, with a quick install. Every way to install is in
-  `INSTALL.md`, the reference for users (the `ura` CLI and its pages, the `specs/` folder) in
-  `docs/`, and building, testing, and releasing in `CONTRIBUTING.md`. The
+  `INSTALL.md`, the reference for users (the `ura` CLI and its pages, the Paseo plugin, the `specs/`
+  folder) in `docs/`, and building, testing, and releasing in `CONTRIBUTING.md`. The
   [documentation guide](specs/guides/documentation.md) says what goes where: update the page a
   change makes wrong.
-- `specs/guides/`: how testing, statuses, and the documentation are meant to work. Read the one for
-  the area you touch.
+- `specs/ui/`: how the plugin's views look, move, and speak. `specs/guides/`: how testing, statuses,
+  and the documentation are meant to work. Read the one for the area you touch.
 - `specs/decisions/`: the boundaries the human set, each in their own words, with a case each rule
   settles. Short enough to read all of them before any work.
 - What is being worked on, the inbox, and proposals not started yet are in the human's notes,
@@ -73,6 +73,10 @@ editing it.
   - `cli/` (`uraeda-cli`): the `ura` binary
   - `xtask/` (`uraeda-xtask`): the repository's own tools: the start of a release, `just release`,
     and the tests of the toolchain's configuration
+- `paseo/`: the plugin for the app Paseo, in TypeScript, which shares nothing with `crates/`:
+  `client/` draws the views, `server/` runs in Paseo, `shared/` defines what is stored, `samples/`
+  plays made-up sessions, and `tests/` run on Node. Read [its guide](specs/ui/paseo.md) before
+  changing a view.
 - `benchmarks/`: the benchmark's suites, cases, simulated human, and each run's record, scores, and
   specs. Their runner is gone, and waits for a new one (see its [README](benchmarks/README.md))
 - `fixtures/`: workflow files the tests and the sandbox share, some broken on purpose
@@ -97,10 +101,11 @@ a path from the repository root (`/src/...`). Humans may also write wikilinks (`
   `just`, and other pinned tools are missing. The toolchain is Rust 1.100.0 (`rust-toolchain.toml`).
 - Every check and build is a recipe of the `justfile`, `nix develop -c just <recipe>`, and `just`
   lists them: `just task <crates>` after a task, `just check` after a merge, `just ready` for the
-  full pass, `just fmt` to format, `just specs` to check `specs/` and the skill's example. The
-  repository holds no Node, pnpm, or Vite+: a check that needs one is wrong. A commit is formatted
-  by the hook of `.githooks/`, turned on once in a clone with `git config core.hooksPath .githooks`:
-  it formats the staged text alone, and stops a commit whose file staged in part is not formatted.
+  full pass, `just paseo` for the plugin, `just fmt` to format, `just specs` to check `specs/` and
+  the skill's example. Only the plugin's checks need Node: any other that needs it, pnpm, or Vite+
+  is wrong. A commit is formatted by the hook of `.githooks/`, turned on once in a clone with
+  `git config core.hooksPath .githooks`: it formats the staged text alone, and stops a commit whose
+  file staged in part is not formatted.
 - In a new worktree, the dev shell clones the `target/` of the closest checkout once, the feature's
   worktree for a task's, so the first build compiles only the workspace's crates: see
   `scripts/worktree-seed.sh`. `du` counts the clone's shared blocks; `btrfs filesystem du` does not.
@@ -110,6 +115,11 @@ a path from the repository root (`/src/...`). Humans may also write wikilinks (`
   `just sandbox --reset` rebuilds it, and it never reads the human's projects or settings.
   `--port 0` takes a free port, and `--folder DIR` puts it elsewhere. Every page is reviewed on it,
   at a desk's width and a phone's. Stop a sandbox you started by its process id.
+- **To review a change to the plugin, run `nix develop -c just paseo-sandbox`**: a Paseo of its own
+  at http://127.0.0.1:4430, with the plugin of the checkout and 20 made-up sessions, one for each
+  state and kind. `--port 0` and `--folder DIR` start another beside it, and
+  `paseo --home .sandbox-paseo/home plugin reload uraeda` takes a change. Never install a build of
+  yours in the human's Paseo.
 - Every test and sandbox recipe, and whatever `hidden-display` runs, goes through
   `scripts/isolated.sh`: its data, configuration, cache, and state folders are temporary, and the
   run fails when it wrote in the person's `uraeda` folders (ruling R356).

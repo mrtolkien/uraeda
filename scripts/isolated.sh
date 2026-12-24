@@ -63,6 +63,8 @@ fi
 
 parent=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}
 run=$(mktemp -d "$parent/uraeda-run-XXXXXX")
+# On a Mac, `/tmp` is a link, and git answers with the real path.
+run=$(cd "$run" && pwd -P)
 trap 'rm -rf "$run"' EXIT
 mkdir "$run/tmp" "$run/data" "$run/config" "$run/cache" "$run/state"
 

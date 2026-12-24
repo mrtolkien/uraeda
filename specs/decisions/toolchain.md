@@ -13,9 +13,10 @@ recipe runs when.
   shell. _So:_ a feature that adds a tool adds its check to `ready` in the same branch. The linter
   of the GitHub workflows joined `just lint` that way.
 - Every check and build is a recipe of the [`justfile`](/justfile), run in the Nix dev shell, where
-  every tool is pinned. None needs Node, pnpm, or Vite+. _So:_ the pages' JavaScript and the
-  Obsidian plugin are plain files with no build step, and a lint configuration that exists only as
-  an npm package is not installed.
+  every tool is pinned. Only the checks of the plugin for Paseo, in `paseo/`, need Node. _So:_ its
+  types and its tests have a recipe of their own, on the npm packages its lock file pins, and a task
+  on `ura` installs none of them. The pages' JavaScript and the Obsidian plugin stay plain files
+  with no build step.
 - The full check runs once for a feature or a change, at its end, before the push. It leaves out the
   checks of replaced code that the approved plan leaves out. While building, an agent runs only the
   checks of what it touched. _So:_ after a group of tasks merges, a build check runs in the
@@ -25,9 +26,9 @@ recipe runs when.
 
 Agents check their own work, and one command they cannot forget a part of keeps them honest. The
 full check is slow: after every task, it adds hours to a feature and proves little. A task's own
-checks answer in time to be useful, and the full one guards the push. The product is Rust, not a
-JavaScript program. So `just` over Cargo is enough, and a new worktree needs no install. History:
-[Fix testing](../done/2026-10-19-fix-testing.md).
+checks answer in time to be useful, and the full one guards the push. `ura` is Rust, so `just` over
+Cargo is enough for it, and a new worktree needs no install. Paseo's plugins are TypeScript, whose
+types only Node checks. History: [Fix testing](../done/2026-10-19-fix-testing.md).
 
 ## Alternatives considered
 
@@ -38,5 +39,5 @@ JavaScript program. So `just` over Cargo is enough, and a new worktree needs no 
 ## Applies to
 
 - [`justfile`](/justfile), [`flake.nix`](/flake.nix), [`rust-toolchain.toml`](/rust-toolchain.toml),
-  [`scripts/`](/scripts/), [`.github/workflows/`](/.github/workflows/), and every feature that adds
-  a crate, a tool, or a check
+  [`scripts/`](/scripts/), `paseo/`, [`.github/workflows/`](/.github/workflows/), and every feature
+  that adds a crate, a tool, or a check

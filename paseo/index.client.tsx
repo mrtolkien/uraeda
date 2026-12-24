@@ -1,0 +1,141 @@
+import type { PluginClientContext } from "@getpaseo/plugin/client";
+import { CommentChips } from "./client/chips.tsx";
+import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
+import { FirstTab } from "./client/first-tab.tsx";
+import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
+import { Overview, ProgressPill } from "./client/overview.tsx";
+import { PALETTES } from "./client/palettes.ts";
+import { commentOnSelection, Reply, replySchema } from "./client/reply.tsx";
+import { SentComments } from "./client/sent.tsx";
+import { settleOpen } from "./client/settle.ts";
+import { Sessions } from "./client/sidebar.tsx";
+import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
+import { hello } from "./shared/hello.ts";
+import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
+import { TOOL } from "./shared/progress.ts";
+
+export default function contribute(client: PluginClientContext) {
+  client.rpc(hello, {}).catch((error) => console.error("The plugin was not greeted", error));
+  client.addSidebarView({ id: "sessions", title: "Uraeda", Component: Sessions });
+  client.addAgentPanel({
+    id: "overview",
+    title: "Overview",
+    icon: "ListChecks",
+    locations: ["workspace", "explorer"],
+    minWidth: 340,
+    Component: Overview,
+  });
+  client.addWorkspacePanel({
+    id: "diagram",
+    title: "Diagram",
+    icon: "Workflow",
+    params: diagramParams,
+    identity: ({ source }) => source,
+    Component: DiagramPanel,
+  });
+  for (const { status: _, ...theme } of PALETTES) client.addTheme(theme);
+
+  drawTimeline(client);
+  client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
+  client.addComposerPillItem({ id: "progress", title: "Progress", Component: ProgressPill });
+  client.addComposerPillItem({ id: "inbox", title: "Inbox", Component: InboxPill });
+  client.addAttachmentSource(comments);
+  client.addComposerPillItem({ id: "comments", title: "Your comment", Component: CommentChips });
+  client.addAction({
+    id: "comment",
+    title: "Comment on the selected words",
+    icon: "MessageSquarePlus",
+    context: "global",
+    run: () => void commentOnSelection(),
+  });
+  client.addKeybinding({ action: "comment", combo: "Mod+Shift+L" });
+  client.addAction({
+    id: "settle",
+    title: "Settle the session, or take it back",
+    icon: "Check",
+    context: "workspace",
+    run: (context) => void settleOpen(context),
+  });
+  client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
+  client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
+  return () => {};
+}
+
+/** The rows of the chat that the plugin draws in place of Paseo's. */
+function drawTimeline(client: PluginClientContext) {
+  client.addTimelineTransformer({
+    id: "reply",
+    query: { itemType: "assistant_message" },
+    transform: ({ item, phase }) => ({
+      items: [
+        {
+          type: "plugin",
+          kind: "reply",
+          version: 1,
+          data: { text: item.text, phase, id: item.messageId ?? "" },
+        },
+      ],
+    }),
+  });
+  client.addTimelineRenderer({ kind: "reply", version: 1, schema: replySchema, Component: Reply });
+
+  client.addTimelineTransformer({
+    id: "sent-comments",
+    query: { itemType: "user_message" },
+    transform({ item }) {
+      const data = readMessage(item.text);
+      return data ? { items: [{ type: "plugin", kind: SENT, version: 1, data }] } : undefined;
+    },
+  });
+  client.addTimelineRenderer({
+    kind: SENT,
+    version: 1,
+    schema: sentSchema,
+    Component: SentComments,
+  });
+
+  // The sidebar and the overview show it: the chat does not repeat it.
+  client.addTimelineTransformer({
+    id: "progress-call",
+    query: { itemType: "tool_call" },
+    transform: ({ item }) =>
+      item.name.endsWith(TOOL) || item.name.endsWith(CLOSE_TOOL) ? { items: [] } : undefined,
+  });
+
+  // The tool's own row becomes the message, where it was said.
+  client.addTimelineTransformer({
+    id: "user-message",
+    query: { itemType: "tool_call" },
+    transform({ item }) {
+      if (!item.name.endsWith(MESSAGE_TOOL) || item.detail.type !== "unknown") return undefined;
+      const { data } = messageInput.safeParse(item.detail.input);
+      return data
+        ? { items: [{ type: "plugin", kind: "user-message", version: 1, data }] }
+        : undefined;
+    },
+  });
+  client.addTimelineRenderer({
+    kind: "user-message",
+    version: 1,
+    schema: messageInput,
+    Component: MessageCard,
+  });
+
+  client.addTimelineTransformer({
+    id: "user-question",
+    query: { itemType: "tool_call" },
+    transform({ item }) {
+      if (!item.name.endsWith(ASK_TOOL) || item.detail.type !== "unknown") return undefined;
+      const { data } = askInput.safeParse(item.detail.input);
+      return data
+        ? { items: [{ type: "plugin", kind: "user-question", version: 1, data }] }
+        : undefined;
+    },
+  });
+  client.addTimelineRenderer({
+    kind: "user-question",
+    version: 1,
+    schema: askInput,
+    Component: QuestionCard,
+  });
+}
