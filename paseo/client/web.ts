@@ -10,13 +10,15 @@ interface Box {
   width: number;
   height: number;
 }
-interface PageNode {
+export interface PageNode {
   closest(selector: string): PageNode | null;
   contains(other: unknown): boolean;
   querySelectorAll(selector: string): ArrayLike<PageNode>;
   getBoundingClientRect(): Box;
   getAttribute(name: string): string | null;
   scrollIntoView(options: object): void;
+  prepend(node: PageNode): void;
+  setAttribute(name: string, value: string): void;
   dispatchEvent(event: object): void;
   addEventListener(name: string, listener: (event: PageEvent) => void, options?: object): void;
   removeEventListener(name: string, listener: (event: PageEvent) => void, options?: object): void;
@@ -86,6 +88,10 @@ interface Page {
   KeyboardEvent: new (name: string, options: object) => object;
   Event: new (name: string) => object;
   WheelEvent: new (name: string, options: object) => object;
+  MutationObserver: new (changed: () => void) => {
+    observe(node: PageNode, what: object): void;
+    disconnect(): void;
+  };
   ResizeObserver: new (sized: () => void) => { observe(node: PageNode): void; disconnect(): void };
   getComputedStyle(node: PageNode): { overflowY: string };
   document: PageNode & {
@@ -96,10 +102,10 @@ interface Page {
   getSelection(): Selection | null;
   localStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
 }
-const page = Platform.OS === "web" ? (globalThis as unknown as Page) : null;
+export const page = Platform.OS === "web" ? (globalThis as unknown as Page) : null;
 
-const CHIP = '[data-testid="composer-plugin-resource-attachment-pill"]';
-const TRAY = '[data-testid="composer-attachment-tray"]';
+export const CHIP = '[data-testid="composer-plugin-resource-attachment-pill"]';
+export const TRAY = '[data-testid="composer-attachment-tray"]';
 const LIST = '[data-testid="attachment-list"]';
 
 /**
@@ -136,8 +142,8 @@ export function watchChips(
   return () => page.document.removeEventListener("click", press, { capture: true });
 }
 
-const BOX = "textarea[data-composer-input]";
-const COMPOSER = '[data-testid="message-input-root"]';
+export const BOX = "textarea[data-composer-input]";
+export const COMPOSER = '[data-testid="message-input-root"]';
 const LINE = '[data-testid="attachment-line"]';
 const IMAGE = '[data-testid="composer-image-attachment-pill"]';
 /** How long Paseo takes at most to show a pasted picture above the words. */
