@@ -4,6 +4,16 @@ import { CODE, type Palette, washOf } from "./palettes.ts";
 /** How much of its own colour a card on a pane has, and a row under the pointer or open. */
 export const CARD = 0.6;
 export const ROW = 0.75;
+/**
+ * How much of the words' colour a row of the sidebar has under the pointer or open. A session that
+ * works lies on a card, which has some at rest already: the rest is added, and no row is brighter.
+ */
+export const LIFT = { over: 0.05, open: 0.09 };
+export const SESSION = { rest: 0.05, over: 0.03, open: 0.04 };
+/** How much white the words of a part that failed take on a dark theme, to be read on that card. */
+export const PALER = 0.28;
+/** The second line of that card at rest, on a dark theme. */
+export const FAINT = 0.85;
 /** A pill floats over the words of a chat: it hides them, and lets their shade through. */
 export const PILLS = 0.8;
 /** The light that lies across the top left of a pane, in white. */

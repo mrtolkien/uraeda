@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { BLURS } from "../client/blurs.ts";
 import { channels, type Channels, contrast, over } from "../client/color.ts";
 import { FONTS } from "../client/fonts.ts";
-import { PILLS, tintOf, tooFaint } from "../client/glass.ts";
+import { FAINT, PALER, PILLS, SESSION, sheenOf, tintOf, tooFaint } from "../client/glass.ts";
 import { PALETTES } from "../client/palettes.ts";
 import { answerWalls } from "../server/wallpaper.ts";
 import type { Paseo } from "../server/store.ts";
@@ -32,6 +32,31 @@ for (const palette of PALETTES) {
       const tint = tintOf(palette, colors);
       deepEqual(tooFaint(palette, colors, tint), [], name);
       ok(tint < 1, `the ${name} picture is seen through the glass: ${tint}`);
+    }
+  });
+
+  test(`${palette.name}: a session that works can be read on its card`, () => {
+    const { appearance, colors, lit, status } = palette;
+    const at = (color: string) => channels(color) as Channels;
+    const dark = appearance === "dark";
+    // As `failedInk` does.
+    const red = at(status.failed);
+    const failed = dark ? over([255, 255, 255], PALER, red) : red.map((part) => part * 0.66);
+    const panes = [spots, ...Object.values(PICTURES)].flatMap((picture) =>
+      picture.map((spot) => over(at(lit.glass), tintOf(palette, picture), at(spot))),
+    );
+    for (const glass of panes.flatMap((pane) => [
+      pane,
+      over([255, 255, 255], sheenOf(palette), pane),
+    ])) {
+      const rest = over(at(colors.foreground), SESSION.rest, glass);
+      const second = over(at(colors.mutedForeground), dark ? FAINT : 1, rest);
+      ok(contrast(second, rest) >= 4.5, `its second line: ${contrast(second, rest)}`);
+      for (const more of [0, SESSION.over, SESSION.open]) {
+        const card = over(at(colors.foreground), more, rest);
+        for (const words of [at(colors.mutedForeground), failed])
+          ok(contrast(words, card) >= 4.5, `${words} at ${more}: ${contrast(words, card)}`);
+      }
     }
   });
 

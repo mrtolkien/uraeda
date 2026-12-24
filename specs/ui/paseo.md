@@ -130,7 +130,14 @@ the last reply.
   bottom of the sidebar, with the logo of their project", in the order of the projects, "but without
   the huge padding and bar". They are drawn muted, and lower than the others. Icons there "are
   distracting": "one icon per group", the logo beside its first session. A line names them,
-  "Working", as one names the settled, and folds them too: it alone carries the blue dot.
+  "Working", as one names the settled, and folds them too: it alone carries the blue dot, and their
+  count.
+- That list was "hard to read" while nothing stood between its rows: "each session should be
+  separated from the others, the pane shouldn't be per-project". Each one is a card with a faint
+  ground, and a wider gap parts the projects. "Make the card start after the 'icon column'": in it,
+  the logo would be the first session's alone, and beside the cards it names them all. Under a muted
+  title, what it does is smaller, and at rest on a dark theme fainter. Its platform, its severity,
+  its parts, and its bar stay: "I like stuff like this".
 - No row of the sidebar says how long ago something happened: "it's clutter".
 - A session that is written and not sent has a row, "like a workspace that hasn't started yet, and
   to which I could navigate, and which would stay as-is": its words, its project, and its model come
@@ -160,6 +167,10 @@ the last reply.
 - **A remark on a picture has a place.** "I want to be able to write a note _at a location_, with
   X/Y. I don't care about drawing": a press on the picture opens the field there, and there is no
   tool to choose. "Tapping should put a note at the X/Y location. Dragging should do the box".
+- **A picture opens ready for notes.** "I'd like it to be the default mode ... I don't want two
+  clicks": a picture of the chat, the message box, a report, or a tab has no button to find first,
+  and with nothing written it closes as easily as a view. All the notes stand on the right, "I liked
+  seeing all comments". A picture is "never zoom over 100% by default".
 - **The keys are the message box's.** "Enter should comment, CMD + Enter should send. Shift + Enter
   for line jumps like the normal composer."
 - **A question can be answered days later, with nothing else open.** "I want context, pros and cons,

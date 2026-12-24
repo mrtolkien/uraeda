@@ -1,16 +1,18 @@
 import { ScrollView, useToast } from "@getpaseo/plugin/client/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Image,
+  PixelRatio,
   Pressable,
   type ScrollView as Scroller,
   useWindowDimensions,
   View,
 } from "react-native";
-import { annotate } from "./annotate.tsx";
-import { Button, IconButton } from "./controls.tsx";
+import { IconButton } from "./controls.tsx";
+import { type Job, jobOf } from "./jobs.ts";
 import { accentInk, type Press, type Theme } from "./look.ts";
-import { shapeOf } from "./picture.ts";
+import { Editor } from "./notes-view.tsx";
+import { shapeOf, sizeOf } from "./picture.ts";
 import { type Props, useFile } from "./report.tsx";
 import { Sheet } from "./sheet.tsx";
 import { annotates } from "./web-annotate.ts";
@@ -21,7 +23,10 @@ const NARROWEST = 64;
 const WIDEST = 190;
 const GAP = 8;
 
-/** The pictures in one line of small ones, which scrolls. A press shows one large. */
+/**
+ * The pictures in one line of small ones, which scrolls. A press shows one large, ready for notes
+ * where they can be written.
+ */
 export function Strip({ names, ...props }: Props & { names: readonly string[] }) {
   const { theme, compact } = props;
   const [at, setAt] = useState<number | null>(null);
@@ -74,15 +79,21 @@ export function Strip({ names, ...props }: Props & { names: readonly string[] })
           press={() => move(1)}
         />
       ) : null}
-      <Sheet
-        title={names.length > 1 && at !== null ? `Picture ${at + 1} of ${names.length}` : "Picture"}
-        open={at !== null}
-        close={() => setAt(null)}
-      >
-        {at === null ? null : (
-          <Large {...props} names={names} at={at} go={setAt} leave={() => setAt(null)} />
-        )}
-      </Sheet>
+      {annotates ? (
+        at === null ? null : (
+          <Marked {...props} names={names} at={at} go={setAt} leave={() => setAt(null)} />
+        )
+      ) : (
+        <Sheet
+          title={
+            names.length > 1 && at !== null ? `Picture ${at + 1} of ${names.length}` : "Picture"
+          }
+          open={at !== null}
+          close={() => setAt(null)}
+        >
+          {at === null ? null : <Large {...props} names={names} at={at} go={setAt} />}
+        </Sheet>
+      )}
     </View>
   );
 }
@@ -140,39 +151,80 @@ function Thumbnail({
   );
 }
 
+interface Shown extends Props {
+  names: readonly string[];
+  at: number;
+  go(at: number): void;
+}
+
+/** One picture over the page, with its notes. The one before stays until the next is read. */
+function Marked({ agentId, theme, compact, names, at, go, leave }: Shown & { leave(): void }) {
+  const uri = useFile(agentId, names[at]!);
+  const [shown, setShown] = useState<{ job: Job; at: number } | null>(null);
+  const toast = useToast();
+  const failed = useRef(() => {});
+  failed.current = () => {
+    toast.error("The picture cannot be shown.");
+    leave();
+  };
+  useEffect(() => {
+    if (!uri) return undefined;
+    let left = false;
+    jobOf(uri, () => agentId).then(
+      (job) => left || setShown({ job, at }),
+      () => left || failed.current(),
+    );
+    return () => void (left = true);
+  }, [agentId, at, uri]);
+  if (!shown) return null;
+  const many = names.length;
+  return (
+    <Editor
+      key={shown.job.id}
+      job={shown.job}
+      theme={theme}
+      compact={compact}
+      others={{ at: shown.at, many, go: (by) => go((shown.at + many + by) % many) }}
+      leave={leave}
+    />
+  );
+}
+
 /** On a phone, the sheet opens on this part of the window, and has its head and the arrows too. */
 const SHEET = { part: 0.65, rest: 180 };
 
 /** One picture, whole, in the room of the window. */
-function Large({
-  agentId,
-  theme,
-  compact,
-  names,
-  at,
-  go,
-  leave,
-}: Props & { names: readonly string[]; at: number; go(at: number): void; leave(): void }) {
+function Large({ agentId, theme, compact, names, at, go }: Shown) {
   const { height } = useWindowDimensions();
   const uri = useFile(agentId, names[at]!);
   const many = names.length;
-  const toast = useToast();
-  const mark = async (picture: string) => {
-    try {
-      await annotate(agentId, picture, { leave });
-    } catch {
-      toast.error("This picture cannot be drawn on.");
-    }
-  };
+  const [pixels, setPixels] = useState<{ uri: string; width: number; height: number } | null>(null);
+  // Never over 100%, where each of its pixels is one of the screen.
+  const most =
+    pixels?.uri === uri && pixels?.width && pixels.height
+      ? {
+          maxWidth: pixels.width / PixelRatio.get(),
+          maxHeight: pixels.height / PixelRatio.get(),
+        }
+      : { opacity: 0 };
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ height: compact ? height * SHEET.part - SHEET.rest : height * 0.62 }}>
+      <View
+        style={{
+          height: compact ? height * SHEET.part - SHEET.rest : height * 0.62,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         {uri ? (
           <Image
             accessibilityLabel={`Picture ${at + 1}`}
             source={{ uri }}
             resizeMode="contain"
-            style={{ width: "100%", height: "100%" }}
+            onLoad={(event) =>
+              sizeOf(event, uri, (width, tall) => setPixels({ uri, width, height: tall }))
+            }
+            style={{ width: "100%", height: "100%", ...most }}
           />
         ) : null}
       </View>
@@ -185,15 +237,6 @@ function Large({
             label="The picture before"
             theme={theme}
             onPress={() => go((at + many - 1) % many)}
-          />
-        ) : null}
-        {uri && annotates ? (
-          <Button
-            icon="Highlighter"
-            label="Annotate"
-            theme={theme}
-            tall={compact}
-            onPress={() => void mark(uri)}
           />
         ) : null}
         {many > 1 ? (
