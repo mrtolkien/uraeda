@@ -157,6 +157,12 @@ type Target = AgentRef | { id: string; key: string; draft: Draft };
 /** The sessions and the drafts that each project shows, from the top. */
 type Walk = Map<string, readonly Stop<Target>[]>;
 
+/** A phone's app has no such action, and Paseo throws on an unknown one, even when it is disabled. */
+const useDraftKey = keepsDrafts
+  ? (start: () => void, scope: ReturnType<typeof useActionScope>) =>
+      useActionHandler("draft", start, { scope })
+  : () => {};
+
 /** The shortcuts that go from one session to another, while the sidebar is there. */
 function useWalk(view: Props, groups: readonly Group[], drafts: Drafts): Walk {
   const [walk] = useState<Walk>(() => new Map());
@@ -181,7 +187,7 @@ function useWalk(view: Props, groups: readonly Group[], drafts: Drafts): Walk {
       )(),
     ),
   );
-  useActionHandler("draft", drafts.next, { scope, enabled: keepsDrafts });
+  useDraftKey(drafts.next, scope);
   useActionHandler("unread", go(firstUnread), { scope });
   useActionHandler(
     "next",
