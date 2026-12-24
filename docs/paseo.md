@@ -93,10 +93,12 @@ name away. Paseo's own app on a phone does not name them.
 
 **Press "Annotate" on a picture that is shown large to draw on it**: one of the chat, of the message
 box, of a file, or of a report. Draw a box, an arrow, or a line, or press on a point: each mark gets
-a number, and a short note of yours. ⌘↵ puts the picture with its marks in the message box, with the
-numbered notes under your words. A picture that was in the message box already is replaced, and
-until the app starts again you can open it once more to change its marks. In a browser on a phone,
-you draw with a finger. Paseo's own app on a phone cannot draw on a picture, and has no such button.
+a number, and a short note of yours. "Add to message" puts the picture with its marks in the message
+box, with the numbered notes under your words, and ⌘Enter sends it at once. In a note, Enter and Esc
+give you back the picture, and what you wrote stays. A picture that was in the message box already
+is replaced, and until the app starts again you can open it once more to change its marks. In a
+browser on a phone, you draw with a finger. Paseo's own app on a phone cannot draw on a picture, and
+has no such button.
 
 In a reply, a Mermaid block is drawn as a diagram, a file name shows its lines under the pointer,
 and a shell block can run in a terminal.

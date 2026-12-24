@@ -7,10 +7,19 @@ export function marksFor(had: number, many: number, before: string): string {
   return `${before && !/\s$/.test(before) ? " " : ""}${marks} `;
 }
 
-/** The words once a picture is taken out: its mark goes, and those after it count one less. */
+/** What says that the notes of a picture that was drawn on follow, one on each line. */
+export const MARKED = "with my numbered marks:";
+const notesOf = (place: number) =>
+  new RegExp(`\\s*\\[Image ${place}\\] ${MARKED}(?:\\n\\d+\\. .*)*\\s*`, "g");
+
+/** The words once a picture is taken out: its marks and notes go, and those after it count one less. */
 export const withoutImage = (words: string, place: number) =>
-  words.replace(/\[Image (\d+)\] ?/g, (mark, digits: string) => {
-    const own = Number(digits);
-    if (own === place) return "";
-    return own > place ? mark.replace(digits, String(own - 1)) : mark;
-  });
+  words
+    .replace(notesOf(place), (notes: string, at: number) =>
+      at > 0 && at + notes.length < words.length ? "\n\n" : "",
+    )
+    .replace(/\[Image (\d+)\] ?/g, (mark, digits: string) => {
+      const own = Number(digits);
+      if (own === place) return "";
+      return own > place ? mark.replace(digits, String(own - 1)) : mark;
+    });

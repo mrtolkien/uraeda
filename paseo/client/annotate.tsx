@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Button, Growing, IconButton } from "./controls.tsx";
+import { Button, commentKeys, Growing, IconButton } from "./controls.tsx";
 import { accentInk, inkColor, type Press, size, type Theme, thin, type } from "./look.ts";
 import { inside, type Mark, markOf, notesIn, type Point, type Tool } from "./marks-drawn.ts";
 import {
@@ -22,19 +22,23 @@ import {
   holdPointer,
   keepKeys,
   type Keys,
+  leaveNote,
   nearest,
   type Picture,
   pointOn,
   putInBox,
   readPicture,
   sameBytes,
+  sendAfter,
   type Shown,
+  toPage,
   underWindow,
   watchPictures,
   withMarks,
   wordsIn,
   workspaceShown,
 } from "./web-annotate.ts";
+import { hasKeyboard } from "./web.ts";
 import { boxOf } from "./web-dock.ts";
 
 interface Job {
@@ -163,16 +167,17 @@ function useMarks(had: Made | null) {
   };
 }
 
-/** ⌘↵ finishes and ⌘Z takes the last mark back, wherever the focus is in the editor. */
+/** ⌘↵ sends and ⌘Z takes the last mark back. A note has its own ↵ and Esc: see `commentKeys`. */
 function useKeys(
   page: React.RefObject<View | null>,
   marks: readonly Mark[],
-  { finish, undo, leave }: { finish(): Promise<void>; undo(): void; leave: (() => void) | null },
+  { send, undo, leave }: { send(): void; undo(): void; leave: (() => void) | null },
 ) {
   const keys = (event: Keys) => {
+    if (event.inField && (event.key === "Enter" || event.key === "Escape")) return;
     if (event.key === "Escape" && leave) leave();
     else if (!event.metaKey && !event.ctrlKey) return;
-    else if (event.key === "Enter") void finish();
+    else if (event.key === "Enter") send();
     // In the words of a note, it takes back what was typed.
     else if (event.key === "z" && !event.inWords) undo();
     else return;
@@ -186,8 +191,15 @@ function useKeys(
   useEffect(() => keepKeys(page.current), [page, marks]);
 }
 
+/** Marks that are in the picture itself keep their numbers and their notes. */
+function numbered({ place, marked, had }: Job, box: ReturnType<typeof boxOf>) {
+  if (had) return { first: 1, notes: had.marks.map(({ id }) => had.notes.get(id) ?? "") };
+  const noted = place === null ? null : notesIn(wordsIn(box), place);
+  return noted ?? { first: marked + 1, notes: [] };
+}
+
 function Editor({
-  job: { picture, place, marked, had },
+  job,
   home,
   theme,
   compact,
@@ -197,14 +209,10 @@ function Editor({
   theme: Theme;
   compact: boolean;
 }) {
+  const { picture, place, had } = job;
   const work = useMarks(had);
   const { marks, notes } = work;
-  // Marks that are in the picture itself keep their numbers and their notes.
-  const [old] = useState(() => {
-    if (had) return { first: 1, notes: had.marks.map(({ id }) => had.notes.get(id) ?? "") };
-    const noted = place === null ? null : notesIn(wordsIn(boxOf(home.current)), place);
-    return noted ?? { first: marked + 1, notes: [] };
-  });
+  const [old] = useState(() => numbered(job, boxOf(home.current)));
   const first = had ? 1 : old.first + old.notes.length;
   const [tool, setTool] = useState<Tool>("box");
   const [active, setActive] = useState<number | null>(null);
@@ -214,11 +222,10 @@ function Editor({
   const page = useRef<View>(null);
   const leave = () => {
     if (busy) return;
-    if (work.changed && marks.length && !leaving) return setLeaving(true);
-    if (leaving) return setLeaving(false);
+    if (leaving || (work.changed && marks.length)) return setLeaving(!leaving);
     show(null);
   };
-  const finish = async () => {
+  const finish = async (sends: boolean) => {
     if (busy || !marks.length) return;
     setBusy(true);
     setWrong("");
@@ -232,16 +239,19 @@ function Editor({
       // Marks that were in the picture already cannot be taken apart.
       if (first === 1) made.push({ picture, blob, marks, notes });
       made.splice(0, made.length - KEPT);
+      const editor = page.current;
       show(null);
+      if (sends) await sendAfter(editor, box);
     } catch (error) {
       setWrong(error instanceof Error ? error.message : String(error));
       setBusy(false);
     }
   };
-  // Paseo's dialog takes Esc itself.
-  useKeys(page, marks, { finish, undo: work.undo, leave: compact ? leave : null });
+  const send = () => void finish(true);
+  // On a wide page, Paseo's dialog takes Esc: see `Over`.
+  useKeys(page, marks, { send, undo: work.undo, leave: compact ? leave : null });
   return (
-    <Over compact={compact} leave={leave}>
+    <Over compact={compact} page={page} leave={leave}>
       <View ref={page} style={{ backgroundColor: theme.colors.surface0 }}>
         <Bar
           theme={theme}
@@ -252,7 +262,8 @@ function Editor({
           leaving={leaving}
           stay={() => setLeaving(false)}
           close={leaving ? () => show(null) : leave}
-          finish={() => void finish()}
+          finish={() => void finish(false)}
+          send={send}
           off={busy || !marks.length}
         />
         <View style={{ flex: 1, minHeight: 0, flexDirection: compact ? "column" : "row" }}>
@@ -278,6 +289,8 @@ function Editor({
             setActive={setActive}
             note={work.note}
             remove={work.remove}
+            send={send}
+            leave={() => toPage(page.current)}
             wrong={wrong}
             theme={theme}
             compact={compact}
@@ -294,21 +307,25 @@ function Editor({
  */
 function Over({
   compact,
+  page,
   leave,
   children,
 }: {
   compact: boolean;
+  page: React.RefObject<View | null>;
   leave(): void;
   children: React.ReactNode;
 }) {
+  // Paseo's dialog takes Esc before a note can.
+  const escape = () => leaveNote(page.current) || leave();
   if (compact)
     return (
-      <Plain visible transparent animationType="none" onRequestClose={leave}>
+      <Plain visible transparent animationType="none" onRequestClose={escape}>
         {children}
       </Plain>
     );
   return (
-    <Modal title="Annotate the picture" open onOpenChange={(open) => (open ? undefined : leave())}>
+    <Modal title="Annotate the picture" open onOpenChange={(open) => (open ? undefined : escape())}>
       <Modal.Content scrollable={false} contentContainerStyle={{ padding: 0, gap: 0 }}>
         {children}
       </Modal.Content>
@@ -329,6 +346,7 @@ function Bar({
   stay,
   close,
   finish,
+  send,
   off,
 }: {
   theme: Theme;
@@ -340,6 +358,7 @@ function Bar({
   stay(): void;
   close(): void;
   finish(): void;
+  send(): void;
   off: boolean;
 }) {
   const { colors } = theme;
@@ -389,7 +408,14 @@ function Bar({
         <>
           {compact ? <IconButton icon="X" label="Cancel" theme={theme} onPress={close} /> : null}
           <Button
-            label={compact ? "Add" : "Add to message  ⌘↵"}
+            label="Send"
+            hint={!compact && hasKeyboard() ? "⌘↵" : undefined}
+            theme={theme}
+            off={off}
+            onPress={send}
+          />
+          <Button
+            label={compact ? "Add" : "Add to message"}
             strong
             theme={theme}
             off={off}
@@ -556,6 +582,8 @@ function Notes({
   setActive,
   note,
   remove,
+  send,
+  leave,
   wrong,
   theme,
   compact,
@@ -567,6 +595,9 @@ function Notes({
   setActive(id: number | null): void;
   note(id: number, words: string): void;
   remove(id: number): void;
+  send(): void;
+  /** Gives the keys back to the page, for the next mark. */
+  leave(): void;
   /** Why the picture did not go in the message box. */
   wrong: string;
   theme: Theme;
@@ -601,48 +632,81 @@ function Notes({
           <Text style={{ ...type(theme).quiet, padding: 4 }}>Drag on the picture to mark it.</Text>
         )}
         {marks.map(({ id }, index) => (
-          <View
+          <Note
             key={id}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              paddingLeft: 12,
-              paddingRight: 4,
-              minHeight: 44,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: active === id ? accentInk(theme) : colors.border,
-              backgroundColor: colors.surface0,
-            }}
-          >
-            <Text style={{ ...type(theme).h3, minWidth: 14, textAlign: "center" }}>
-              {first + index}
-            </Text>
-            <View
-              // The field has more room above its words than under them.
-              style={{ flex: 1, minWidth: 0, marginTop: -2, paddingBottom: 6 }}
-              {...({ onFocus: () => setActive(id), onBlur: () => setActive(null) } as object)}
-            >
-              <Growing
-                autoFocus={active === id}
-                label={`Note ${first + index}`}
-                placeholder="Write a note"
-                least={0}
-                words={notes.get(id) ?? ""}
-                change={(words) => note(id, words)}
-                theme={theme}
-                compact={compact}
-              />
-            </View>
-            <IconButton
-              icon="Trash2"
-              label={`Delete mark ${first + index}`}
-              theme={theme}
-              onPress={() => remove(id)}
-            />
-          </View>
+            number={first + index}
+            words={notes.get(id)}
+            active={active === id}
+            turn={(on) => setActive(on ? id : null)}
+            change={(words) => note(id, words)}
+            press={commentKeys({ keep: leave, send, leave })}
+            remove={() => remove(id)}
+            theme={theme}
+            compact={compact}
+          />
         ))}
       </ScrollView>
+    </View>
+  );
+}
+
+function Note({
+  number,
+  words,
+  active,
+  turn,
+  change,
+  press,
+  remove,
+  theme,
+  compact,
+}: {
+  number: number;
+  /** Nothing until something was written. */
+  words: string | undefined;
+  active: boolean;
+  turn(on: boolean): void;
+  change(words: string): void;
+  press: ReturnType<typeof commentKeys>;
+  remove(): void;
+  theme: Theme;
+  compact: boolean;
+}) {
+  const { colors } = theme;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        paddingLeft: 12,
+        paddingRight: 4,
+        minHeight: 44,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: active ? accentInk(theme) : colors.border,
+        backgroundColor: colors.surface0,
+      }}
+    >
+      <Text style={{ ...type(theme).h3, minWidth: 14, textAlign: "center" }}>{number}</Text>
+      <View
+        // The field has more room above its words than under them.
+        style={{ flex: 1, minWidth: 0, marginTop: -2, paddingBottom: 6 }}
+        {...({ onFocus: () => turn(true), onBlur: () => turn(false) } as object)}
+      >
+        <Growing
+          // A mark that was just drawn: a press in a note puts the cursor where it is.
+          autoFocus={active && words === undefined}
+          label={`Note ${number}`}
+          placeholder="Write a note"
+          least={0}
+          words={words ?? ""}
+          change={change}
+          press={press}
+          theme={theme}
+          compact={compact}
+        />
+      </View>
+      <IconButton icon="Trash2" label={`Delete mark ${number}`} theme={theme} onPress={remove} />
     </View>
   );
 }

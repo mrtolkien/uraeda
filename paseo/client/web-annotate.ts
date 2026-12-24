@@ -12,6 +12,7 @@ import {
   wordsWith,
 } from "./marks-drawn.ts";
 import { BOX, COMPOSER, type PageNode, page } from "./web.ts";
+import { onlyComments, pressSend } from "./web-dock.ts";
 
 /** What this file uses of the page beside what `web.ts` does. */
 interface Brush {
@@ -384,23 +385,26 @@ export async function comesTrue(holds: () => boolean) {
   return false;
 }
 
-const foldedIn = (composer: PageNode) =>
-  composer.querySelectorAll(FOLDED)[0] as Element | undefined;
-/** The pictures of the one list that is open. */
-const listed = () => {
-  const list = web!.document.querySelectorAll(LIST)[0];
-  return list ? chipsOf(list) : [];
+/** The line that has pictures in it, maybe: one with only comments is not on the screen. */
+const foldedIn = (composer: PageNode) => {
+  const folded = composer.querySelectorAll(FOLDED)[0] as Element | undefined;
+  return folded && !onlyComments(folded) ? folded : undefined;
 };
-const picturesOf = (composer: PageNode) => (foldedIn(composer) ? listed() : chipsOf(composer));
+/** The one list that is open. */
+const list = () => web!.document.querySelectorAll(LIST)[0];
+const picturesOf = (composer: PageNode) => {
+  const around = foldedIn(composer) ? list() : composer;
+  return around ? chipsOf(around) : [];
+};
 /** Paseo folds the pictures into one line when they do not fit: it is opened to see them. */
 async function unfold(composer: PageNode) {
   const folded = foldedIn(composer);
-  if (!folded || listed().length) return;
+  if (!folded || list()) return;
   folded.click();
-  await comesTrue(() => listed().length > 0);
+  await comesTrue(() => list() !== undefined);
 }
 function fold() {
-  if (!listed().length) return;
+  if (!list()) return;
   // A sheet on a narrow page has a button for it. On a wide one, a press beside the list does it.
   const { document } = web!;
   const beside = document.querySelectorAll(POPOVER)[0]?.parentElement?.querySelectorAll("div")[0];
@@ -462,11 +466,20 @@ export async function putInBox(
   write(`${wordsWith(words, place, notes, replaced ? had : undefined, first).trimEnd()}\n\n`);
 }
 
+/** Sends the message once the editor is gone: it held the focus, which says whose message it is. */
+export async function sendAfter(editor: unknown, composer: PageNode) {
+  await comesTrue(() => !web!.document.body.contains(editor));
+  boxIn(composer)?.focus();
+  pressSend();
+}
+
 export interface Keys {
   key: string;
   metaKey: boolean;
   ctrlKey: boolean;
-  /** Words are in the field that has the focus, and the key is about them. */
+  /** The key is in the field of a note. */
+  inField: boolean;
+  /** Words are in that field, and the key is about them. */
   inWords: boolean;
   /** Paseo does not see it. */
   take(): void;
@@ -493,6 +506,7 @@ export function fillPage(view: unknown, press: (event: Keys) => void) {
       key,
       metaKey: event.metaKey,
       ctrlKey: event.ctrlKey,
+      inField: (event.target as Element).selectionStart !== undefined,
       inWords: Boolean((event.target as Element).value),
       take() {
         event.preventDefault();
@@ -502,6 +516,18 @@ export function fillPage(view: unknown, press: (event: Keys) => void) {
   };
   node.addEventListener("keydown", listener, { capture: true });
   return () => node.removeEventListener("keydown", listener, { capture: true });
+}
+
+/** Out of the field of a note. */
+export const toPage = (view: unknown) => (view as Element | null)?.focus();
+
+/** The same for a key that the field does not get. False when no note has the focus. */
+export function leaveNote(view: unknown): boolean {
+  const active = web?.document.activeElement;
+  if (!active || active.selectionStart === undefined || !(view as Element).contains(active))
+    return false;
+  toPage(view);
+  return true;
 }
 
 /** The note that had the focus is gone: the keys still come to the page. */

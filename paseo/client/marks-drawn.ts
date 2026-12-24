@@ -1,4 +1,4 @@
-import { imageMark } from "./image-marks.ts";
+import { imageMark, MARKED } from "./image-marks.ts";
 
 export interface Point {
   x: number;
@@ -89,7 +89,7 @@ export function notesText(place: number, notes: readonly string[], first = 1): s
   const lines = notes.map(
     (note, index) => `${first + index}. ${note.replace(/\s+/g, " ").trim() || "(no note)"}`,
   );
-  return [`${imageMark(place)} with my numbered marks:`, ...lines].join("\n");
+  return [`${imageMark(place)} ${MARKED}`, ...lines].join("\n");
 }
 
 /** The notes that the words have on a picture already: its marks are in it, with their numbers. */
