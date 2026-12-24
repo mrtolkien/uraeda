@@ -23,6 +23,8 @@ import { addStyle, boxOf } from "./web-dock.ts";
 
 /** What stays free above and under a part that the keys bring on screen: pills cover the chat's end. */
 const FREE = 56;
+/** And under a field: Paseo's arrow to the chat's end is over the pills. */
+const UNDER = 104;
 /** Room for the button over the words. */
 const OVER = 44;
 
@@ -112,9 +114,25 @@ function takeWords(): boolean {
 export const holdPart = (view: unknown, whole: number | null = null) =>
   holdTop((view as PageNode | null)?.parentElement, whole);
 
+/** The end of a field stays on screen while its words grow. */
+export function followEnd(view: unknown): () => void {
+  const scroller = page && view ? scrollerOf(view as PageNode, page) : null;
+  if (!page || !scroller) return () => {};
+  const [from, node] = [page, view as PageNode];
+  let last = 0;
+  const sizes = new from.ResizeObserver(() => {
+    const { height, bottom } = node.getBoundingClientRect();
+    const late = bottom - scroller.getBoundingClientRect().bottom + UNDER;
+    if (height > last && late > 1) scrollUp(scroller, -late, from);
+    last = height;
+  });
+  sizes.observe(node);
+  return () => sizes.disconnect();
+}
+
 /** All of the field has to be on screen, so the part moves up when it is near the message box. */
 function openUnder(part: Part, words: string | null) {
-  holdPart(part.view, FREE);
+  holdPart(part.view, UNDER);
   commentOn(keyOf(part), words);
 }
 

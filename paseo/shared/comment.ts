@@ -126,6 +126,8 @@ export const writtenFor = (
  * The same words are nothing, and others are a comment of their own, which can have gone too.
  */
 function afterSent(list: List, written: Comment): Comment | null {
+  const changed = list.find(({ id, sentAt }) => id === written.changes && sentAt);
+  if (changed?.text === written.text.trim()) return null;
   const sent = list.find(({ id, sentAt }) => id === written.id && sentAt);
   if (!sent) return written;
   return sent.text === written.text.trim()
@@ -136,7 +138,7 @@ function afterSent(list: List, written: Comment): Comment | null {
 /** One field is open at a time on a part, in each view: the others keep their words, closed. */
 export function withWritten(list: List, field: Comment): List {
   const written = afterSent(list, field);
-  if (!written) return list;
+  if (!written) return without(list, [field.id]);
   const others = list
     .filter(({ id }) => id !== written.id)
     .map((one) =>
@@ -157,7 +159,7 @@ export const without = (list: List, ids: readonly string[]): List =>
 /** The words are final: they are a comment that waits, or the new words of the one they change. */
 export function withFinal(list: List, last: Comment): List {
   const field = afterSent(list, last);
-  if (!field) return list;
+  if (!field) return without(list, [last.id]);
   const { open: _, changes: __, ...written } = field;
   const rest = without(list, [written.id]);
   const old = changedBy(list, field);

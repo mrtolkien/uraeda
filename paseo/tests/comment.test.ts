@@ -54,6 +54,14 @@ test("a comment that is being written has no pill, and is not sent", () => {
   assert.deepEqual(textsOf(waiting(withFinal(list, list[1]!))), ["Words a", "Words b"]);
 });
 
+test("a change that is sent at once is not a comment of its own when it is said again", () => {
+  const field = comment("b", { open: "chat", changes: "a", text: "New" });
+  const sent = withSent(withFinal([comment("a"), field], field), ["a"], at);
+  assert.deepEqual(textsOf(sent), ["New"]);
+  assert.deepEqual(withFinal(sent, field), sent);
+  assert.deepEqual(withWritten(sent, field), sent);
+});
+
 test("a change of a comment keeps the old words until it is done", () => {
   const field = comment("b", { open: "chat", changes: "a", text: "New" });
   const list = withWritten([comment("a"), comment("c")], field);

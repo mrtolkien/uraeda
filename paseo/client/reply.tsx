@@ -43,7 +43,7 @@ import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
 import { RunInTerminal } from "./terminal.tsx";
 import { followsPage, hasKeyboard, type Named, namedUnder } from "./web.ts";
-import { holdPart, toBox, unmark } from "./web-choice.ts";
+import { followEnd, holdPart, toBox, unmark } from "./web-choice.ts";
 
 export const replySchema = z.object({
   text: z.string(),
@@ -540,6 +540,7 @@ function Field({ agentId, theme, compact, words, about, off, change, close }: Fi
     last.current = close;
   });
   useEffect(() => holdField({ view: view.current, leave: () => last.current("leave") }), []);
+  useEffect(() => (compact ? undefined : followEnd(view.current)), [compact]);
   const send = () => {
     if (off) return;
     close("send");

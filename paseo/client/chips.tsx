@@ -18,13 +18,13 @@ import {
   writtenFor,
 } from "../shared/comment.ts";
 import { plain, plainLines } from "./blocks.ts";
-import { takeSend } from "./choice.ts";
+import { sendWith, takeSend } from "./choice.ts";
 import { useComments, viewOf } from "./comments.ts";
-import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
+import { Button, commentKeys, Growing, hideKeyboard, IconButton } from "./controls.tsx";
 import { Heading } from "./heading.tsx";
 import { flush } from "./kept.ts";
 import { comeBack, isSend, isUnsure, leave, leaveAlone, leftHere, wasQueued } from "./leaving.ts";
-import { accentInk, thin, type } from "./look.ts";
+import { accentInk, type Theme, thin, type } from "./look.ts";
 import { Quotes } from "./quotes.tsx";
 import { bringInView, followsPage, watchChips } from "./web.ts";
 import { NAME, OURS, pressSend } from "./web-dock.ts";
@@ -297,6 +297,19 @@ export function CommentChips({
   return <Quotes agentId={agentId} theme={theme} compact={layout.compact} />;
 }
 
+const About = ({ passage, theme }: Pick<Comment, "passage"> & { theme: Theme }) => (
+  <Text
+    style={{
+      ...type(theme).quiet,
+      paddingLeft: 10,
+      borderLeftWidth: 2,
+      borderLeftColor: thin(theme.colors.foreground, 0.25),
+    }}
+  >
+    {plainLines(passage)}
+  </Text>
+);
+
 /** One comment, opened from its chip: what it is about, and its words to change. */
 function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPopoverProps) {
   const { comments, act, type: typed, close: end } = useComments(agentId);
@@ -316,6 +329,10 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
     hideKeyboard();
     if (left && text) end({ ...left, text }, "keep");
     close();
+  };
+  const send = () => {
+    save();
+    sendWith(agentId, comment.id);
   };
   const remove = () => {
     hideKeyboard();
@@ -345,16 +362,7 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
           <IconButton icon="Trash2" label="Delete the comment" theme={theme} onPress={remove} />
         </Heading>
       )}
-      <Text
-        style={{
-          ...type(theme).quiet,
-          paddingLeft: 10,
-          borderLeftWidth: 2,
-          borderLeftColor: thin(colors.foreground, 0.25),
-        }}
-      >
-        {plainLines(comment.passage)}
-      </Text>
+      <About passage={comment.passage} theme={theme} />
       <View
         style={{
           borderRadius: 8,
@@ -377,7 +385,7 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
               open: "",
             })
           }
-          press={keys({ keep: save, leave: close })}
+          press={commentKeys({ keep: save, send, leave: close })}
         />
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, padding: 8 }}>
           {/* On a phone, the sheet has its own title, with no place for a button beside it. */}

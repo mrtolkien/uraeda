@@ -56,9 +56,10 @@ export function Quotes({
           if (list.length > had.current) pane.current?.scrollToEnd({ animated: true });
           had.current = list.length;
         }}
-        style={{ flexShrink: 0, maxHeight: most, marginBottom: list.length ? 8 : 0 }}
+        style={{ flexShrink: 0, maxHeight: most, marginBottom: list.length ? 4 : 0 }}
       >
-        <View style={{ gap: 6 }}>
+        {/* `Smooth` goes 4 under the last card: with no room there, the list would scroll by that. */}
+        <View style={{ gap: 6, paddingBottom: 4 }}>
           {list.map((comment) => (
             <Quote
               key={comment.id}
@@ -197,8 +198,11 @@ function Words({
   const { comments, type: typed, close } = useComments(agentId);
   const [composer] = useComposers({ agentId });
   const left = writtenFor(comments, comment, comment.id);
+  /** What was kept already: the field is also left when it goes away, and its comment may be sent by then. */
+  const kept = useRef<string | null>(null);
   const keep = () => {
-    if (!left) return;
+    if (!left || kept.current === left.id) return;
+    kept.current = left.id;
     const text = left.text.trim();
     // A comment is taken away with its cross, and never by emptying its field.
     close({ ...left, text }, text && text !== comment.text ? "keep" : "drop");
