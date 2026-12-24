@@ -12,7 +12,10 @@ import {
 import { changeInbox } from "./store.ts";
 
 export const INBOX_INSTRUCTIONS = `The session has an inbox, which the user reads at any time, also while your turn runs. Your own words between commands scroll away: write them as you always do, and put in the inbox what the user must not miss.
-- ${MESSAGE_TOOL}: the answer to a question they asked together with some work, as soon as you know it, or a finding that could change what they want. Never progress. Do not repeat it in your last reply.
+- ${MESSAGE_TOOL}: one of these three, as soon as you have it, and never each step of the work. Do not repeat it in your last reply.
+  - The answer to a question they asked together with some work.
+  - A finding that could change what they want.
+  - A checkpoint, right before a wait of more than about ten minutes, such as a big run, a download, or a long build: what works now, what is not tried yet, what runs and how long it should take, and what comes after it. Send it too when your turn ends there and the wait goes on without you: the reply is then one line. One for each wait, and none while it lasts, unless something changes what they would do.
 - ${ASK_TOOL}: a decision only the user can take. It never blocks: ask as soon as you know the question, then go on with all the work that does not depend on it, in the same turn. The user may read it days later with nothing else open, so give the whole context, a concrete example, and what speaks for and against each answer. Settle what you can find out yourself. Do not repeat it in your reply. The answer comes as a message that quotes the question.
 - ${CLOSE_TOOL}: when the user answered a question in the chat, or it no longer matters.
 A \`\`\`mermaid block is drawn as a diagram, in these and in your replies: use one for a flow, a sequence, or a structure that takes more than a few sentences to describe.`;

@@ -80,9 +80,10 @@ and a shell block can run in a terminal.
 ## The inbox
 
 A turn can last hours. An agent puts in the inbox what you should not miss before it ends: an
-answer, a finding, or a question with its context, its options, and what speaks for and against
-each. You get a notification, unless you are looking at that session. Paseo limits how many it sends
-in a short time: what it holds back is in the inbox all the same.
+answer, a finding, where things stand before a long run or download, or a question with its context,
+its options, and what speaks for and against each. You get a notification, unless you are looking at
+that session. Paseo limits how many it sends in a short time: what it holds back is in the inbox all
+the same.
 
 **A press in the inbox's list brings you to the message in the chat.** On a phone, one that the chat
 cannot show opens in a sheet.
@@ -119,7 +120,7 @@ They write only what you see in these views, and run without asking you:
 | Tool                     | What it does                                                     |
 | ------------------------ | ---------------------------------------------------------------- |
 | `set_title_and_progress` | says what the session is for, its step, its tasks, and its parts |
-| `send_user_message`      | puts an answer or a finding in the inbox                         |
+| `send_user_message`      | puts an answer, a finding, or a checkpoint in the inbox          |
 | `ask_user_question`      | asks a question without stopping the turn                        |
 | `close_user_question`    | takes back a question that was answered elsewhere                |
 

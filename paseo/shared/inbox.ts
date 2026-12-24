@@ -19,7 +19,11 @@ export const messageInput = z.object({
     .min(1)
     .max(200)
     .describe("The question it answers, or its subject, in about 40 characters"),
-  message: z.string().min(1).max(LONGEST).describe("The whole answer or finding, in Markdown"),
+  message: z
+    .string()
+    .min(1)
+    .max(LONGEST)
+    .describe("The whole answer, finding, or checkpoint, in Markdown"),
 });
 
 const optionSchema = z.object({

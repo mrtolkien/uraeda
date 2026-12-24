@@ -18,6 +18,11 @@ and what came out of it. What answers none of them waits behind a press.
 The chat keeps the agent's natural words, and scrolls. What the human must not miss lives beside it:
 "They should not be just in the main view but be separated imo. Because the main view will scroll."
 
+> "Checkpoints before big runs/downloads/waits are inbox-worthy"
+
+Where things stand goes in the inbox before a long wait, because the human may leave during it. The
+steps of the work do not: the sidebar and the overview show those.
+
 ## Hierarchy comes from size, and colour from the state
 
 > "Visual hierarchy is KEY. We transmit temporal information with color, so we need to transmit
