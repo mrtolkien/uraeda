@@ -187,7 +187,9 @@ function useKeys(
   useEffect(() => {
     latest.current = keys;
   });
-  useLayoutEffect(() => fillPage(page.current, (event) => latest.current(event)), [page]);
+  // A window that gets wider or narrower has the other dialog, with another view in it.
+  const wide = leave === null;
+  useLayoutEffect(() => fillPage(page.current, (event) => latest.current(event)), [page, wide]);
   useEffect(() => keepKeys(page.current), [page, marks]);
 }
 

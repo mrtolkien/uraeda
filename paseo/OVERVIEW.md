@@ -27,6 +27,7 @@ that does not call the tools shows its title and its state alone.
 - A project has a page, to set its icon and pull its main branch.
 - ⌘U opens the first unread session, and Ctrl+Tab the next one of the sidebar.
 - A picture that you paste is named in your message, as `[Image 1]`.
+- Draw on a picture that is shown large, with a note for each mark, and it goes in your message.
 - Click a paragraph of a reply, or drag over a few words, to comment on it. The comment waits in the
   message box with the words it is about, and leaves with your next message.
 - The inbox holds messages and questions, with a notification for each. A message stays new until
