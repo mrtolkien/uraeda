@@ -172,14 +172,22 @@ export function write(box: Box, words: string): void {
   const { ownerDocument } = box;
   if (isArea(box))
     return void ownerDocument.execCommand(words ? "insertText" : "delete", false, words);
-  const { ClipboardEvent, DataTransfer } = ownerDocument.defaultView;
-  const clipboardData = new DataTransfer();
-  if (words) clipboardData.setData("text/plain", words);
-  box.dispatchEvent(
-    new ClipboardEvent(words ? "paste" : "cut", {
-      clipboardData,
-      bubbles: true,
-      cancelable: true,
-    }),
-  );
+  const { DataTransfer } = ownerDocument.defaultView;
+  const data = new DataTransfer();
+  if (words) data.setData("text/plain", words);
+  box.dispatchEvent(pasteOf(ownerDocument.defaultView, words ? "paste" : "cut", data));
+}
+
+/**
+ * A paste or a cut, as the box's own handlers take it. Its data is put on by hand: Firefox takes
+ * none from the constructor.
+ */
+export function pasteOf(
+  { ClipboardEvent }: Pick<Window, "ClipboardEvent">,
+  name: "paste" | "cut",
+  data: object,
+): object {
+  const event = new ClipboardEvent(name, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", { value: data });
+  return event;
 }
