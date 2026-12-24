@@ -70,6 +70,35 @@ The rule and its cases are in \`crates/core/src/due.rs:15\`. You can try it on a
 ./due "31 February"
 \`\`\``;
 
+const DISK = `Old logs fill it: 61 GB of them. I now keep 14 days, and the disk is back under half.
+
+\`\`\`mermaid
+pie showData title What the disk held, 214 GB
+  "Photos" : 82
+  "Old logs" : 61
+  "Backups" : 34
+  "Films" : 21
+  "Containers" : 9
+  "The system" : 4
+  "Everything else" : 3
+\`\`\`
+
+The logs came from four places:
+
+| Service | Size | Why it wrote so much | What I changed |
+| --- | --- | --- | --- |
+| Photo library | 38 GB | It logged each picture that it looked at, every night, since the update of September | It logs the errors alone, and the old files are gone |
+| Reverse proxy | 14 GB | One line for each request, never rotated | A new file each day, and 14 of them stay |
+| Backups | 6.5 GB | The list of all the files, twice a day | The list goes to \`/var/log/backups/nightly/full-listing.log\`, written over each time |
+| Everything else | 2.5 GB | Eleven services, none over 400 MB | Nothing |
+
+Two folders have a limit now:
+
+| Folder | Kept | When it is full |
+| --- | --- | --- |
+| Logs | 14 days | The oldest day goes first, and a message tells you when a service writes ten times more than the day before |
+| Backups | 30 days | The next backup waits, and you are asked what can go |`;
+
 const REPEAT = `The repeat menu works, and every case of the spec passes, except one that the spec does not settle. I asked you about it, and I go on with the reminders.`;
 
 const LATE = {
@@ -553,7 +582,7 @@ The server only passes the changes on. If it is away, both devices keep theirs a
   {
     project: "home-server",
     prompt: "Why is the disk filling up?",
-    replies: ["Old logs: 61 GB of them. I now keep 14 days."],
+    replies: [DISK],
     end: "completed",
     progress: {
       kind: "question",

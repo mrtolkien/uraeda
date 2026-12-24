@@ -110,9 +110,11 @@ function takeWords(): boolean {
   return true;
 }
 
+/** A part with its comments and its field. */
+export const PART = "uraeda-part";
 /** The chat follows its own end: a part stays where it is while its field opens or closes under it. */
 export const holdPart = (view: unknown, whole: number | null = null) =>
-  holdTop((view as PageNode | null)?.parentElement, whole);
+  holdTop((view as PageNode | null)?.closest(`[data-testid="${PART}"]`), whole);
 
 /** The end of a field stays on screen while its words grow. */
 export function followEnd(view: unknown): () => void {

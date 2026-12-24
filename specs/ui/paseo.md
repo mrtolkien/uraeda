@@ -99,6 +99,10 @@ the last reply.
 - A flow never scrolls sideways. Where it does not fit side by side, it goes from top to bottom in
   the same order.
 - Nothing is placed by hand, so every feature is read the same way.
+- A table of a reply takes "up to the full width of the pane/tab to reduce wrapping": wider than the
+  text where its cells need it, in the chat alone. A cell has "a max width of ~60 characters", and a
+  short column, like a size or a date, stays on one line. A small screen scrolls it sideways, "at a
+  reasonable table width", 720 points, and never squeezes it: "The goal is READABILITY".
 
 ## Where things belong
 

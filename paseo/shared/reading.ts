@@ -1,10 +1,13 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
+/** Words smaller than this part of their size cannot be read: a diagram that is still wider scrolls. */
+export const LEAST = 0.66;
+
 /** A Mermaid diagram as an SVG, whose colours are the variables of Pele. */
 export const drawDiagram = defineRpc({
   name: "diagram.draw",
-  /** With a width, a diagram that is wider turns from left to right into top to bottom. */
+  /** With the width it has, a diagram that is wider turns from left to right into top to bottom. */
   input: z.object({ source: z.string(), width: z.number().optional() }),
   output: z.discriminatedUnion("ok", [
     z.object({

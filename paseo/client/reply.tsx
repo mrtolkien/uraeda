@@ -22,7 +22,7 @@ import {
   versionOf,
   writtenFor,
 } from "../shared/comment.ts";
-import { blocks, mermaidIn, plainLines } from "./blocks.ts";
+import { blocks, isTable, mermaidIn, plainLines } from "./blocks.ts";
 import { Bubble } from "./bubble.tsx";
 import {
   cameByKeys,
@@ -41,9 +41,10 @@ import { canPeek, Peek } from "./peek.tsx";
 import { SentAfter } from "./sent.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
+import { Table, Wide } from "./table.tsx";
 import { RunInTerminal } from "./terminal.tsx";
 import { followsPage, hasKeyboard, type Named, namedUnder } from "./web.ts";
-import { followEnd, holdPart, toBox, unmark } from "./web-choice.ts";
+import { followEnd, holdPart, PART, toBox, unmark } from "./web-choice.ts";
 
 export const replySchema = z.object({
   text: z.string(),
@@ -66,6 +67,7 @@ export function Reply({ item, theme, agentId, layout }: Props) {
         theme={look}
         agentId={agentId}
         compact={layout.compact}
+        wide={!layout.compact}
       />
       {ready ? <SentAfter reply={nameOf(id, text)} agentId={agentId} theme={look} /> : null}
     </>
@@ -81,10 +83,20 @@ interface ParagraphsProps {
   theme: Theme;
   agentId: string;
   compact: boolean;
+  /** Whether its tables can be wider than the text: nothing stands around it. */
+  wide?: boolean;
 }
 
 /** A text of the agent, each part of which takes comments. */
-export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: ParagraphsProps) {
+export function Paragraphs({
+  id = "",
+  text,
+  ready,
+  theme,
+  agentId,
+  compact,
+  wide = false,
+}: ParagraphsProps) {
   const parts = useMemo(() => blocks(text), [text]);
   const name = useMemo(() => (ready ? versionOf(id, text) : ""), [id, ready, text]);
   // Each part of a long reply gets its button when it ends: the scroll goes on meanwhile.
@@ -104,6 +116,7 @@ export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: Pa
           workspaceId={workspaceId}
           theme={theme}
           compact={compact}
+          wide={wide}
           kept={kept}
         />
       ))}
@@ -190,7 +203,11 @@ function Written({
   const source = ready ? mermaidIn(text) : null;
   const written =
     source === null ? (
-      <Markdown>{text}</Markdown>
+      isTable(text) ? (
+        <Table text={text} theme={theme} />
+      ) : (
+        <Markdown>{text}</Markdown>
+      )
     ) : (
       <Diagram
         text={text}
@@ -222,6 +239,7 @@ interface PartProps extends Place {
   workspaceId: string;
   theme: Theme;
   compact: boolean;
+  wide: boolean;
   kept: ReturnType<typeof useComments>;
 }
 
@@ -329,29 +347,32 @@ const Part = memo(function Part(props: PartProps) {
   const above = over || choice ? 1 : 0;
   return (
     <View
+      testID={PART}
       style={{ paddingTop: gap, zIndex: choice ? 2 : above }}
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
     >
-      <View
-        ref={body}
-        style={{ zIndex: above }}
-        onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
-      >
-        <Behind color={tint} bar={field || whole ? accentInk(theme) : null} />
-        <Written
-          text={text}
-          agentId={agentId}
-          workspaceId={workspaceId}
-          theme={theme}
-          compact={compact}
-          ready={ready}
-          press={() => choosePart(key)}
-        />
-        {choice && !field && !(whole && compact) ? (
-          <Bubble at={choice.at} part={body} room={room} theme={theme} onPress={comment} />
-        ) : null}
-      </View>
+      <Wide on={props.wide && isTable(text)}>
+        <View
+          ref={body}
+          style={{ zIndex: above }}
+          onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
+        >
+          <Behind color={tint} bar={field || whole ? accentInk(theme) : null} />
+          <Written
+            text={text}
+            agentId={agentId}
+            workspaceId={workspaceId}
+            theme={theme}
+            compact={compact}
+            ready={ready}
+            press={() => choosePart(key)}
+          />
+          {choice && !field && !(whole && compact) ? (
+            <Bubble at={choice.at} part={body} room={room} theme={theme} onPress={comment} />
+          ) : null}
+        </View>
+      </Wide>
       {ready ? (
         <RunInTerminal text={text} theme={theme} workspaceId={workspaceId} compact={compact} />
       ) : null}
