@@ -47,11 +47,23 @@ comes at the end, by name.
 
 **Settle a session when you are done with it**: press the check on its row, or ⌘S with the session
 open (Ctrl+Shift+S on Linux and Windows). While you write in a file, ⌘S saves it, and ⇧⌘S settles.
-On a phone, hold the row. Settling stops nothing and deletes nothing. A settled session moves to
-"Settled", the folded line at the bottom of the sidebar, and comes back by itself when a turn starts
-in it. The same shortcut, or the arrow on its line, takes it back. With a file or a terminal in
-front, the shortcut is about every session of that workspace. After it settles one, the shortcut
-opens the next session of the sidebar.
+On a phone, hold the row. Settling deletes nothing. A settled session moves to "Settled", the folded
+line at the bottom of the sidebar, and comes back by itself when a turn starts in it. The same
+shortcut, or the arrow on its line, takes it back. With a file or a terminal in front, the shortcut
+is about every session of that workspace. After it settles one, the shortcut opens the next session
+of the sidebar.
+
+**Settling stops what the session left running, and asks you first.** A dialog lists each command,
+such as a dev server, and each terminal. "Stop and settle" ends them, and "Cancel" leaves everything
+as it was. With nothing left running, the session is settled at once.
+
+- The commands of its subagents are stopped too, but not those of a subagent that still works.
+- Terminals, and the scripts of a workspace, belong to the workspace: they stay while another
+  session of it is not settled.
+- Schedules stay, and one that starts a turn brings the session back.
+- A session that you take back does not start its commands again.
+- A program that an agent detached from its session, with `nohup` for example, is not in the list:
+  Paseo does not know of it.
 
 **A session that you write and do not send yet stays in the sidebar**, in its project, with a dashed
 circle. ⌘N (Ctrl+N) starts one in the project that you look at, and the "+" beside a project's name

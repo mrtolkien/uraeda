@@ -5,6 +5,7 @@ import {
   useActionScope,
   useAgent,
   useAgents,
+  usePaseo,
   useRpc,
   useProject,
   useWorkspace,
@@ -35,6 +36,7 @@ import { onSettled, settle, useAct } from "./settle.ts";
 import { Settled } from "./settled.tsx";
 import { type Heights, Leaves, Slide } from "./slide.tsx";
 import { Smooth } from "./smooth.tsx";
+import { StopFirst } from "./stop-first.tsx";
 import {
   checkedAt,
   isShown,
@@ -143,6 +145,7 @@ export function Sessions(view: Props) {
         </Animated.View>
         <Names arrange={arrange} view={view} draw={nameOf} />
       </View>
+      <StopFirst first theme={view.theme} compact={view.layout.compact} />
       <Settled
         view={view}
         height={height}
@@ -791,6 +794,7 @@ function SessionRow({ agent: ref, ...rest }: SessionProps & { agent: AgentRef })
 
 function FilledRow({ agent, view, sight, apart }: SessionProps & { agent: PluginAgentSnapshot }) {
   const send = useRpc(doAct);
+  const paseo = usePaseo();
   const layout = useWorkspaceLayout(agent.workspace.id);
   const asks = useAsks()(agent);
   const since = useWorkspace(agent.workspace, (workspace) => workspace.statusEnteredAt) ?? null;
@@ -857,7 +861,7 @@ function FilledRow({ agent, view, sight, apart }: SessionProps & { agent: Plugin
             view.navigation.openAgent(agent.ref);
             openOverview(layout, agent.id, { front: true });
           }}
-          settle={() => void settle(send, [agent])}
+          settle={() => void settle({ paseo, send }, [agent])}
           works={act === "refused"}
           workspace={agent.workspace}
         />

@@ -190,12 +190,16 @@ export function IconButton({
   );
 }
 
+/** How long a dialog takes to place the keys itself. */
+const DRAWN = 50;
+
 export function Button({
   label,
   hint,
   icon,
   theme,
   strong,
+  first = false,
   tall,
   off,
   onPress,
@@ -206,14 +210,24 @@ export function Button({
   icon?: string;
   theme: Theme;
   strong?: boolean;
+  /** It has the keys as soon as it is drawn, on a computer: ↵ presses it. */
+  first?: boolean;
   tall?: boolean;
   off?: boolean;
   onPress(): void;
 }) {
   const { colors } = theme;
   const ink = strong ? colors.accentForeground : colors.foreground;
+  const button = useRef<View>(null);
+  useEffect(() => {
+    if (!first || !hasKeyboard()) return;
+    // A dialog gives the keys to its own close button first.
+    const timer = setTimeout(() => button.current?.focus(), DRAWN);
+    return () => clearTimeout(timer);
+  }, [first]);
   return (
     <Pressable
+      ref={button}
       accessibilityRole="button"
       disabled={off}
       onPress={onPress}

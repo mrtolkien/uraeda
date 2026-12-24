@@ -17,6 +17,7 @@ import { SentComments } from "./client/sent.tsx";
 import { settleOpen } from "./client/settle.ts";
 import { DRESSED, HEAD_LINE, sheet } from "./client/skin.ts";
 import { Sessions, SIDEBAR } from "./client/sidebar.tsx";
+import { StopFirstInChat } from "./client/stop-first.tsx";
 import { addSheet, nameImages } from "./client/web.ts";
 import { hangWallpaper } from "./client/wallpaper.tsx";
 import { placeLights } from "./client/web-lights.ts";
@@ -71,6 +72,7 @@ export default function contribute(client: PluginClientContext) {
   drawTimeline(client);
   client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
   client.addChatFooterItem({ id: "open-at-reply", Component: OpenAtReply });
+  client.addChatFooterItem({ id: "stop-first", Component: StopFirstInChat });
   client.addComposerPillItem({ id: "progress", title: "Progress", Component: ProgressPill });
   client.addComposerPillItem({ id: "inbox", title: "Inbox", Component: InboxPill });
   client.addComposerPillItem({ id: "decided", title: "Decided for you", Component: DecidedPill });

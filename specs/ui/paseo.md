@@ -123,8 +123,10 @@ into one line with their count, and leave the fold as soon as they need the huma
 > "Remember every inbox needs an archive"
 
 Nothing is thrown away without a place to find it again, folded at the foot of its list. A session
-that is done with is _settled_, "something lighter, smoother" than an archive: a mark that stops
-nothing, and that goes by itself when the session works again.
+that is done with is _settled_, "something lighter, smoother" than an archive: a mark that goes by
+itself when the session works again. "Settling a thread should also shutdown running processes (dev
+servers and all)": what it left running is listed in a dialog, and stops once the human says so.
+With nothing left running, nothing is asked.
 
 ## Only the human marks as read
 

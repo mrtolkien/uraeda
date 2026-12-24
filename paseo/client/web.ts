@@ -306,6 +306,10 @@ export function keepInSight(view: unknown) {
   if (page && view) (view as PageNode).scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
+/** Paseo hides a sidebar or a covered tab, and keeps it drawn. A phone's app draws only what it shows. */
+export const onScreen = (view: unknown): boolean =>
+  !page || (view !== null && (view as PageNode).getBoundingClientRect().width > 0);
+
 /** Goes on after the words that a field opens with: a page puts the cursor before them. */
 export function toEnd(field: unknown) {
   const box = page && (field as TextBox | null);

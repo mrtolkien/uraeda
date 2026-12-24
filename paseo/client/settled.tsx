@@ -1,6 +1,6 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import type { AgentRef, PluginSidebarViewProps } from "@getpaseo/plugin/client";
-import { useAgent, useAgents, useRpc, useWorkspace } from "@getpaseo/plugin/client";
+import { useAgent, useAgents, usePaseo, useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -79,6 +79,7 @@ function SettledLine({ agent: ref, view }: { agent: AgentRef; view: PluginSideba
 
 function FilledLine({ agent, view }: { agent: PluginAgentSnapshot; view: PluginSidebarViewProps }) {
   const send = useRpc(doAct);
+  const paseo = usePaseo();
   const project = useWorkspace(agent.workspace, (one) => one.projectDisplayName);
   const act = useAct(agent.id);
   return (
@@ -92,7 +93,7 @@ function FilledLine({ agent, view }: { agent: PluginAgentSnapshot; view: PluginS
       on={view.active.agent?.key === agent.ref.key}
       leaves={act === "returns"}
       press={() => view.navigation.openAgent(agent.ref)}
-      back={() => void settle(send, [agent])}
+      back={() => void settle({ paseo, send }, [agent])}
     />
   );
 }
