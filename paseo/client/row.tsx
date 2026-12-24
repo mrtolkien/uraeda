@@ -29,7 +29,10 @@ interface RowProps {
   total?: number;
   kind?: Kind;
   progress?: Progress;
-  /** The row is out of its project, among others that ask for nothing: it is lower and quieter. */
+  /**
+   * The row is out of its project, among others that ask for nothing: it is lower and quieter. Only
+   * the first one of a project has its logo.
+   */
   project?: { logo: ReactNode; name: string };
   active: boolean;
   onPress(): void;
@@ -170,7 +173,7 @@ export function Row({
   );
 }
 
-/** Left of the words: its state, its project when the row is out of it, and its kind. */
+/** Left of the words: its state and its kind. Out of its project, the logo alone, on the first row. */
 function Side({
   view: { theme, layout },
   state,
@@ -178,15 +181,19 @@ function Side({
   kind,
   project,
 }: Pick<RowProps, "view" | "state" | "glows" | "kind" | "project">) {
+  if (project)
+    return (
+      <View style={{ paddingTop: 2, width: 16 }}>
+        {project.logo ? (
+          <Marked state={state} theme={theme}>
+            {project.logo}
+          </Marked>
+        ) : null}
+      </View>
+    );
   return (
-    <View style={{ paddingTop: 2, alignItems: "center", gap: project ? 5 : 3 }}>
-      {project ? (
-        <Marked state={state} theme={theme}>
-          {project.logo}
-        </Marked>
-      ) : (
-        <Dot state={state} theme={theme} glows={glows} />
-      )}
+    <View style={{ paddingTop: 2, alignItems: "center", gap: 3 }}>
+      <Dot state={state} theme={theme} glows={glows} />
       {kind ? (
         <View accessibilityLabel={KIND[kind].word}>
           <Icon

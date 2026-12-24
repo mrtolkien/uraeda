@@ -93,7 +93,8 @@ the last reply.
   first.
 - "Working sessions that don't need me are too visible": all the blue ones are "grouped at the
   bottom of the sidebar, with the logo of their project", in the order of the projects, "but without
-  the huge padding and bar". They are drawn muted, and lower than the others.
+  the huge padding and bar". They are drawn muted, and lower than the others. Icons there "are
+  distracting": "one icon per group", the logo beside its first session.
 - No row of the sidebar says how long ago something happened: "it's clutter".
 - Projects stand where the human dragged them: "it's weird that they jump around. Just let me order
   them manually, by dragging the project name." Nothing that happens in a project moves it.

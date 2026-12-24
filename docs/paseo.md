@@ -14,8 +14,8 @@ install it. Its views are a first version, and will change.
 ## The sidebar
 
 Sessions are grouped by project, those without one together, and what needs you comes first. Those
-that work are at the bottom, out of the way: the logo on each says its project. Each row says what
-the session is for and what it does now, with its task while it builds.
+that work are at the bottom, out of the way, under the logo of their project. Each row says what the
+session is for and what it does now, with its task while it builds.
 
 | Colour | State                                 |
 | ------ | ------------------------------------- |

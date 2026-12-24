@@ -324,8 +324,8 @@ function Project({
 const WORKING = "working";
 
 /**
- * What works, from every project, at the foot of the list and of the sidebar. The logo on each row
- * says its project, so the projects need no name and no room between them.
+ * What works, from every project, at the foot of the list and of the sidebar. One logo says the
+ * project of the rows under it, in place of a line with its name.
  */
 function Working({
   groups,
@@ -349,17 +349,27 @@ function Working({
   );
   const placeOf = ({ workspace }: PluginAgentSnapshot) =>
     places.get(workspace.key) ?? groups.length;
-  const agents = useAgents({
+  const projects = useAgents({
     where: (agent) => shown(agent) && isWorking(asks)(agent),
     orderBy: (a, b) => placeOf(a) - placeOf(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    groupBy: (agent) => String(placeOf(agent)),
   });
+  const agents = projects.flatMap(({ items }) => items);
+  const firsts = new Set(projects.map(({ items }) => items[0]?.key));
   useStops({ id: WORKING, view, walk, asks }, entered, agents);
   const order = agents.map(({ key }) => key);
   return (
     <Smooth>
       {agents.map((agent) => (
         <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
-          <SessionRow agent={agent} view={view} sight={sight} apart />
+          <View style={{ paddingTop: firsts.has(agent.key) ? 8 : 0 }}>
+            <SessionRow
+              agent={agent}
+              view={view}
+              sight={sight}
+              apart={firsts.has(agent.key) ? "first" : "under"}
+            />
+          </View>
         </Slide>
       ))}
     </Smooth>
@@ -647,8 +657,8 @@ function EmptyRow({ workspace, view }: { workspace: WorkspaceRef; view: Props })
 interface SessionProps {
   view: Props;
   sight: Sight;
-  /** Out of its project, whose logo it then shows. */
-  apart?: boolean;
+  /** Out of its project: the first one shows its logo, for those under it too. */
+  apart?: "first" | "under";
 }
 
 function SessionRow({ agent: ref, ...rest }: SessionProps & { agent: AgentRef }) {
@@ -656,12 +666,7 @@ function SessionRow({ agent: ref, ...rest }: SessionProps & { agent: AgentRef })
   return agent ? <FilledRow agent={agent} {...rest} /> : null;
 }
 
-function FilledRow({
-  agent,
-  view,
-  sight,
-  apart = false,
-}: SessionProps & { agent: PluginAgentSnapshot }) {
+function FilledRow({ agent, view, sight, apart }: SessionProps & { agent: PluginAgentSnapshot }) {
   const send = useRpc(doAct);
   const layout = useWorkspaceLayout(agent.workspace.id);
   const asks = useAsks()(agent);
@@ -714,7 +719,10 @@ function FilledRow({
           progress={readProgress(agent.metadata)}
           project={
             apart
-              ? { logo: <Logo project={project} view={view} />, name: projectName ?? "" }
+              ? {
+                  logo: apart === "first" ? <Logo project={project} view={view} /> : null,
+                  name: projectName ?? "",
+                }
               : undefined
           }
           active={active}
