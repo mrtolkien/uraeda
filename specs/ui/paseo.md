@@ -118,6 +118,9 @@ the last reply.
 - **A press opens the field itself.** A click on a paragraph, or words dragged over, "should open
   the comment field directly ... I don't think the extra steps adds anything". It closes "if they
   click anywhere else", unless something is written in it.
+- **A remark on a picture has a place.** "I want to be able to write a note _at a location_, with
+  X/Y. I don't care about drawing": a press on the picture opens the field there, and there is no
+  tool to choose.
 - **The keys are the message box's.** "Enter should comment, CMD + Enter should send. Shift + Enter
   for line jumps like the normal composer."
 - **A question can be answered days later, with nothing else open.** "I want context, pros and cons,

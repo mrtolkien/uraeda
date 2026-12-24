@@ -1,18 +1,23 @@
 import type { PluginClientContext, PluginComposerPillItemProps } from "@getpaseo/plugin/client";
-import { Icon, Modal, ScrollView } from "@getpaseo/plugin/client/ui";
+import { Modal } from "@getpaseo/plugin/client/ui";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  Image,
-  Modal as Plain,
-  Platform,
-  Pressable,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, Modal as Plain, Platform, Text, View } from "react-native";
 import { Button, commentKeys, Growing, IconButton } from "./controls.tsx";
-import { accentInk, inkColor, type Press, size, type Theme, thin, type } from "./look.ts";
-import { inside, type Mark, markOf, notesIn, type Point, type Tool } from "./marks-drawn.ts";
+import { accentInk, inkColor, MONO, size, type Theme, type } from "./look.ts";
+import {
+  cardAt,
+  inside,
+  lineOf,
+  type Noted,
+  notesIn,
+  type Pin,
+  pinAt,
+  pinsWith,
+  type Point,
+  radiusFor,
+  type Size,
+  type Spot,
+} from "./pins.ts";
 import {
   annotates,
   chatIsShown,
@@ -22,7 +27,6 @@ import {
   holdPointer,
   keepKeys,
   type Keys,
-  leaveNote,
   nearest,
   type Picture,
   pointOn,
@@ -34,7 +38,7 @@ import {
   toPage,
   underWindow,
   watchPictures,
-  withMarks,
+  withPins,
   wordsIn,
   workspaceShown,
 } from "./web-annotate.ts";
@@ -46,17 +50,15 @@ interface Job {
   picture: Picture;
   /** Its place in the message box, when it is taken from there. */
   place: number | null;
-  /** How many marks it came with, that can no longer be changed. */
+  /** How many notes it came with, that can no longer be moved or taken out. */
   marked: number;
-  /** The marks of a picture that was annotated here, to go on with. */
+  /** The notes of a picture that was annotated here, to go on with. */
   had: Made | null;
 }
-interface Made {
+interface Made extends Noted {
   picture: Picture;
-  /** The picture with its marks, as it was sent. */
+  /** The picture with its numbers, as it was sent. */
   blob: Blob;
-  marks: readonly Mark[];
-  notes: ReadonlyMap<number, string>;
 }
 
 let job: Job | null = null;
@@ -71,13 +73,13 @@ const listen = (listener: () => void) => {
 };
 /** The chats on the page, by the place of their pills: an editor opens in the one of its picture. */
 const chats = new Map<string, unknown>();
-/** What was annotated since the app started: its marks can still be changed. */
+/** What was annotated since the app started: its notes can still be changed. */
 const made: Made[] = [];
 const KEPT = 10;
 
 let reveal: (agentId: string) => Promise<void> = async () => {};
 
-/** Opens a picture to draw on, for the message box of a session. */
+/** Opens a picture to write on, for the message box of a session. */
 export async function annotate(
   agentId: string,
   uri: string,
@@ -111,7 +113,7 @@ export function startAnnotating(client: PluginClientContext) {
     const agentId = nearest(chats, from) ?? chatInTabs(client);
     if (!agentId) return false;
     annotate(agentId, uri, { place, marked, leave }).catch((error) =>
-      console.error("The picture was not opened to draw on", error),
+      console.error("The picture was not opened to write on", error),
     );
     return true;
   });
@@ -141,45 +143,48 @@ export function Annotator({ agentId, theme, layout }: PluginComposerPillItemProp
   );
 }
 
-const TOOLS: readonly { tool: Tool; icon: string; label: string }[] = [
-  { tool: "box", icon: "Square", label: "Box" },
-  { tool: "arrow", icon: "MoveUpRight", label: "Arrow" },
-  { tool: "pen", icon: "Pencil", label: "Pen" },
-];
+const written = (pins: readonly Pin[]) => pins.filter(({ words }) => words.trim());
 
-/** The marks, with each state before the last one to go back to. */
-function useMarks(had: Made | null) {
-  const [states, setStates] = useState<readonly (readonly Mark[])[]>([had?.marks ?? []]);
-  const [notes, setNotes] = useState<ReadonlyMap<number, string>>(had?.notes ?? new Map());
-  const marks = states.at(-1)!;
-  const next = useRef(Math.max(0, ...marks.map(({ id }) => id)) + 1);
+/** The notes, and the one whose field is open. One without words goes when its field closes. */
+function usePins(start: readonly Pin[]) {
+  const [pins, setPins] = useState(start);
+  const [open, setOpen] = useState<number | null>(null);
+  const next = useRef(Math.max(0, ...start.map(({ id }) => id)) + 1);
+  const only = (id: number | null) => {
+    setPins((all) => all.filter((pin) => pin.id === id || pin.words.trim()));
+    setOpen(id);
+  };
   return {
-    marks,
-    notes,
-    changed: states.length > 1 || notes !== (had?.notes ?? notes),
-    id: () => next.current++,
-    add: (mark: Mark) => setStates((all) => [...all, [...all.at(-1)!, mark]]),
-    remove: (id: number) =>
-      setStates((all) => [...all, all.at(-1)!.filter((mark) => mark.id !== id)]),
-    undo: () => setStates((all) => (all.length > 1 ? all.slice(0, -1) : all)),
-    back: states.length > 1,
-    note: (id: number, words: string) => setNotes((all) => new Map(all).set(id, words)),
+    pins,
+    open,
+    changed: pins !== start,
+    /** Opens the field of a note that is there. */
+    edit: only,
+    close: () => only(null),
+    add(at: Point) {
+      const id = next.current++;
+      only(id);
+      setPins((all) => [...all, { ...at, id, words: "" }]);
+    },
+    write: (id: number, words: string) =>
+      setPins((all) => all.map((pin) => (pin.id === id ? { ...pin, words } : pin))),
+    remove(id: number) {
+      setPins((all) => all.filter((pin) => pin.id !== id));
+      setOpen(null);
+    },
   };
 }
 
-/** ⌘↵ sends and ⌘Z takes the last mark back. A note has its own ↵ and Esc: see `commentKeys`. */
+/** ⌘↵ sends, and Esc leaves. The field of a note has its own keys: see `commentKeys`. */
 function useKeys(
   page: React.RefObject<View | null>,
-  marks: readonly Mark[],
-  { send, undo, leave }: { send(): void; undo(): void; leave: (() => void) | null },
+  open: number | null,
+  { send, leave }: { send(): void; leave: (() => void) | null },
 ) {
   const keys = (event: Keys) => {
-    if (event.inField && (event.key === "Enter" || event.key === "Escape")) return;
+    if (event.inField) return;
     if (event.key === "Escape" && leave) leave();
-    else if (!event.metaKey && !event.ctrlKey) return;
-    else if (event.key === "Enter") send();
-    // In the words of a note, it takes back what was typed.
-    else if (event.key === "z" && !event.inWords) undo();
+    else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) send();
     else return;
     event.take();
   };
@@ -190,14 +195,14 @@ function useKeys(
   // A window that gets wider or narrower has the other dialog, with another view in it.
   const wide = leave === null;
   useLayoutEffect(() => fillPage(page.current, (event) => latest.current(event)), [page, wide]);
-  useEffect(() => keepKeys(page.current), [page, marks]);
+  useEffect(() => keepKeys(page.current), [page, open]);
 }
 
-/** Marks that are in the picture itself keep their numbers and their notes. */
-function numbered({ place, marked, had }: Job, box: ReturnType<typeof boxOf>) {
-  if (had) return { first: 1, notes: had.marks.map(({ id }) => had.notes.get(id) ?? "") };
+/** What a picture has already: notes that can be changed, or lines whose numbers are in the picture. */
+function startOf({ place, marked, had }: Job, box: ReturnType<typeof boxOf>): Noted {
   const noted = place === null ? null : notesIn(wordsIn(box), place);
-  return noted ?? { first: marked + 1, notes: [] };
+  if (had) return pinsWith(had, noted);
+  return { pins: [], ...(noted ?? { first: marked + 1, lines: [] }) };
 }
 
 function Editor({
@@ -211,35 +216,31 @@ function Editor({
   theme: Theme;
   compact: boolean;
 }) {
-  const { picture, place, had } = job;
-  const work = useMarks(had);
-  const { marks, notes } = work;
-  const [old] = useState(() => numbered(job, boxOf(home.current)));
-  const first = had ? 1 : old.first + old.notes.length;
-  const [tool, setTool] = useState<Tool>("box");
-  const [active, setActive] = useState<number | null>(null);
+  const { picture, place } = job;
+  const [start] = useState(() => startOf(job, boxOf(home.current)));
+  const notes = usePins(start.pins);
+  const first = start.first + start.lines.length;
   const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState("");
   const page = useRef<View>(null);
+  const pins = written(notes.pins);
   const leave = () => {
     if (busy) return;
-    if (leaving || (work.changed && marks.length)) return setLeaving(!leaving);
+    if (leaving || (notes.changed && pins.length)) return setLeaving(!leaving);
     show(null);
   };
   const finish = async (sends: boolean) => {
-    if (busy || !marks.length) return;
+    if (busy || !pins.length) return;
     setBusy(true);
     setWrong("");
     try {
       const box = boxOf(home.current);
       if (!box) throw new Error("The message box is not on the page.");
-      const blob = await withMarks(picture, marks, first);
-      const now = marks.map(({ id }) => notes.get(id) ?? "");
-      const all = { first: old.first, notes: had ? now : [...old.notes, ...now] };
-      await putInBox(box, blob, all, place === null ? undefined : { place, notes: old.notes });
-      // Marks that were in the picture already cannot be taken apart.
-      if (first === 1) made.push({ picture, blob, marks, notes });
+      const blob = await withPins(picture, pins, first);
+      const lines = [...start.lines, ...pins.map(lineOf)];
+      await putInBox(box, blob, { size: picture, first: start.first, lines }, place);
+      made.push({ picture, blob, pins, first: start.first, lines: start.lines });
       made.splice(0, made.length - KEPT);
       const editor = page.current;
       show(null);
@@ -250,84 +251,66 @@ function Editor({
     }
   };
   const send = () => void finish(true);
+  /** Closes the field, and gives the keys back to the page. */
+  const keep = () => {
+    toPage(page.current);
+    notes.close();
+  };
   // On a wide page, Paseo's dialog takes Esc: see `Over`.
-  useKeys(page, marks, { send, undo: work.undo, leave: compact ? leave : null });
+  useKeys(page, notes.open, { send, leave: compact ? leave : null });
   return (
-    <Over compact={compact} page={page} leave={leave}>
+    // Paseo's dialog takes Esc before the field of a note can.
+    <Over compact={compact} leave={notes.open === null ? leave : keep}>
       <View ref={page} style={{ backgroundColor: theme.colors.surface0 }}>
         <Bar
           theme={theme}
           compact={compact}
-          tool={tool}
-          setTool={setTool}
-          undo={work.back ? work.undo : null}
+          says={leaving ? "Leave without the notes?" : wrong || (notes.pins.length ? "" : HOW())}
+          failed={Boolean(wrong) && !leaving}
           leaving={leaving}
           stay={() => setLeaving(false)}
           close={leaving ? () => show(null) : leave}
           finish={() => void finish(false)}
           send={send}
-          off={busy || !marks.length}
+          off={busy || !pins.length}
         />
-        <View style={{ flex: 1, minHeight: 0, flexDirection: compact ? "column" : "row" }}>
-          <Canvas
-            picture={picture}
-            marks={marks}
-            first={first}
-            active={active}
-            tool={tool}
-            id={work.id}
-            pad={compact ? 12 : 28}
-            edge={theme.colors.border}
-            add={(mark) => {
-              work.add(mark);
-              setActive(mark.id);
-            }}
-          />
-          <Notes
-            marks={marks}
-            first={first}
-            notes={notes}
-            active={active}
-            setActive={setActive}
-            note={work.note}
-            remove={work.remove}
-            send={send}
-            leave={() => toPage(page.current)}
-            wrong={wrong}
-            theme={theme}
-            compact={compact}
-          />
-        </View>
+        <Sheet
+          picture={picture}
+          notes={notes}
+          first={first}
+          send={send}
+          keep={keep}
+          theme={theme}
+          compact={compact}
+        />
       </View>
     </Over>
   );
 }
 
+const HOW = () => `${hasKeyboard() ? "Click" : "Tap"} a place to write a note there`;
+
 /**
  * Over all of Paseo, with the keys. On a narrow page, Paseo's dialog is a sheet that a drag moves,
- * so the picture could not be drawn on: the plain one is used there.
+ * under a finger: the plain one is used there.
  */
 function Over({
   compact,
-  page,
   leave,
   children,
 }: {
   compact: boolean;
-  page: React.RefObject<View | null>;
   leave(): void;
   children: React.ReactNode;
 }) {
-  // Paseo's dialog takes Esc before a note can.
-  const escape = () => leaveNote(page.current) || leave();
   if (compact)
     return (
-      <Plain visible transparent animationType="none" onRequestClose={escape}>
+      <Plain visible transparent animationType="none" onRequestClose={leave}>
         {children}
       </Plain>
     );
   return (
-    <Modal title="Annotate the picture" open onOpenChange={(open) => (open ? undefined : escape())}>
+    <Modal title="Annotate the picture" open onOpenChange={(open) => (open ? undefined : leave())}>
       <Modal.Content scrollable={false} contentContainerStyle={{ padding: 0, gap: 0 }}>
         {children}
       </Modal.Content>
@@ -341,9 +324,8 @@ const WINDOW = 88;
 function Bar({
   theme,
   compact,
-  tool,
-  setTool,
-  undo,
+  says,
+  failed,
   leaving,
   stay,
   close,
@@ -353,9 +335,9 @@ function Bar({
 }: {
   theme: Theme;
   compact: boolean;
-  tool: Tool;
-  setTool(tool: Tool): void;
-  undo: (() => void) | null;
+  says: string;
+  /** What it says is why the picture did not go in the message box. */
+  failed: boolean;
   leaving: boolean;
   stay(): void;
   close(): void;
@@ -364,51 +346,43 @@ function Bar({
   off: boolean;
 }) {
   const { colors } = theme;
+  const words = type(theme);
   return (
     <View
       style={{
-        height: 52,
+        minHeight: 52,
+        paddingVertical: 6,
         flexDirection: "row",
         alignItems: "center",
         gap: compact ? 6 : 10,
-        paddingLeft: underWindow ? WINDOW : compact ? 10 : 16,
+        paddingLeft: underWindow ? WINDOW : 16,
         paddingRight: compact ? 10 : 16,
         borderBottomWidth: 1,
         borderBottomColor: colors.border,
       }}
     >
+      <Text
+        accessibilityRole={failed ? "alert" : undefined}
+        style={{
+          ...(leaving ? words.h3 : words.quiet),
+          ...(failed ? { color: inkColor(theme, "failed") } : {}),
+          flex: 1,
+        }}
+      >
+        {says}
+      </Text>
       {leaving ? (
-        <Text style={{ ...type(theme).h3, flex: 1 }}>Leave without the marks?</Text>
-      ) : (
         <>
-          <View style={{ flexDirection: "row", gap: 2 }}>
-            {TOOLS.map((one) => (
-              <ToolButton
-                key={one.tool}
-                {...one}
-                on={tool === one.tool}
-                theme={theme}
-                compact={compact}
-                press={() => setTool(one.tool)}
-              />
-            ))}
-          </View>
-          <View style={{ opacity: undo ? 1 : 0.35 }} pointerEvents={undo ? "auto" : "none"}>
-            <IconButton icon="Undo2" label="Undo" theme={theme} onPress={() => undo?.()} />
-          </View>
-          <View style={{ flex: 1 }} />
+          <Button label="Stay" theme={theme} onPress={stay} />
+          <Button label="Leave" strong theme={theme} onPress={close} />
         </>
-      )}
-      {leaving ? (
-        <Button label="Keep drawing" theme={theme} onPress={stay} />
-      ) : compact ? null : (
-        <Button label="Cancel" theme={theme} onPress={close} />
-      )}
-      {leaving ? (
-        <Button label="Leave" strong theme={theme} onPress={close} />
       ) : (
         <>
-          {compact ? <IconButton icon="X" label="Cancel" theme={theme} onPress={close} /> : null}
+          {compact ? (
+            <IconButton icon="X" label="Cancel" theme={theme} onPress={close} />
+          ) : (
+            <Button label="Cancel" theme={theme} onPress={close} />
+          )}
           <Button
             label="Send"
             hint={!compact && hasKeyboard() ? "⌘↵" : undefined}
@@ -429,286 +403,265 @@ function Bar({
   );
 }
 
-function ToolButton({
-  icon,
-  label,
-  on,
+/** The least size of a number on the screen, where a large picture is shown small. */
+const LEAST = 11;
+const CARD = 300;
+
+/** The picture as large as the room allows, its numbers, and the note that is open or under the pointer. */
+function Sheet({
+  picture,
+  notes,
+  first,
+  send,
+  keep,
   theme,
   compact,
-  press,
-}: {
-  icon: string;
-  label: string;
-  on: boolean;
-  theme: Theme;
-  compact: boolean;
-  press(): void;
-}) {
-  const { colors } = theme;
-  const ink = on ? accentInk(theme) : colors.foregroundMuted;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      aria-pressed={on}
-      onPress={press}
-      style={({ hovered }: Press) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-        height: compact ? 36 : 30,
-        minWidth: compact ? 38 : 0,
-        paddingHorizontal: compact ? 0 : 10,
-        borderRadius: 7,
-        backgroundColor: on
-          ? thin(colors.foreground, 0.1)
-          : hovered
-            ? thin(colors.foreground, 0.05)
-            : "transparent",
-      })}
-    >
-      <Icon name={icon} size={15} color={ink} />
-      {compact ? null : (
-        <Text style={{ color: on ? colors.foreground : ink, fontSize: size(theme).small + 1 }}>
-          {label}
-        </Text>
-      )}
-    </Pressable>
-  );
-}
-
-/** How far a pointer goes on the screen before it drags. */
-const LEAST = 5;
-
-/** The picture as large as the room allows, and what is drawn on it. */
-function Canvas({
-  picture,
-  marks,
-  first,
-  active,
-  tool,
-  pad,
-  edge,
-  id,
-  add,
 }: {
   picture: Picture;
-  marks: readonly Mark[];
+  notes: ReturnType<typeof usePins>;
   first: number;
-  active: number | null;
-  tool: Tool;
-  pad: number;
-  /** The colour of its edge: a white picture is seen on a white page. */
-  edge: string;
-  id(): number;
-  add(mark: Mark): void;
+  send(): void;
+  keep(): void;
+  theme: Theme;
+  compact: boolean;
 }) {
-  const [room, setRoom] = useState({ width: 0, height: 0 });
-  const [drag, setDrag] = useState<readonly Point[]>([]);
-  const view = useRef<View>(null);
+  const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
+  const [over, setOver] = useState<number | null>(null);
   const { width, height } = picture;
-  const scale = Math.max(
-    0,
-    // A small picture is shown larger, to draw on it, and never so large that it is a blur.
-    Math.min((room.width - pad * 2) / width, (room.height - pad * 2) / height, 2),
-  );
-  const least = LEAST / (scale || 1);
-  const going = markOf(-1, tool, drag, least);
-  const at = (event: unknown) => inside(pointOn(view.current, event, picture), picture);
-  const end = () => {
-    const mark = markOf(id(), tool, drag, least);
-    setDrag([]);
-    if (mark) add(mark);
+  const { pins, open } = notes;
+  const pad = compact ? 12 : 28;
+  // A small picture is shown larger, and never so large that it is a blur.
+  const fits = Math.min((room.width - pad * 2) / width, (room.height - pad * 2) / height, 2);
+  const scale = Math.max(0, fits);
+  // On a narrow page, the keyboard covers the lower half.
+  const top = compact ? pad : (room.height - height * scale) / 2;
+  const radius = Math.max(radiusFor(picture), LEAST / (scale || 1));
+  const shown = pins.findIndex(({ id }) => id === (open ?? over));
+  const pin = pins[shown];
+  const card = Math.min(CARD, room.width - 16);
+  const placed = pin && {
+    x: (room.width - width * scale) / 2 + pin.x * scale,
+    y: top + pin.y * scale,
   };
   return (
     <View
       onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout)}
-      style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center" }}
+      style={{ flex: 1, minHeight: 0, alignItems: "center", paddingTop: scale ? top : 0 }}
     >
       {scale ? (
-        <View
-          ref={view}
-          accessibilityLabel="The picture: drag to mark it"
-          onPointerDown={(event) => {
-            const { button } = event.nativeEvent as { button?: number };
-            if (button) return;
-            holdPointer(view.current, event.nativeEvent);
-            setDrag([at(event.nativeEvent)]);
+        <Shot
+          picture={picture}
+          scale={scale}
+          pointer={over !== null}
+          under={(point) => pinAt(pins, point, picture, radius)?.id ?? null}
+          hover={setOver}
+          press={(point, id) => {
+            setOver(null);
+            if (id === null) notes.add(point);
+            else notes.edit(id);
           }}
-          onPointerMove={(event) => {
-            const point = at(event.nativeEvent);
-            setDrag((all) => (all.length ? [...all, point] : all));
-          }}
-          onPointerUp={end}
-          onPointerCancel={() => setDrag([])}
-          style={{
-            width: width * scale,
-            height: height * scale,
-            outlineWidth: 1,
-            outlineStyle: "solid",
-            outlineColor: edge,
-            ...(Platform.OS === "web"
-              ? ({ cursor: "crosshair", touchAction: "none", userSelect: "none" } as object)
-              : {}),
-          }}
+          edge={theme.colors.border}
         >
-          <View pointerEvents="none" style={{ width: "100%", height: "100%" }}>
-            <Image
-              source={{ uri: picture.uri }}
-              resizeMode="stretch"
-              style={{ width: "100%", height: "100%" }}
-            />
-          </View>
           <Drawn
             picture={picture}
             width={width * scale}
-            marks={going ? [...marks, going] : marks}
+            pins={pins}
             first={first}
-            active={active}
+            radius={radius}
           />
-        </View>
+        </Shot>
+      ) : null}
+      {pin && placed ? (
+        <Card
+          key={pin.id}
+          pin={pin}
+          number={first + shown}
+          open={open === pin.id}
+          at={cardAt(placed, room, card, radius * 2 * scale)}
+          width={card}
+          change={(words) => notes.write(pin.id, words)}
+          remove={() => notes.remove(pin.id)}
+          keep={keep}
+          send={send}
+          theme={theme}
+          compact={compact}
+        />
       ) : null}
     </View>
   );
 }
 
-const SIDE = 300;
-
-/** One short note for each mark, by its number. */
-function Notes({
-  marks,
-  first,
-  notes,
-  active,
-  setActive,
-  note,
-  remove,
-  send,
-  leave,
-  wrong,
-  theme,
-  compact,
+/** The picture itself: a press is at a place of it, or on a number. */
+function Shot({
+  picture,
+  scale,
+  pointer,
+  under,
+  hover,
+  press,
+  edge,
+  children,
 }: {
-  marks: readonly Mark[];
-  first: number;
-  notes: ReadonlyMap<number, string>;
-  active: number | null;
-  setActive(id: number | null): void;
-  note(id: number, words: string): void;
-  remove(id: number): void;
-  send(): void;
-  /** Gives the keys back to the page, for the next mark. */
-  leave(): void;
-  /** Why the picture did not go in the message box. */
-  wrong: string;
-  theme: Theme;
-  compact: boolean;
+  picture: Picture;
+  scale: number;
+  /** The pointer is on a number. */
+  pointer: boolean;
+  under(point: Point): number | null;
+  hover(id: number | null): void;
+  press(point: Point, id: number | null): void;
+  /** The colour of its edge: a white picture is seen on a white page. */
+  edge: string;
+  children: React.ReactNode;
 }) {
-  const { colors } = theme;
-  const { height } = useWindowDimensions();
+  const view = useRef<View>(null);
+  const held = useRef(false);
+  const at = (event: unknown) => pointOn(view.current, event, picture);
   return (
     <View
+      ref={view}
+      accessibilityLabel="The picture"
+      onPointerDown={({ nativeEvent }) => {
+        if ((nativeEvent as { button?: number }).button) return;
+        holdPointer(view.current, nativeEvent);
+        held.current = true;
+      }}
+      onPointerMove={({ nativeEvent }) => {
+        const { pointerType } = nativeEvent as { pointerType?: string };
+        if (pointerType === "mouse") hover(under(at(nativeEvent)));
+      }}
+      onPointerLeave={() => hover(null)}
+      onPointerUp={({ nativeEvent }) => {
+        if (!held.current) return;
+        held.current = false;
+        const point = at(nativeEvent);
+        press(inside(point, picture), under(point));
+      }}
+      onPointerCancel={() => {
+        held.current = false;
+      }}
       style={{
-        ...(compact
-          ? { height: Math.min(260, height * 0.36), borderTopWidth: 1 }
-          : { width: SIDE, borderLeftWidth: 1 }),
-        borderColor: colors.border,
-        backgroundColor: colors.surface1,
+        width: picture.width * scale,
+        height: picture.height * scale,
+        outlineWidth: 1,
+        outlineStyle: "solid",
+        outlineColor: edge,
+        ...(Platform.OS === "web"
+          ? ({
+              cursor: pointer ? "pointer" : "crosshair",
+              touchAction: "none",
+              userSelect: "none",
+            } as object)
+          : {}),
       }}
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 12, gap: 8 }}
-      >
-        {wrong ? (
-          <Text
-            accessibilityRole="alert"
-            style={{ ...type(theme).body, color: inkColor(theme, "failed"), padding: 4 }}
-          >
-            {wrong}
-          </Text>
-        ) : null}
-        {marks.length ? null : (
-          <Text style={{ ...type(theme).quiet, padding: 4 }}>Drag on the picture to mark it.</Text>
-        )}
-        {marks.map(({ id }, index) => (
-          <Note
-            key={id}
-            number={first + index}
-            words={notes.get(id)}
-            active={active === id}
-            turn={(on) => setActive(on ? id : null)}
-            change={(words) => note(id, words)}
-            press={commentKeys({ keep: leave, send, leave })}
-            remove={() => remove(id)}
-            theme={theme}
-            compact={compact}
-          />
-        ))}
-      </ScrollView>
+      <View pointerEvents="none" style={{ width: "100%", height: "100%" }}>
+        <Image
+          source={{ uri: picture.uri }}
+          resizeMode="stretch"
+          style={{ width: "100%", height: "100%" }}
+        />
+      </View>
+      {children}
     </View>
   );
 }
 
-function Note({
+/** A note beside its place: its field when it is open, or its words under the pointer. */
+function Card({
+  pin,
   number,
-  words,
-  active,
-  turn,
+  open,
+  at,
+  width,
   change,
-  press,
   remove,
+  keep,
+  send,
   theme,
   compact,
 }: {
+  pin: Pin;
   number: number;
-  /** Nothing until something was written. */
-  words: string | undefined;
-  active: boolean;
-  turn(on: boolean): void;
+  open: boolean;
+  at: Spot;
+  width: number;
   change(words: string): void;
-  press: ReturnType<typeof commentKeys>;
   remove(): void;
+  keep(): void;
+  send(): void;
   theme: Theme;
   compact: boolean;
 }) {
   const { colors } = theme;
+  const words = type(theme);
   return (
     <View
+      pointerEvents={open ? "auto" : "none"}
       style={{
-        flexDirection: "row",
-        alignItems: "center",
-        paddingLeft: 12,
-        paddingRight: 4,
-        minHeight: 44,
-        borderRadius: 8,
+        position: "absolute",
+        ...at,
+        width,
+        borderRadius: 10,
         borderWidth: 1,
-        borderColor: active ? accentInk(theme) : colors.border,
-        backgroundColor: colors.surface0,
+        borderColor: open ? accentInk(theme) : colors.border,
+        backgroundColor: colors.surface1,
+        boxShadow: "0 6px 24px rgba(0, 0, 0, 0.32)",
       }}
     >
-      <Text style={{ ...type(theme).h3, minWidth: 14, textAlign: "center" }}>{number}</Text>
       <View
-        // The field has more room above its words than under them.
-        style={{ flex: 1, minWidth: 0, marginTop: -2, paddingBottom: 6 }}
-        {...({ onFocus: () => turn(true), onBlur: () => turn(false) } as object)}
+        style={{
+          minHeight: 36,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingLeft: 12,
+          paddingRight: 4,
+        }}
       >
-        <Growing
-          // A mark that was just drawn: a press in a note puts the cursor where it is.
-          autoFocus={active && words === undefined}
-          label={`Note ${number}`}
-          placeholder="Write a note"
-          least={0}
-          words={words ?? ""}
-          change={change}
-          press={press}
-          theme={theme}
-          compact={compact}
-        />
+        <Text style={words.h3}>{number}</Text>
+        <Text
+          style={{
+            flex: 1,
+            color: colors.foregroundMuted,
+            fontFamily: MONO,
+            fontSize: size(theme).small,
+          }}
+        >
+          {`x ${pin.x}  y ${pin.y}`}
+        </Text>
+        {open ? (
+          <IconButton
+            icon="Trash2"
+            label={`Delete note ${number}`}
+            theme={theme}
+            onPress={remove}
+          />
+        ) : null}
       </View>
-      <IconButton icon="Trash2" label={`Delete mark ${number}`} theme={theme} onPress={remove} />
+      {open ? (
+        <View style={{ marginTop: -8, paddingBottom: 8 }}>
+          <Growing
+            autoFocus
+            label={`Note ${number}`}
+            placeholder="Write a note"
+            least={0}
+            words={pin.words}
+            change={change}
+            press={commentKeys({ keep, send, leave: keep })}
+            theme={theme}
+            compact={compact}
+          />
+          {hasKeyboard() ? null : (
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", paddingRight: 8 }}>
+              <Button label="Done" theme={theme} tall onPress={keep} />
+            </View>
+          )}
+        </View>
+      ) : (
+        <Text style={{ ...words.body, paddingHorizontal: 12, paddingTop: 4, paddingBottom: 12 }}>
+          {pin.words}
+        </Text>
+      )}
     </View>
   );
 }

@@ -1,39 +1,30 @@
 import { createElement, useEffect, useRef } from "react";
 import {
+  type Badge,
   badgeAt,
-  boxOfMark,
-  headOf,
-  marksIn,
-  type Mark,
   nameOf,
+  notesText,
+  pinsIn,
   type Point,
+  radiusFor,
   type Size,
-  sizesFor,
   wordsWith,
-} from "./marks-drawn.ts";
+} from "./pins.ts";
 import { BOX, COMPOSER, FOLDED, type PageNode, page } from "./web.ts";
 import { onlyComments, pressSend } from "./web-dock.ts";
 
 /** What this file uses of the page beside what `web.ts` does. */
 interface Brush {
-  lineWidth: number;
-  lineCap: string;
-  lineJoin: string;
-  strokeStyle: string;
   fillStyle: string;
   font: string;
   textAlign: string;
   textBaseline: string;
   beginPath(): void;
-  moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
   arc(x: number, y: number, radius: number, from: number, to: number): void;
-  rect(x: number, y: number, width: number, height: number): void;
-  stroke(): void;
   fill(): void;
   fillText(words: string, x: number, y: number): void;
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
-  clearRect(x: number, y: number, width: number, height: number): void;
   drawImage(image: object, x: number, y: number, width: number, height: number): void;
 }
 interface Canvas extends Size {
@@ -108,7 +99,7 @@ export interface Shown {
   from: PageNode | null;
   /** Its place among the pictures of the message box, when it is one of them. */
   place: number | null;
-  /** How many marks it came with. */
+  /** How many notes it came with. */
   marked: number;
   /** Leaves the view of the picture, when it is over the page. */
   leave(): void;
@@ -127,8 +118,8 @@ ${TOOLBAR} { animation: ${SEEN} 1ms }
 @media (pointer: coarse) { [${OURS}] { height: 36px } }`;
 /** How far Paseo's buttons are from the edge, and ours from them. */
 const GAP = 8;
-const PENCIL =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.600 4.600a2 2 0 0 1-2.800 0l-5.200-5.200a2 2 0 0 1 0-2.800L14 4"/></svg>';
+const NOTE =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/></svg>';
 
 /**
  * Puts "Annotate" on each picture that Paseo shows large, over the chat or in a tab. Paseo tells no
@@ -153,7 +144,7 @@ export function watchPictures(annotate: (picture: Shown) => boolean) {
     const place = around ? chipsOf(around).indexOf(chip as Element) + 1 : 0;
     let named: PageNode | null = target;
     while (named && !named.textContent) named = named.parentElement;
-    pressed = { from: target, place: place || null, marked: marksIn(named?.textContent ?? "") };
+    pressed = { from: target, place: place || null, marked: pinsIn(named?.textContent ?? "") };
   };
   const seen = ({ target, animationName }: { target: PageNode; animationName: string }) => {
     if (animationName !== SEEN) return;
@@ -170,7 +161,7 @@ export function watchPictures(annotate: (picture: Shown) => boolean) {
       top: `${offsetTop + offsetHeight / 2}px`,
       right: `${offsetWidth + GAP * 2}px`,
     });
-    button.innerHTML = `${PENCIL}<span>Annotate</span>`;
+    button.innerHTML = `${NOTE}<span>Annotate</span>`;
     button.addEventListener("click", (event) => {
       event.stopPropagation();
       const image = view.querySelectorAll("img")[0] as unknown as Element | undefined;
@@ -247,82 +238,43 @@ export async function sameBytes(one: Blob, other: Blob): Promise<boolean> {
   return a!.every((byte, at) => byte === b![at]);
 }
 
-/** One colour for every mark, with a white edge: it is seen on a dark picture and on a light one. */
+/** One colour for every number, with a white edge: it is seen on a dark picture and on a light one. */
 const INK = "#e6194b";
 const EDGE = "#ffffff";
 
-function trace(brush: Brush, mark: Mark, line: number) {
-  const [from, ...rest] = mark.points as [Point, ...Point[]];
+/** A disc with one corner, which points at the place. */
+function drop(brush: Brush, { x, y, to }: Badge, radius: number, color: string) {
+  const way = Math.atan2(to.y, to.x);
   brush.beginPath();
-  if (mark.kind === "box") {
-    const { x, y, width, height } = boxOfMark(mark);
-    brush.rect(x, y, width, height);
-  } else {
-    brush.moveTo(from.x, from.y);
-    for (const { x, y } of rest) brush.lineTo(x, y);
-  }
-  if (mark.kind === "arrow") {
-    const to = rest[0]!;
-    const [one, other] = headOf(from, to, line);
-    brush.moveTo(one.x, one.y);
-    brush.lineTo(to.x, to.y);
-    brush.lineTo(other.x, other.y);
-  }
-  brush.stroke();
+  brush.arc(x, y, radius, way + Math.PI / 4, way + (Math.PI * 7) / 4);
+  brush.lineTo(x + to.x * radius, y + to.y * radius);
+  brush.fillStyle = color;
+  brush.fill();
 }
 
-/** The same drawing on the screen and in the picture that is sent. */
-function paint(
-  brush: Brush,
-  size: Size,
-  { marks, first, active }: { marks: readonly Mark[]; first: number; active: number | null },
-) {
-  const { line, badge } = sizesFor(size);
-  brush.lineCap = brush.lineJoin = "round";
-  for (const mark of marks) {
-    if (mark.kind === "pin") continue;
-    const thick = mark.id === active ? line * 1.6 : line;
-    brush.lineWidth = thick + line;
-    brush.strokeStyle = EDGE;
-    trace(brush, mark, line);
-    brush.lineWidth = thick;
-    brush.strokeStyle = INK;
-    trace(brush, mark, line);
-  }
-  // Every number is over every line.
-  marks.forEach((mark, index) => {
-    const { x, y } = badgeAt(mark, size);
-    const disc = (radius: number, color: string) => {
-      brush.beginPath();
-      brush.arc(x, y, radius, 0, Math.PI * 2);
-      brush.fillStyle = color;
-      brush.fill();
-    };
-    disc(badge, EDGE);
-    disc(badge - line / 2, INK);
+interface Numbers {
+  pins: readonly Point[];
+  /** The number of the first one. */
+  first: number;
+  radius: number;
+}
+/** The same numbers on the screen and in the picture that is sent. */
+function paint(brush: Brush, size: Size, { pins, first, radius }: Numbers) {
+  pins.forEach((pin, index) => {
+    const badge = badgeAt(pin, size, radius);
+    const words = String(first + index);
+    drop(brush, badge, radius, EDGE);
+    drop(brush, badge, radius * 0.88, INK);
     brush.fillStyle = EDGE;
-    brush.font = `700 ${badge * 1.15}px system-ui, sans-serif`;
+    brush.font = `700 ${radius * (words.length > 1 ? 1 : 1.15)}px system-ui, sans-serif`;
     brush.textAlign = "center";
     brush.textBaseline = "middle";
-    brush.fillText(String(first + index), x, y + badge * 0.06);
+    brush.fillText(words, badge.x, badge.y + radius * 0.06);
   });
 }
 
-/** The marks over a picture that is shown `width` wide. */
-export function Drawn({
-  picture,
-  width,
-  marks,
-  first,
-  active,
-}: {
-  picture: Size;
-  width: number;
-  marks: readonly Mark[];
-  /** The number of the first one. */
-  first: number;
-  active: number | null;
-}) {
+/** The numbers over a picture that is shown `width` wide. */
+export function Drawn({ picture, width, ...numbers }: Numbers & { picture: Size; width: number }) {
   const canvas = useRef<Canvas>(null);
   useEffect(() => {
     const brush = canvas.current?.getContext("2d");
@@ -331,7 +283,7 @@ export function Drawn({
     canvas.current.width = Math.round(picture.width * scale);
     canvas.current.height = Math.round(picture.height * scale);
     brush.setTransform(scale, 0, 0, scale, 0, 0);
-    paint(brush, picture, { marks, first, active });
+    paint(brush, picture, numbers);
   });
   return createElement("canvas", {
     ref: canvas,
@@ -339,10 +291,10 @@ export function Drawn({
   });
 }
 
-/** The picture at its own size, with its marks in it. */
-export async function withMarks(
+/** The picture at its own size, with its numbers in it. */
+export async function withPins(
   picture: Picture,
-  marks: readonly Mark[],
+  pins: readonly Point[],
   first: number,
 ): Promise<Blob> {
   const canvas = web!.document.createElement("canvas");
@@ -351,7 +303,7 @@ export async function withMarks(
   canvas.height = height;
   const brush = canvas.getContext("2d")!;
   brush.drawImage(await loaded(picture.uri), 0, 0, width, height);
-  paint(brush, picture, { marks, first, active: null });
+  paint(brush, picture, { pins, first, radius: radiusFor(picture) });
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
   if (!blob) throw new Error("The picture cannot be drawn.");
   return blob;
@@ -367,7 +319,7 @@ export function pointOn(view: unknown, event: unknown, picture: Size): Point {
   };
 }
 
-/** A drag goes on when the pointer leaves the picture, and never scrolls the page. */
+/** A press goes on when the pointer leaves the picture, and never scrolls the page. */
 export function holdPointer(view: unknown, event: unknown) {
   const { pointerId } = event as { pointerId: number };
   (view as { setPointerCapture(id: number): void }).setPointerCapture(pointerId);
@@ -416,13 +368,13 @@ const lineIn = (composer: PageNode) =>
 
 /**
  * Gives a message box the picture as a paste does, which is the one way in that Paseo has, and
- * writes its notes. A picture of the message box that was drawn on is then taken out.
+ * writes its notes. `had` is its place in the message box when it was there: that one is taken out.
  */
 export async function putInBox(
   composer: PageNode,
   blob: Blob,
-  { first, notes }: { first: number; notes: readonly string[] },
-  had?: { place: number; notes: readonly string[] },
+  { size, first, lines }: { size: Size; first: number; lines: readonly string[] },
+  had: number | null,
 ): Promise<void> {
   const { File, DataTransfer, ClipboardEvent, document } = web!;
   const box = boxIn(composer);
@@ -440,7 +392,7 @@ export async function putInBox(
   const changes = () => comesTrue(() => lineIn(composer) !== line);
   box.focus();
   const files = new DataTransfer();
-  files.items.add(new File([blob], nameOf(first + notes.length - 1), { type: "image/png" }));
+  files.items.add(new File([blob], nameOf(first + lines.length - 1), { type: "image/png" }));
   box.dispatchEvent(
     new ClipboardEvent("paste", { clipboardData: files, bubbles: true, cancelable: true }),
   );
@@ -453,7 +405,7 @@ export async function putInBox(
   if (had) {
     line = lineIn(composer);
     await unfold(composer);
-    const old = picturesOf(composer)[had.place - 1]?.querySelectorAll("button, [role=button]")[1];
+    const old = picturesOf(composer)[had - 1]?.querySelectorAll("button, [role=button]")[1];
     (old as Element | undefined)?.click();
     replaced = Boolean(old) && (await changes());
     // The plugin takes its name out of the words a moment later.
@@ -462,7 +414,8 @@ export async function putInBox(
   }
   fold();
   // What is typed next is not a part of the last note.
-  write(`${wordsWith(words, place, notes, replaced ? had : undefined, first).trimEnd()}\n\n`);
+  const text = notesText(place, size, lines, first);
+  write(`${wordsWith(words, place, text, had && replaced ? had : undefined).trimEnd()}\n\n`);
 }
 
 /** Sends the message once the editor is gone: it held the focus, which says whose message it is. */
@@ -478,8 +431,6 @@ export interface Keys {
   ctrlKey: boolean;
   /** The key is in the field of a note. */
   inField: boolean;
-  /** Words are in that field, and the key is about them. */
-  inWords: boolean;
   /** Paseo does not see it. */
   take(): void;
 }
@@ -506,7 +457,6 @@ export function fillPage(view: unknown, press: (event: Keys) => void) {
       metaKey: event.metaKey,
       ctrlKey: event.ctrlKey,
       inField: (event.target as Element).selectionStart !== undefined,
-      inWords: Boolean((event.target as Element).value),
       take() {
         event.preventDefault();
         event.stopPropagation();
@@ -519,15 +469,6 @@ export function fillPage(view: unknown, press: (event: Keys) => void) {
 
 /** Out of the field of a note. */
 export const toPage = (view: unknown) => (view as Element | null)?.focus();
-
-/** The same for a key that the field does not get. False when no note has the focus. */
-export function leaveNote(view: unknown): boolean {
-  const active = web?.document.activeElement;
-  if (!active || active.selectionStart === undefined || !(view as Element).contains(active))
-    return false;
-  toPage(view);
-  return true;
-}
 
 /** The note that had the focus is gone: the keys still come to the page. */
 export function keepKeys(view: unknown) {
