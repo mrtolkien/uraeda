@@ -1,8 +1,9 @@
 import { deepEqual, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { BLURS } from "../client/blurs.ts";
+import { channels, type Channels, contrast, over } from "../client/color.ts";
 import { FONTS } from "../client/fonts.ts";
-import { tintOf, tooFaint } from "../client/glass.ts";
+import { PILLS, tintOf, tooFaint } from "../client/glass.ts";
 import { PALETTES } from "../client/palettes.ts";
 import { answerWalls } from "../server/wallpaper.ts";
 import type { Paseo } from "../server/store.ts";
@@ -32,6 +33,15 @@ for (const palette of PALETTES) {
       deepEqual(tooFaint(palette, colors, tint), [], name);
       ok(tint < 1, `the ${name} picture is seen through the glass: ${tint}`);
     }
+  });
+
+  test(`${palette.name}: a pill can be read over the words that pass under it`, () => {
+    const { colors, lit } = palette;
+    const at = (color: string) => channels(color) as Channels;
+    // Blurred, a dense line of text is halfway between its own colour and the glass.
+    const words = over(at(colors.foreground), 0.5, at(lit.glass));
+    const pill = over(at(colors.raised), PILLS, words);
+    ok(contrast(at(colors.mutedForeground), pill) >= 4.5);
   });
 
   test(`${palette.name}: its font and its wallpaper are there`, async () => {

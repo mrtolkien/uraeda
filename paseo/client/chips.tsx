@@ -4,7 +4,7 @@ import type {
 } from "@getpaseo/plugin/client";
 import { useAgent, useComposers, usePaseo, useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { Platform, Text, useWindowDimensions, View } from "react-native";
 import {
   attached,
@@ -18,13 +18,16 @@ import {
   writtenFor,
 } from "../shared/comment.ts";
 import { plain, plainLines } from "./blocks.ts";
+import { sendWith, takeSend } from "./choice.ts";
 import { useComments, viewOf } from "./comments.ts";
-import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
+import { Button, commentKeys, Growing, hideKeyboard, IconButton } from "./controls.tsx";
 import { Heading } from "./heading.tsx";
 import { flush } from "./kept.ts";
 import { comeBack, isSend, isUnsure, leave, leaveAlone, leftHere, wasQueued } from "./leaving.ts";
-import { accentInk, thin, type, wellColor } from "./look.ts";
-import { bringInView, lineWith, watchChips } from "./web.ts";
+import { accentInk, type Theme, thin, type, wellColor } from "./look.ts";
+import { Quotes } from "./quotes.tsx";
+import { bringInView, followsPage, watchChips } from "./web.ts";
+import { NAME, OURS, pressSend } from "./web-dock.ts";
 
 /** How many letters a chip shows: fewer when several share the line, and never a few alone. */
 const LONGEST = 28;
@@ -35,13 +38,17 @@ const AROUND = 64;
 
 type Composer = ReturnType<typeof useComposers>[number];
 
+/** The workspaces that the message names have chips too, which are not this file's. */
+const ownIn = (composer: Composer | undefined) =>
+  (composer?.attachments ?? []).flatMap(({ sourceId, item }) =>
+    sourceId === source.id ? [item] : [],
+  );
 const wordsOf = ({ text }: Pick<Comment, "text">) => plain(text) || text.trim();
 const cut = (line: string, most: number) =>
-  line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line;
+  (line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line) + OURS;
 
 /** Paseo folds the chips into "4 attachments" when they do not fit: shorter ones still do. */
-function lettersFor(list: readonly Comment[], room: number | null): number {
-  if (!room) return LONGEST;
+function lettersFor(list: readonly Comment[], room: number): number {
   const lengths = list.map((comment) => wordsOf(comment).length);
   for (let most = LONGEST; most >= SHORTEST; most--) {
     const width = lengths.reduce((sum, one) => sum + AROUND + Math.min(one, most) * LETTER, 0);
@@ -89,7 +96,7 @@ function useChipPresses(
   useEffect(() => {
     // In the list of a folded line, the kind of the attachment follows its words.
     const chipOf = (words: string, place: number) => {
-      const own = (last.current.composer?.attachments ?? []).map(({ item }) => item);
+      const own = ownIn(last.current.composer);
       const same = own.filter(({ title }) => words.trim() === title);
       return (same.length ? same : own.filter(({ title }) => words.startsWith(title)))[place]?.id;
     };
@@ -110,20 +117,24 @@ function useChipPresses(
   return crossed;
 }
 
-/** Gives each comment that waits its chip. The room of their line, once it is known. */
+/** Gives each comment that waits its chip. */
 function fill(
   composer: Composer,
   waiting: readonly Comment[],
   { agentId, hostId, screen }: { agentId: string; hostId: string; screen: number },
 ) {
-  const chips = new Map(composer.attachments.map(({ item }) => [item.id, item]));
+  const chips = new Map(ownIn(composer).map((item) => [item.id, item]));
+  // In a page the chips are not shown: see `NAME`.
+  const letters = lettersFor(waiting, screen - EDGES);
+  const titleOf = (comment: Comment) => (followsPage ? NAME : cut(wordsOf(comment), letters));
   // A changed chip is a new one, put last: those after it follow, so that the order stays.
-  const shown = waiting.flatMap(({ id }) => chips.get(id)?.title ?? [])[0];
-  const line = Platform.OS === "web" ? (shown ? lineWith(shown) : null) : screen - EDGES;
-  const letters = lettersFor(waiting, line);
   const changed = waiting.findIndex((comment) => {
     const chip = chips.get(comment.id);
-    return chip?.text !== attached(comment) || chip.title !== cut(wordsOf(comment), letters);
+    return (
+      chip?.text !== attached(comment) ||
+      chip.title !== titleOf(comment) ||
+      chip.identifier !== OURS
+    );
   });
   for (const comment of changed < 0 ? [] : waiting.slice(changed)) {
     if (chips.has(comment.id))
@@ -132,8 +143,8 @@ function fill(
       sourceId: source.id,
       item: {
         id: comment.id,
-        identifier: "",
-        title: cut(wordsOf(comment), letters),
+        identifier: OURS,
+        title: titleOf(comment),
         subtitle: plain(comment.passage),
         url: `paseo://h/${encodeURIComponent(hostId)}/agent/${encodeURIComponent(agentId)}`,
         text: attached(comment),
@@ -141,21 +152,62 @@ function fill(
       },
     });
   }
-  return line;
+}
+
+const shortened = ({ passage, text }: Comment) => ({ passage: passage.slice(0, PASSAGE), text });
+
+/** Takes away the chips of comments that wait no more, but for those whose message came back. */
+function cameBack(
+  composer: Composer,
+  chips: ReadonlyMap<string, unknown>,
+  comments: readonly Comment[],
+): string[] {
+  const back: string[] = [];
+  for (const id of chips.keys()) {
+    const comment = comments.find((one) => one.id === id);
+    if (comment && !comment.sentAt && !isWritten(comment)) continue;
+    if (comment && leftHere(id)) back.push(id);
+    else composer.removeAttachment({ sourceId: source.id, itemId: id });
+  }
+  return back;
+}
+
+/** Sends the message once a comment that ⌘↵ ended is in it, with its last words. */
+function goAlong(
+  composer: Composer,
+  chips: ReadonlyMap<string, { text?: string | null }>,
+  waiting: Comment[],
+  agentId: string,
+) {
+  const inBox = (id: string) => {
+    const comment = waiting.find((one) => one.id === id);
+    return comment !== undefined && chips.get(id)?.text === attached(comment);
+  };
+  if (!takeSend(agentId, inBox)) return;
+  composer
+    .focus()
+    .then(() => pressSend())
+    .catch((error) => console.error("The message was not sent", error));
 }
 
 /**
  * Keeps one chip in the message box for each comment that waits. The normal send takes them along,
- * and the cross of a chip removes its comment. It draws nothing of its own.
+ * and the cross of a chip removes its comment. In a page, the message box shows each comment whole in
+ * place of its chip. A phone's app has no way in there: the chip stays, and opens the comment.
  */
-export function CommentChips({ agentId, workspaceId, openPopover }: PluginComposerPillItemProps) {
+export function CommentChips({
+  agentId,
+  workspaceId,
+  openPopover,
+  theme,
+  layout,
+}: PluginComposerPillItemProps) {
   const { comments, act } = useComments(agentId);
   const hostId = useAgent(agentId, (agent) => agent.hostId);
   const [composer] = useComposers({ agentId });
   const keep = useRpc(keepSent);
   const paseo = usePaseo();
   const { width: screen } = useWindowDimensions();
-  const [drawn, setDrawn] = useState(0);
   const prompted = useWorkspace(workspaceId, (workspace) => workspace.lastPromptAt) ?? null;
   const promptedBefore = useRef(prompted);
   const had = useRef<ReadonlySet<string>>(new Set());
@@ -175,7 +227,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
 
   useEffect(() => {
     if (!composer || !hostId) return;
-    const chips = new Map(composer.attachments.map(({ item }) => [item.id, item]));
+    const chips = new Map(ownIn(composer).map((item) => [item.id, item]));
     const waiting = waitingOf(comments);
     const gone = waiting.filter((comment) => had.current.has(comment.id) && !chips.has(comment.id));
     if (gone.length) {
@@ -204,10 +256,7 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
           setTimeout(() => void noteQueued(), QUEUED);
           return act("send", ids, at, true);
         }
-        const list = gone.map(({ passage, text }) => ({
-          passage: passage.slice(0, PASSAGE),
-          text,
-        }));
+        const list = gone.map(shortened);
         const show = (row: string) => {
           arrival.current = null;
           noteQueued()
@@ -236,25 +285,30 @@ export function CommentChips({ agentId, workspaceId, openPopover }: PluginCompos
     promptedBefore.current = prompted;
     had.current = new Set(chips.keys());
     words.current = composer.prompt.trim();
-    const back: string[] = [];
-    for (const id of chips.keys()) {
-      const comment = comments.find((one) => one.id === id);
-      if (comment && !comment.sentAt && !isWritten(comment)) continue;
-      if (comment && leftHere(id)) back.push(id);
-      else composer.removeAttachment({ sourceId: source.id, itemId: id });
-    }
+    const back = cameBack(composer, chips, comments);
     if (back.length) {
       comeBack(back, (row) => keep({ agentId, id: row, ids: [], comments: [] }).catch(notShown));
       act("send", back, null);
     }
-    const line = fill(composer, waiting, { agentId, hostId, screen });
-    if (!waiting.length || line) return;
-    // The line of chips is measured once it is on the page.
-    const timer = setTimeout(() => setDrawn((times) => times + 1), 200);
-    return () => clearTimeout(timer);
-  }, [agentId, comments, composer, hostId, keep, paseo, prompted, screen, act, drawn]);
-  return null;
+    fill(composer, waiting, { agentId, hostId, screen });
+    goAlong(composer, chips, waiting, agentId);
+  }, [agentId, comments, composer, hostId, keep, paseo, prompted, screen, act]);
+  if (!followsPage || !waitingOf(comments).length) return null;
+  return <Quotes agentId={agentId} theme={theme} compact={layout.compact} />;
 }
+
+const About = ({ passage, theme }: Pick<Comment, "passage"> & { theme: Theme }) => (
+  <Text
+    style={{
+      ...type(theme).quiet,
+      paddingLeft: 10,
+      borderLeftWidth: 2,
+      borderLeftColor: thin(theme.colors.foreground, 0.25),
+    }}
+  >
+    {plainLines(passage)}
+  </Text>
+);
 
 /** One comment, opened from its chip: what it is about, and its words to change. */
 function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPopoverProps) {
@@ -266,7 +320,6 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
   }, [close, missing]);
   useEffect(() => () => flush(agentId), [agentId]);
   if (!comment) return null;
-  const { colors } = theme;
   // Words that were left here before they were done come back.
   const left = writtenFor(comments, comment, comment.id);
   const words = left?.text ?? comment.text;
@@ -275,6 +328,10 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
     hideKeyboard();
     if (left && text) end({ ...left, text }, "keep");
     close();
+  };
+  const send = () => {
+    save();
+    sendWith(agentId, comment.id);
   };
   const remove = () => {
     hideKeyboard();
@@ -304,17 +361,7 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
           <IconButton icon="Trash2" label="Delete the comment" theme={theme} onPress={remove} />
         </Heading>
       )}
-      <Text
-        numberOfLines={5}
-        style={{
-          ...type(theme).quiet,
-          paddingLeft: 10,
-          borderLeftWidth: 2,
-          borderLeftColor: thin(colors.foreground, 0.25),
-        }}
-      >
-        {plainLines(comment.passage)}
-      </Text>
+      <About passage={comment.passage} theme={theme} />
       <View
         testID="uraeda-field"
         style={{
@@ -338,7 +385,7 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
               open: "",
             })
           }
-          press={keys({ keep: save, leave: close })}
+          press={commentKeys({ keep: save, send, leave: close })}
         />
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, padding: 8 }}>
           {/* On a phone, the sheet has its own title, with no place for a button beside it. */}

@@ -126,6 +126,8 @@ export const writtenFor = (
  * The same words are nothing, and others are a comment of their own, which can have gone too.
  */
 function afterSent(list: List, written: Comment): Comment | null {
+  const changed = list.find(({ id, sentAt }) => id === written.changes && sentAt);
+  if (changed?.text === written.text.trim()) return null;
   const sent = list.find(({ id, sentAt }) => id === written.id && sentAt);
   if (!sent) return written;
   return sent.text === written.text.trim()
@@ -136,7 +138,7 @@ function afterSent(list: List, written: Comment): Comment | null {
 /** One field is open at a time on a part, in each view: the others keep their words, closed. */
 export function withWritten(list: List, field: Comment): List {
   const written = afterSent(list, field);
-  if (!written) return list;
+  if (!written) return without(list, [field.id]);
   const others = list
     .filter(({ id }) => id !== written.id)
     .map((one) =>
@@ -157,7 +159,7 @@ export const without = (list: List, ids: readonly string[]): List =>
 /** The words are final: they are a comment that waits, or the new words of the one they change. */
 export function withFinal(list: List, last: Comment): List {
   const field = afterSent(list, last);
-  if (!field) return list;
+  if (!field) return without(list, [last.id]);
   const { open: _, changes: __, ...written } = field;
   const rest = without(list, [written.id]);
   const old = changedBy(list, field);
@@ -187,15 +189,19 @@ export const withPlaced = (list: List, reply: string): List =>
 export const withCrossed = (list: List, ids: readonly string[]): List =>
   list.map((one) => (ids.includes(one.id) && !one.sentAt ? { ...one, open: "" } : one));
 
-const quote = (passage: string) =>
-  passage
-    .split("\n")
-    .map((line) => `> ${line}`)
-    .join("\n");
+/** The user's words, or the agent's, can hold a closing tag of ours: a backslash keeps them apart. */
+const guarded = (text: string) => text.replace(/<(\\*\/(?:quote|comment)>)/g, "<\\$1");
+const unguarded = (text: string) => text.replace(/<\\(\\*\/(?:quote|comment)>)/g, "<$1");
+
+type Said = Pick<Comment, "passage" | "text">;
+
+/** What was said, and what about: the tags leave a model no doubt on which words are whose. */
+const tagged = ({ passage, text }: Said) =>
+  `<comment>\n<quote>\n${guarded(passage)}\n</quote>\n${guarded(text)}\n</comment>`;
 
 /** What the agent reads of a comment that the message box takes along. */
-export const attached = ({ passage, text }: Pick<Comment, "passage" | "text">) =>
-  `The user comments on this part of your reply:\n\n${quote(passage)}\n\n${text}`;
+export const attached = (comment: Said) =>
+  `The user comments on a part of your reply, which is in the quote:\n\n${tagged(comment)}`;
 
 /** Whether messages that wait in Paseo's queue have all of these comments. */
 export function isQueued(items: readonly unknown[], list: readonly Comment[]): boolean {
@@ -205,40 +211,21 @@ export function isQueued(items: readonly unknown[], list: readonly Comment[]): b
   );
 }
 
-const HEAD = /^## Comment \d+$/m;
+/** One message: what was typed, then each comment with the passage that it is about. */
+export const messageOf = (typed: string, list: readonly Said[]): string =>
+  [typed.trim(), ...list.map(tagged)].filter(Boolean).join("\n\n");
 
-/** The human's own words can hold a line that looks like a head: a backslash keeps them apart. */
-const guarded = (text: string) => text.replace(/^(\\*)(## Comment \d+)$/gm, "\\$1$2");
-const unguarded = (text: string) => text.replace(/^\\(\\*## Comment \d+)$/gm, "$1");
-
-/** One message: what was typed, then each passage as a quote with its comment. */
-export function messageOf(
-  typed: string,
-  list: readonly Pick<Comment, "passage" | "text">[],
-): string {
-  const parts = list.map(
-    (comment, index) =>
-      `## Comment ${index + 1}\n\n${quote(comment.passage)}\n\n${guarded(comment.text)}`,
-  );
-  return [guarded(typed.trim()), ...parts].filter(Boolean).join("\n\n");
-}
+const TAGGED = /<comment>\n<quote>\n([\s\S]*?)\n<\/quote>\n([\s\S]*?)\n<\/comment>/g;
 
 /** The reverse of `messageOf`, to draw a sent message; null for any other text. */
 export function readMessage(text: string): z.output<typeof sentSchema> | null {
-  if (!HEAD.test(text)) return null;
-  const [typed = "", ...parts] = text.split(/^## Comment \d+$/m);
+  const found = [...text.matchAll(TAGGED)];
+  if (!found.length) return null;
   return {
-    typed: unguarded(typed.trim()),
-    comments: parts.map((part) => {
-      const lines = part.trim().split("\n");
-      const end = lines.findIndex((line) => !line.startsWith(">"));
-      return {
-        passage: lines
-          .slice(0, end)
-          .map((line) => line.replace(/^> ?/, ""))
-          .join("\n"),
-        text: unguarded(lines.slice(end).join("\n").trim()),
-      };
-    }),
+    typed: text.slice(0, found[0]?.index).trim(),
+    comments: found.map(([, passage = "", words = ""]) => ({
+      passage: unguarded(passage),
+      text: unguarded(words),
+    })),
   };
 }

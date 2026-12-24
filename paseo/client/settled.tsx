@@ -50,7 +50,7 @@ export function Settled({
             contentContainerStyle={{ paddingBottom: 4 }}
           >
             {agents.length ? null : (
-              <Text style={{ ...lineOf(view).muted, paddingLeft: 28, paddingVertical: 6 }}>
+              <Text style={{ ...lineOf(view).muted, paddingLeft: 36, paddingVertical: 6 }}>
                 Nothing is settled.
               </Text>
             )}
@@ -87,7 +87,6 @@ function FilledLine({ agent, view }: { agent: PluginAgentSnapshot; view: PluginS
       item={{
         title: linesOf(agent, false).title,
         project: project ?? "",
-        at: settledAt(agent.metadata),
       }}
       word="settled"
       on={view.active.agent?.key === agent.ref.key}

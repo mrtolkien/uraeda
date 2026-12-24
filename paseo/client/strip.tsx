@@ -1,4 +1,4 @@
-import { ScrollView } from "@getpaseo/plugin/client/ui";
+import { ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useRef, useState } from "react";
 import {
   Image,
@@ -7,11 +7,13 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { IconButton } from "./controls.tsx";
+import { annotate } from "./annotate.tsx";
+import { Button, IconButton } from "./controls.tsx";
 import { accentInk, type Press, type Theme } from "./look.ts";
 import { shapeOf } from "./picture.ts";
 import { type Props, useFile } from "./report.tsx";
 import { Sheet } from "./sheet.tsx";
+import { annotates } from "./web-annotate.ts";
 
 /** Every picture has the same height, whatever its shape: a tall one takes no more room. */
 const TALL = 96;
@@ -77,7 +79,9 @@ export function Strip({ names, ...props }: Props & { names: readonly string[] })
         open={at !== null}
         close={() => setAt(null)}
       >
-        {at === null ? null : <Large {...props} names={names} at={at} go={setAt} />}
+        {at === null ? null : (
+          <Large {...props} names={names} at={at} go={setAt} leave={() => setAt(null)} />
+        )}
       </Sheet>
     </View>
   );
@@ -147,10 +151,19 @@ function Large({
   names,
   at,
   go,
-}: Props & { names: readonly string[]; at: number; go(at: number): void }) {
+  leave,
+}: Props & { names: readonly string[]; at: number; go(at: number): void; leave(): void }) {
   const { height } = useWindowDimensions();
   const uri = useFile(agentId, names[at]!);
   const many = names.length;
+  const toast = useToast();
+  const mark = async (picture: string) => {
+    try {
+      await annotate(agentId, picture, { leave });
+    } catch {
+      toast.error("This picture cannot be drawn on.");
+    }
+  };
   return (
     <View style={{ gap: 12 }}>
       <View style={{ height: compact ? height * SHEET.part - SHEET.rest : height * 0.62 }}>
@@ -163,24 +176,35 @@ function Large({
           />
         ) : null}
       </View>
-      {many > 1 ? (
-        <View
-          style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}
-        >
+      <View
+        style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}
+      >
+        {many > 1 ? (
           <IconButton
             icon="ChevronLeft"
             label="The picture before"
             theme={theme}
             onPress={() => go((at + many - 1) % many)}
           />
+        ) : null}
+        {uri && annotates ? (
+          <Button
+            icon="Highlighter"
+            label="Annotate"
+            theme={theme}
+            tall={compact}
+            onPress={() => void mark(uri)}
+          />
+        ) : null}
+        {many > 1 ? (
           <IconButton
             icon="ChevronRight"
             label="The next picture"
             theme={theme}
             onPress={() => go((at + 1) % many)}
           />
-        </View>
-      ) : null}
+        ) : null}
+      </View>
     </View>
   );
 }

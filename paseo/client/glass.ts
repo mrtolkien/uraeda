@@ -4,6 +4,8 @@ import { CODE, type Palette, washOf } from "./palettes.ts";
 /** How much of its own colour a card on a pane has, and a row under the pointer or open. */
 export const CARD = 0.6;
 export const ROW = 0.75;
+/** A pill floats over the words of a chat: it hides them, and lets their shade through. */
+export const PILLS = 0.8;
 /** The light that lies across the top left of a pane, in white. */
 export const sheenOf = ({ appearance }: Palette) => (appearance === "dark" ? 0.05 : 0.35);
 

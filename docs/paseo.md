@@ -13,8 +13,10 @@ install it. Its views are a first version, and will change.
 
 ## The sidebar
 
-Sessions are grouped by project, those without one together, and what needs you comes first. Each
-row says what the session is for and what it does now, with its task while it builds.
+Sessions are grouped by project, those without one together, and what needs you comes first. Those
+that work are at the bottom, out of the way, in "Working", under the logo of their project: press
+that line to fold them. Each row says what the session is for and what it does now, with its task
+while it builds.
 
 | Colour | State                                 |
 | ------ | ------------------------------------- |
@@ -28,8 +30,10 @@ row says what the session is for and what it does now, with its task while it bu
   until you answer or the session goes on.
 - **The counts at the top open the next session** of that state at each press.
 - **A release shows its platforms** until all are out, with the reason under them when one fails.
-- **Reports and jobs that ask for nothing fold into one line** per project. One that needs you
-  leaves it.
+- **Reports and jobs that are done fold into one line** per project. One that needs you leaves it.
+
+**A session moves by itself** to the bottom when it starts to work, and back to its project when it
+stops or needs you. A project whose sessions all work has no place of its own until then.
 
 **Drag a project by its name to move it.** On a phone, hold the name first. The projects then stay
 where you put them, on all your devices, whatever starts or ends in them. One that you never moved
@@ -69,17 +73,59 @@ and frees its worktree. It takes every session of the workspace.
 
 ## Comments inside a reply
 
-Press the button beside a paragraph, or select a few words and press ⇧⌘L, and write. The comment
-stays under its paragraph, and becomes a pill of the message box. Send as usual: the agent gets one
-message, with each passage quoted above its comment. A comment that you have not sent, even half
-written, is still there after a reload, and on your other devices.
+**Click a paragraph of a reply, or drag over a few words**, and a field opens under it. A click
+anywhere else closes a field with nothing in it. ⌘C still copies the words that you dragged over.
+
+| Keys        | In the field of a comment                                     |
+| ----------- | ------------------------------------------------------------- |
+| Enter       | keeps the comment for your next message                       |
+| ⌘Enter      | sends it now, with everything that waits in the message box   |
+| Shift+Enter | starts a new line                                             |
+| Esc         | closes the field, and what you wrote is still there next time |
+
+**Without the mouse**, press ⇧⌘L, move from one paragraph to the next with ↑ and ↓, and start to
+write, or press Enter. On a phone, tap a paragraph, then "Comment".
+
+A comment waits in the message box, with the words that it is about. Press it to see the whole
+passage, or to change what you wrote. Send as usual: the agent gets one message, with each passage
+marked as a quote above its comment. A comment that you have not sent, even half written, is still
+there after a reload, and on your other devices.
 
 **A picture that you paste is named where you paste it**, as `[Image 1]`, so that you can write
 about each one. The pictures stay above the words, in the same order, and removing one takes its
 name away. Paseo's own app on a phone does not name them.
 
+**Press "Annotate" on a picture that is shown large, then click the place that you want to speak
+of**: a field opens there, and Enter keeps the note. It works on a picture of the chat, of the
+message box, of a file, or of a report. Rest on a number to read its note, and press it to change
+it. "Add to message" puts the picture in the message box, with its numbers on it, and ⌘Enter sends
+it at once. Under your words, the agent gets each note with its x and y in pixels, and the size of
+the picture:
+
+```
+[Image 1] (1200×760), my notes at x, y:
+1. (412, 230) Show the date in red
+2. (980, 655) Too far away
+```
+
+A picture that was in the message box already is replaced. Until the app starts again, you can open
+it once more to change its notes. Paseo's own app on a phone can put no numbers on a picture, and
+has no such button.
+
 In a reply, a Mermaid block is drawn as a diagram, a file name shows its lines under the pointer,
 and a shell block can run in a terminal.
+
+## Another session in your message
+
+Type `[[` in a message box, then a few letters of a session's title, project, or branch. ↑ and ↓
+move in the list, Enter or Tab picks, and Esc closes it. The sessions that are not settled come
+first. Your message then says `[[Its title]]`, and the agent also gets which session and workspace
+it is, its project, its branch, its folder, and its state. Remove the words, and the rest goes with
+them.
+
+It works for a new session and a new workspace too. On a phone, Paseo leaves a plugin no place in
+the message box of those two: press "+", then "Attach Workspace", which finds the same sessions. In
+Paseo's own app on a phone, the first matches stand above the message box of a session, to press.
 
 ## The inbox
 
@@ -148,6 +194,11 @@ They write only what you see in these views, and run without asking you:
 
 It was tried with Claude Code. An agent that never calls them still has a row, with Paseo's title
 and its state.
+
+A session also starts with your own notes for the repository, when you keep some in
+`AGENTS.local.md`, a file that git ignores. A new worktree never has that file, so the plugin takes
+it from the main checkout, unless the worktree has its own. The whole text is in the context of
+every session: keep it short.
 
 ## A script that says where it is
 

@@ -1,7 +1,7 @@
 import { BLURS } from "./blurs.ts";
 import { thin } from "./color.ts";
 import { FONTS } from "./fonts.ts";
-import { CARD, ROW, sheenOf, tintOf } from "./glass.ts";
+import { CARD, PILLS, ROW, sheenOf, tintOf } from "./glass.ts";
 import { CODE, fontOf, type Palette, PALETTES, washOf } from "./palettes.ts";
 
 /** The space around a pane, where the ground shows. */
@@ -37,6 +37,9 @@ function tokens(palette: Palette) {
     --ura-sheen: rgba(255, 255, 255, ${sheenOf(palette)});
     --ura-card: ${thin(colors.raised, CARD)};
     --ura-block: ${thin(colors.control, CARD)};
+    --ura-well: ${thin(colors.background, CARD)};
+    --ura-pill: ${thin(colors.raised, PILLS)};
+    --ura-pill-hover: ${thin(colors.control, PILLS)};
     --ura-hover: ${thin(colors.sidebarHover, ROW)};
     --ura-open: ${thin(colors.sidebarSelected, ROW)};
     --ura-line: ${dark ? "rgba(255, 255, 255, .1)" : thin(colors.foreground, 0.12)};
@@ -86,6 +89,8 @@ const OTHER = `:is(${DETAIL}, div:not(${PANE}, ${PANE} div, ${DETAIL} div):has(>
 const BAR = `div:has(${PANE}) > ${HEAD}`;
 /** What scrolls under nothing but its own words: the messages of a chat, and Paseo's other pages. */
 const FLOW = `:is([data-testid="agent-chat-scroll"], ${SETTINGS}, ${OTHER}, ${SCREEN}:not(:has(${PANE}, ${EMPTY})))`;
+/** The small buttons that float over a chat. */
+const PILL = `:is([data-testid="composer-track-scroll"] :is(button, [role="button"]), [data-testid="scroll-to-bottom-button"])`;
 /** What opens over the panes: menus, lists to choose from, the Command Center, and what hides a chat. */
 const OVER = `:is(${[
   '[role="menu"]',
@@ -131,10 +136,20 @@ ${ANY} {
   --colors-surface-selected: var(--ura-open);
   background: none;
 }
-/* A card is of glass only where nothing passes under it: what floats over a chat stays solid. */
+/* A card is of glass only where nothing passes under it: what floats over a chat is solid, or frosted. */
 ${ANY} ${FLOW} { --colors-surface1: var(--ura-card); --colors-surface2: var(--ura-block); }
 #root div:has(${ANY}), ${ANY} div:not(${PANE}, ${SIDE}, ${OTHER}):has(${HEAD}, ${EMPTY}),
 ${ANY} ${SLIDE}, ${NARROW} ${SCREEN}:has(${EMPTY}) { background-color: transparent !important; }
+/* A table writes the flat colours of the theme on its rows. */
+${ANY} table thead tr { background-color: var(--ura-block) !important; }
+${ANY} table tbody tr { background-color: var(--ura-card) !important; }
+${ANY} table tbody tr:nth-child(odd) { background-color: var(--ura-well) !important; }
+/* What passes under a pill shows as a soft shade, never as words. They are small, so the blur costs little. */
+${ANY} ${PILL} {
+  --colors-surface1: var(--ura-pill);
+  --colors-surface2: var(--ura-pill-hover);
+  backdrop-filter: blur(5px);
+}
 /* A few buttons write their words in the page's colour, and so does the search in a chat. */
 ${ANY} :is(button, [role="button"], [data-testid="agent-chat-scroll"] [dir="auto"]) { --colors-surface0: var(--ura-page); }
 :is(${PANE}, ${SIDE}), ${SHELL} :is(${SETTINGS}, ${OTHER}, ${BAR}), ${NARROW} ${SCREEN}:not(:has(${EMPTY})), ${OVER} {${glass("fixed")}

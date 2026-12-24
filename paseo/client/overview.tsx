@@ -6,7 +6,7 @@ import {
   useWorkspaceLayout,
 } from "@getpaseo/plugin/client";
 import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { type Progress, readProgress } from "../shared/progress.ts";
 import { useAsks } from "./asks.ts";
@@ -21,7 +21,6 @@ import { Marks } from "./marks.tsx";
 import { InboxPart } from "./messages.tsx";
 import { PartBoard } from "./parts.tsx";
 import { MinutePart, ReportPart } from "./report.tsx";
-import { useMinute } from "./sidebar.tsx";
 import { runs, stateOf } from "./state.ts";
 import { ALONE, type Step } from "./steps.ts";
 import { Tasks } from "./tasks.tsx";
@@ -36,6 +35,15 @@ const saysSomething = (steps: readonly Step[]) =>
     ({ name, pictures, files, subagents }) =>
       name !== ALONE || pictures.length + files.length + subagents.length > 0,
   );
+
+function useMinute(): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
 
 /** Where a session stands, for someone who comes back to it: what waits for them, then the stages. */
 export function Overview({

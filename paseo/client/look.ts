@@ -82,6 +82,12 @@ export function accentInk({ colors }: Theme): string {
   return colors.foreground;
 }
 
+/** The theme with all its words muted, for what asks for nothing: weight alone then ranks them. */
+export const hushed = ({ colors, ...theme }: Theme): Theme => ({
+  ...theme,
+  colors: { ...colors, foreground: colors.foregroundMuted },
+});
+
 export const size = (theme: Theme) => ({
   small: theme.fontSize?.sm ?? 12,
   base: theme.fontSize?.base ?? 14,

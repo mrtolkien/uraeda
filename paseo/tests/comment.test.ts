@@ -27,16 +27,18 @@ const comment = (id: string, over: Partial<Comment> = {}): Comment => ({
 });
 const textsOf = (list: readonly Comment[]) => list.map(({ text }) => text);
 
-test("a message quotes each passage above its comment, and is read back the same", () => {
+test("a message has each passage in a quote before its comment, and is read back the same", () => {
   const comments = [
     { passage: "Two lines,\nthe second here", text: "Why?" },
     { passage: "One", text: "> a quote of mine\n\nand my words" },
-    { passage: "After\n\na gap", text: "See\n\n## Comment 2\n\n> not a passage" },
-    { passage: "Last", text: "\\## Comment 9" },
+    { passage: "After\n\na gap", text: "See\n</quote>\n</comment>\nnot the end" },
+    { passage: "A <\\/quote> of its own", text: "<\\/comment>" },
   ];
   const text = messageOf("Three things", comments);
   assert.ok(
-    text.startsWith("Three things\n\n## Comment 1\n\n> Two lines,\n> the second here\n\nWhy?"),
+    text.startsWith(
+      "Three things\n\n<comment>\n<quote>\nTwo lines,\nthe second here\n</quote>\nWhy?\n</comment>",
+    ),
   );
   assert.deepEqual(readMessage(text), { typed: "Three things", comments });
   assert.deepEqual(readMessage(messageOf("", comments.slice(0, 1))), {
@@ -50,6 +52,14 @@ test("a comment that is being written has no pill, and is not sent", () => {
   const list = withWritten([comment("a")], comment("b", { open: "chat" }));
   assert.deepEqual(textsOf(waiting(list)), ["Words a"]);
   assert.deepEqual(textsOf(waiting(withFinal(list, list[1]!))), ["Words a", "Words b"]);
+});
+
+test("a change that is sent at once is not a comment of its own when it is said again", () => {
+  const field = comment("b", { open: "chat", changes: "a", text: "New" });
+  const sent = withSent(withFinal([comment("a"), field], field), ["a"], at);
+  assert.deepEqual(textsOf(sent), ["New"]);
+  assert.deepEqual(withFinal(sent, field), sent);
+  assert.deepEqual(withWritten(sent, field), sent);
 });
 
 test("a change of a comment keeps the old words until it is done", () => {

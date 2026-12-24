@@ -3,26 +3,40 @@ import { execCommand, type PluginServerContext } from "@getpaseo/plugin/server";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { PeleError, render } from "./pele/pele.js";
-import { drawDiagram, peekFile, peekPull } from "../shared/reading.ts";
+import { drawDiagram, LEAST, peekFile, peekPull } from "../shared/reading.ts";
 import { sessionOf } from "./session.ts";
 
-function draw({
+const WORDS = 14;
+/** How much larger than Pele's own size a pie is drawn, where it has the room. */
+const PIE = 1.6;
+
+const drawn = (source: string, fontSize: number, room?: number) =>
+  render(source, {
+    fontSize,
+    padding: 4,
+    responsive: false,
+    ...(room ? { maxWidth: Math.floor(room / LEAST), autoDirection: true } : {}),
+    images: false,
+    links: false,
+    limit: 50_000,
+    outputLimit: 2_000_000,
+    maxEdges: 1000,
+  });
+
+export function draw({
   source,
   width: room,
 }: RpcInput<typeof drawDiagram>): RpcOutput<typeof drawDiagram> {
   try {
-    const { svg, width, height, mermaidType } = render(source, {
-      fontSize: 14,
-      padding: 4,
-      responsive: false,
-      ...(room ? { maxWidth: room, autoDirection: true } : {}),
-      images: false,
-      links: false,
-      limit: 50_000,
-      outputLimit: 2_000_000,
-      maxEdges: 1000,
-    });
-    return { ok: true, svg, width, height, type: mermaidType };
+    const first = drawn(source, WORDS, room);
+    const type = first.mermaidType;
+    // Pele gives every pie the same radius. Drawn with smaller words, then shown larger, the pie
+    // grows and its words keep their size.
+    const larger = type === "pie" ? Math.min(PIE, room ? room / first.width : PIE) : 1;
+    if (larger <= 1)
+      return { ok: true, svg: first.svg, width: first.width, height: first.height, type };
+    const { svg, width, height } = drawn(source, WORDS / larger, room);
+    return { ok: true, svg, width: width * larger, height: height * larger, type };
   } catch (error) {
     if (!(error instanceof PeleError)) throw error;
     return { ok: false, why: error.message };

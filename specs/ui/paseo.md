@@ -63,8 +63,9 @@ and letters for titles.
 - **Every word can be read on the glass**, at a contrast of 4.5 or more, and of 7 for the main text.
   The tint starts thin, and thickens until the brightest and the darkest place of the wallpaper
   pass. `paseo/tests/skin.test.ts` counts it, for the user's own picture too.
-- **What floats over text is solid.** A card is see-through only where nothing scrolls under it: the
-  pills over the message box, a list, or a search bar would show the words that pass below.
+- **What floats over text hides it.** A card is see-through only where nothing scrolls under it. A
+  list or a search bar over a chat is as solid as a pane. The pills over the message box are
+  frosted: the words that pass below show as a soft shade.
 - **The light says where the keys go.** Two colours go around the field that has the keyboard, or
   the pane of a terminal, and mark the open session. They come and go, and never move by themselves.
 - **Titles take the theme's letters.** What is read keeps the font of Paseo.
@@ -121,6 +122,12 @@ the last reply.
   even a count.
 - Sessions are "grouped by project" and "sorted by status inside the project", what needs the human
   first.
+- "Working sessions that don't need me are too visible": all the blue ones are "grouped at the
+  bottom of the sidebar, with the logo of their project", in the order of the projects, "but without
+  the huge padding and bar". They are drawn muted, and lower than the others. Icons there "are
+  distracting": "one icon per group", the logo beside its first session. A line names them,
+  "Working", as one names the settled, and folds them too: it alone carries the blue dot.
+- No row of the sidebar says how long ago something happened: "it's clutter".
 - Projects stand where the human dragged them: "it's weird that they jump around. Just let me order
   them manually, by dragging the project name." Nothing that happens in a project moves it.
 - A feature reads as a flow: "1 card per step, linking the artifacts, and flowing from one step to
@@ -129,11 +136,24 @@ the last reply.
 - A flow never scrolls sideways. Where it does not fit side by side, it goes from top to bottom in
   the same order.
 - Nothing is placed by hand, so every feature is read the same way.
+- A table of a reply takes "up to the full width of the pane/tab to reduce wrapping": wider than the
+  text where its cells need it, in the chat alone. A cell has "a max width of ~60 characters", and a
+  short column, like a size or a date, stays on one line. A small screen scrolls it sideways, "at a
+  reasonable table width", 720 points, and never squeezes it: "The goal is READABILITY".
 
 ## Where things belong
 
 - **What the human adds is part of the message box.** "It should be clear those comments are 'part'
-  of the composer." They leave with the normal send, with no button of their own.
+  of the composer." They leave with the normal send, with no button of their own, and stand there
+  with the words they are about.
+- **A press opens the field itself.** A click on a paragraph, or words dragged over, "should open
+  the comment field directly ... I don't think the extra steps adds anything". It closes "if they
+  click anywhere else", unless something is written in it.
+- **A remark on a picture has a place.** "I want to be able to write a note _at a location_, with
+  X/Y. I don't care about drawing": a press on the picture opens the field there, and there is no
+  tool to choose.
+- **The keys are the message box's.** "Enter should comment, CMD + Enter should send. Shift + Enter
+  for line jumps like the normal composer."
 - **A question can be answered days later, with nothing else open.** "I want context, pros and cons,
   ... Like uraeda's clarifications." It shows what exists, an example with real names, and what
   speaks for and against each answer.
