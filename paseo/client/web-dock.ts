@@ -70,14 +70,17 @@ const SEEN = "uraeda-folded";
  * A comment stays an attachment, so the normal send takes it along, but it is drawn whole: above the
  * line of attachments of the message box, and in the chat once it is sent. Its chip only repeats it.
  * The line keeps its width, which Paseo measures. A message with nothing else has no place at all.
+ * No `:has()` stands before a space or a `>`, as in `skin.ts`: a chat would stutter at every word.
  */
 const CHIPS = `
   ${CHIP}:has(${OWN}), ${MESSAGE} ${LINE} div:has(> ${OWN}) { display: none !important; }
   ${TRAY} ${LINE}:not(:has(${OTHER}, ${MIXED}, ${LOADS})) { height: 0 !important; overflow: hidden !important; }
   @keyframes ${SEEN} { from { outline-color: transparent; } }
   ${MESSAGE} ${FOLDED} { animation: ${SEEN} 1ms; }
-  ${ONLY} div:has(> div > ${LINE}), ${ONLY}:has(div:only-child > div:only-child > ${LINE}) {
-    display: none !important;
+  ${ONLY} { --uraeda-only: 1; }
+  ${ONLY}:has(div:only-child > div:only-child > ${LINE}) { display: none !important; }
+  @container style(--uraeda-only: 1) {
+    ${MESSAGE} div:has(> div > ${LINE}) { display: none !important; }
   }`;
 
 const styles = new Set<string>();

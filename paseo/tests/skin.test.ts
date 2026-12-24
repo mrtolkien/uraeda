@@ -5,6 +5,7 @@ import { channels, type Channels, contrast, over } from "../client/color.ts";
 import { FONTS } from "../client/fonts.ts";
 import { FAINT, LIFT, PALER, PILLS, sheenOf, tintOf, tooFaint } from "../client/glass.ts";
 import { PALETTES } from "../client/palettes.ts";
+import { sheet } from "../client/skin.ts";
 import { answerWalls } from "../server/wallpaper.ts";
 import type { Paseo } from "../server/store.ts";
 import { readWall } from "../shared/wallpaper.ts";
@@ -85,4 +86,41 @@ test("the glass is counted as it is drawn: thin glass over white hides the words
 
 test("no two themes share the colour that tells them apart", () => {
   deepEqual(new Set(PALETTES.map(({ colors }) => colors.background)).size, PALETTES.length);
+});
+
+/** The parts of a selector or of a list of them, outside every bracket. */
+function parts(text: string, between: RegExp): string[] {
+  const found = [""];
+  let depth = 0;
+  for (const letter of text) {
+    if ("([".includes(letter)) depth += 1;
+    if (")]".includes(letter)) depth -= 1;
+    if (!depth && between.test(letter)) found.push("");
+    else found[found.length - 1] += letter;
+  }
+  return found.map((part) => part.trim()).filter(Boolean);
+}
+
+/** A `:has()` on a box around what is styled, also inside an `:is()`. */
+function looksAround(selector: string): boolean {
+  return parts(selector, /,/).some((one) => {
+    const boxes = parts(one.replace(/\s*([~+])\s*/g, "$1"), /[\s>]/);
+    const inside = [...one.matchAll(/:(?:is|not|where)\(/g)].map(({ index }) => {
+      const [first = ""] = parts(one.slice(one.indexOf("(", index)), /[\s>:]/);
+      return first.slice(1, -1);
+    });
+    return boxes.slice(0, -1).some((box) => box.includes(":has(")) || inside.some(looksAround);
+  });
+}
+
+test("a word that comes on the page never makes it draw the whole page again", () => {
+  ok(looksAround("div:has(a) > b") && looksAround(":is(p, div:has(a) b)"), "a slow one is seen");
+  ok(!looksAround("div > b:has(> a, i b) ~ p"), "a quick one passes");
+  const rules = sheet().replace(/\/\*.*?\*\/|"[^"]*"/gs, '""');
+  const selectors = [...rules.matchAll(/([^{};]+)\{/g)].map(([, selector = ""]) => selector.trim());
+  ok(selectors.length > 50, "the sheet is read");
+  deepEqual(
+    selectors.filter((selector) => !selector.startsWith("@") && looksAround(selector)),
+    [],
+  );
 });

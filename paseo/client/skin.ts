@@ -73,6 +73,12 @@ ${inUse(palette)} {
 }`;
 }
 
+/*
+ * What stands before a space or a `>` never has a `:has()`: each node that comes on the page, as with
+ * every word an agent writes, would make the browser look again at the style of the whole page, 25 ms
+ * of a long chat. The box itself takes one at little cost: it says where one is, in `--ura-in`, and a
+ * style query styles what is in it.
+ */
 const SHELL = '[data-testid="wide-shell"]';
 const NARROW = '[data-testid="compact-shell"]';
 const ANY = `:is(${SHELL}, ${NARROW})`;
@@ -85,7 +91,7 @@ const EMPTY = '[data-testid="new-workspace-header"]';
 /** A page on a narrow window, inside the box that slides it in, whose colour is always the same grey. */
 const SLIDE = '[style^="background-color: rgb(242, 242, 242)"]';
 const SCREEN = `${SLIDE} > div > [style^="background-color"]`;
-const TITLE = 'div:has(+ [data-testid="new-workspace-ref-picker-row"]) > div';
+const TITLE = 'div:has(+ [data-testid="new-workspace-ref-picker-row"])';
 const COMPOSER = '[data-testid="message-input-root"] > div > div > div:first-child';
 /** On a Mac, Paseo lays the button of the sidebar over the page, beside the buttons of the window. */
 const TOGGLE = '[style*="display: contents"] > div:has(> [data-testid="menu-button"])';
@@ -99,7 +105,7 @@ const SETTINGS = '[data-testid="settings-sidebar"]';
 const DETAIL = '[data-testid="settings-detail-pane"]';
 const OTHER = `:is(${DETAIL}, div:not(${PANE}, ${PANE} div, ${DETAIL} div):has(> ${HEAD}):not(:has(${PANE})))`;
 /** The head of a workspace whose panes are side by side: it is a bar of its own, over them. */
-const BAR = `div:has(${PANE}) > ${HEAD}`;
+const BAR = `${HEAD}:has(~ ${PANE}, ~ * ${PANE})`;
 /** What scrolls under nothing but its own words: the messages of a chat, and Paseo's other pages. */
 const FLOW = `:is([data-testid="agent-chat-scroll"], ${SETTINGS}, ${OTHER}, ${SCREEN}:not(:has(${PANE}, ${EMPTY})))`;
 /** The small buttons that float over a chat. */
@@ -175,10 +181,10 @@ ${SHELL} :is(${PANE}, ${SIDE}, ${SETTINGS}, ${OTHER}, ${BAR}) {
 }
 ${SHELL} ${SIDE} { margin-left: 0 !important; }
 /* Side by side, each pane has a half of the space between two. */
-${SHELL} ${BAR} { margin-bottom: 0 !important; }
-${SHELL} ${BAR} > div > div > div { border-bottom-color: transparent; }
-${SHELL} ${BAR} ~ div { padding: ${GAP / 2}px; }
-${SHELL} ${BAR} ~ div ${PANE} { margin: ${GAP / 2}px !important; }
+${SHELL} ${BAR} { margin-bottom: 0 !important; --ura-in: bar; }
+${SHELL} ${BAR} ~ div { padding: ${GAP / 2}px; --ura-in: split; }
+@container style(--ura-in: bar) { ${SHELL} ${HEAD} > div > div > div { border-bottom-color: transparent; } }
+@container style(--ura-in: split) { ${SHELL} ${PANE} { margin: ${GAP / 2}px !important; } }
 ${SHELL} ${SETTINGS} { margin-right: 0 !important; border-right-width: 0; }
 ${SHELL} :is(${SETTINGS}, ${OTHER}), ${SIDE}, ${SHELL} ${PANE}:has(${TERMINAL}) { overflow: hidden; }
 /* A terminal paints its own ground, in the colour of the page: the glass shows where that is all there is. */
@@ -193,11 +199,14 @@ ${SHELL} ${SIDEBAR} > div {${glass("fixed")}${EDGE}
 ${SHELL} ${TOGGLE} { margin-top: ${GAP - 1}px; }
 ${SHELL} ${FILES} { translate: -${GAP}px ${GAP}px; }
 /* On the empty page no pane is under it once the sidebar is closed: it has a small one, with the window's buttons. */
-${SHELL}:has(${EMPTY}) ${TOGGLE}:has(> [aria-expanded="false"])::before {
-  content: "";
-  position: absolute;
-  inset: 0 4px 0 ${GAP}px;
-  z-index: -1;${glass("fixed")}${EDGE}
+${SHELL}:has(${EMPTY}) { --ura-in: empty; }
+@container style(--ura-in: empty) {
+  ${SHELL} ${TOGGLE}:has(> [aria-expanded="false"])::before {
+    content: "";
+    position: absolute;
+    inset: 0 4px 0 ${GAP}px;
+    z-index: -1;${glass("fixed")}${EDGE}
+  }
 }
 ${SHELL} ${EMPTY} [data-testid="menu-button"] {${glass("fixed")}${EDGE}
   left: ${GAP}px;
@@ -274,8 +283,16 @@ ${SHELL} ${PANE}:has(${TERMINAL}:focus-within)::after { opacity: 1; }
 
 /** The titles of Paseo's own pages, in the letters of the theme. */
 const TITLES = `
-${TITLE}, [data-testid="page-title"], [data-testid="page-title"] * { font-family: var(--ura-font) !important; font-weight: 700 !important; }
-${TITLE} { font-size: 34px !important; line-height: 42px !important; }
+${TITLE} { --ura-in: title; }
+@container style(--ura-in: title) {
+  [dir="auto"] {
+    font-family: var(--ura-font) !important;
+    font-size: 34px !important;
+    font-weight: 700 !important;
+    line-height: 42px !important;
+  }
+}
+[data-testid="page-title"], [data-testid="page-title"] * { font-family: var(--ura-font) !important; font-weight: 700 !important; }
 [data-testid="new-workspace-import-session"] { background-color: var(--ura-card) !important; }
 `;
 
