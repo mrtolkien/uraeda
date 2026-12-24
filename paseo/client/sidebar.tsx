@@ -17,7 +17,7 @@ import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plu
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, AppState, Pressable, Text, View } from "react-native";
 import { doAct } from "../shared/acts.ts";
-import { type Kind, readProgress } from "../shared/progress.ts";
+import { readProgress } from "../shared/progress.ts";
 import { isSettled } from "../shared/settled.ts";
 import { TabPictures } from "./annotate.tsx";
 import { type Arrange, Grip, Names, useArrange, useOrder } from "./arrange.tsx";
@@ -25,7 +25,7 @@ import { type Asks, useAsks } from "./asks.ts";
 import { Dot } from "./dot.tsx";
 import { DraftRow } from "./draft-row.tsx";
 import type { Draft } from "./drafts.ts";
-import { hasFailed, kindOf } from "./kinds.ts";
+import { kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
 import { Fold, SideButton } from "./lines.tsx";
 import { dotColor, type Press, size, thin, titleFont } from "./look.ts";
@@ -38,10 +38,10 @@ import { type Heights, Leaves, Slide } from "./slide.tsx";
 import { Smooth } from "./smooth.tsx";
 import { StopFirst } from "./stop-first.tsx";
 import {
+  backAt,
   checkedAt,
   isShown,
   linesOf,
-  rankOf,
   runs,
   sinceOf,
   type State,
@@ -81,7 +81,7 @@ const isWorking = (asks: Asks) => (agent: PluginAgentSnapshot) =>
 export const SIDEBAR = "sidebar";
 /** Paseo's own icon for them, which it gives to no plugin by name. */
 const DOTTED_FOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6h3a2 2 0 0 1 2 2v2"/><path d="M22 14v4a2 2 0 0 1-2 2h-3"/><path d="M13 20h-2"/><path d="M7 20H4a2 2 0 0 1-2-2v-4"/><path d="M2 10V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.67.9l.81 1.2a2 2 0 0 0 1.69.9H13"/></svg>`;
-/** Sessions under their project. In a project, what waits for the user is at the top. */
+/** Sessions under their project. In a project, the last one that came back is at the top. */
 export function Sessions(view: Props) {
   useWall(view.theme);
   const placed = useOrder();
@@ -260,37 +260,6 @@ function useBare(groups: readonly { items: readonly WorkspaceRef[] }[]): Readonl
   }, [groups, used]);
 }
 
-/** They come in number, and most of them ask for nothing until they are over. */
-const FOLDS = new Set<Kind | undefined>(["feedback", "job"]);
-
-/** The reports and the jobs of a project that ask for nothing, by their kind. */
-function useCalm(
-  { view, asks }: { view: Props; asks: Asks },
-  keys: ReadonlySet<string>,
-  entered: ReadonlyMap<string, string>,
-  unfolded: boolean,
-) {
-  const isCalm = (agent: PluginAgentSnapshot) => {
-    const state = stateWith(asks)(agent);
-    const since = entered.get(agent.workspace.key) || null;
-    if (hasFailed(readProgress(agent.metadata).parts ?? [])) return false;
-    return state === "quiet" || (state === "ready" && !unchecked(agent, { asks: false, since }));
-  };
-  // The open one stands alone, so that it is always in sight.
-  return useAgents({
-    where: (agent) =>
-      shown(agent) &&
-      keys.has(agent.workspace.key) &&
-      FOLDS.has(kindOf(agent.metadata)) &&
-      isCalm(agent) &&
-      (unfolded || !isOpen(view, agent)),
-    groupBy: (agent) => kindOf(agent.metadata) ?? "",
-  });
-}
-
-/** Above the sessions with nothing new, and under those that are for the user. */
-const DRAFTS_AT = rankOf("quiet");
-
 const targetOf = (draft: Draft) => ({ id: `draft:${draft.id}`, key: `draft:${draft.id}`, draft });
 
 /** Goes on to a session once the draft on screen is discarded, or to an empty draft without one. */
@@ -326,40 +295,21 @@ function Project(props: ProjectProps) {
     arrange,
   } = props;
   const entered = useEntered();
-  const memory = `uraeda.fold.${id}`;
-  const [unfolded, setUnfolded] = useState(() => remembered(memory) === "open");
   const keys = useMemo(() => new Set(workspaces.map((workspace) => workspace.key)), [workspaces]);
-  const [places] = useState(() => new Map<string, number>());
   const [heights] = useState<Heights>(() => new Map());
-  // The open session keeps its place: a row that you press never slides away under the pointer.
-  const place = (agent: PluginAgentSnapshot) => {
-    const { key } = agent.ref;
-    if (!isOpen(view, agent) || !places.has(key)) places.set(key, rankOf(stateWith(asks)(agent)));
-    return places.get(key) ?? 0;
-  };
+  // The time that each came back, and never its state: reading one moves nothing.
+  const cameBack = (agent: PluginAgentSnapshot) =>
+    Date.parse(
+      backAt(agent, { asks: asks(agent), since: entered.get(agent.workspace.key) || null }),
+    );
   const agents = useAgents({
     where: (agent) => shown(agent) && keys.has(agent.workspace.key) && !isWorking(asks)(agent),
-    orderBy: (a, b) => place(a) - place(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    orderBy: (a, b) =>
+      cameBack(b) - cameBack(a) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
   });
-  const quiet = useAgents({
-    where: (agent) =>
-      shown(agent) &&
-      keys.has(agent.workspace.key) &&
-      !isWorking(asks)(agent) &&
-      place(agent) >= DRAFTS_AT,
-  });
-  const calm = useCalm({ view, asks }, keys, entered, unfolded);
-  const folded = new Set(calm.flatMap(({ items }) => items.map((agent) => agent.key)));
-  const folds = folded.size > 1;
-  const alone = folds ? agents.filter((agent) => !folded.has(agent.key)) : agents;
-  const inside = folds && unfolded ? agents.filter((agent) => folded.has(agent.key)) : [];
-  const rows: Target[] = [
-    ...alone.filter((agent) => !quiet.includes(agent)),
-    ...written.map(targetOf),
-    ...alone.filter((agent) => quiet.includes(agent)),
-  ];
-  useStops({ id, view, walk, asks }, entered, [...rows, ...inside], drafts.open);
-  const order = [...rows, ...(folds ? [{ key: FOLD }] : []), ...inside].map(({ key }) => key);
+  const rows: Target[] = [...agents, ...written.map(targetOf)];
+  useStops({ id, view, walk, asks }, entered, rows, drafts.open);
+  const order = rows.map(({ key }) => key);
   const row = (ref: Target) => (
     <Slide key={ref.key} id={ref.key} order={order} heights={heights}>
       {"draft" in ref ? (
@@ -371,13 +321,10 @@ function Project(props: ProjectProps) {
           discard={() => discard(ref.draft, id, props)}
         />
       ) : (
-        <View style={{ paddingLeft: inside.includes(ref) ? 12 : 0 }}>
-          <SessionRow agent={ref} view={view} sight={sight} />
-        </View>
+        <SessionRow agent={ref} view={view} sight={sight} />
       )}
     </Slide>
   );
-  const many = (kind: Kind) => calm.find(({ key }) => key === kind)?.items.length ?? 0;
   const empty = workspaces.filter(({ key }) => bare.has(key));
   // A project with nothing but settled and working sessions leaves the list, and slides away as a row does.
   if (!(agents.length + empty.length + written.length)) return <Smooth>{null}</Smooth>;
@@ -387,21 +334,6 @@ function Project(props: ProjectProps) {
         <GroupHead group={props.group} view={view} arrange={arrange} drafts={drafts} />
       </Grip>
       {rows.map(row)}
-      {folds ? (
-        <Slide key={FOLD} id={FOLD} order={order} heights={heights}>
-          <FoldRow
-            reports={many("feedback")}
-            jobs={many("job")}
-            open={unfolded}
-            press={() => {
-              remember(memory, unfolded ? "" : "open");
-              setUnfolded(!unfolded);
-            }}
-            view={view}
-          />
-        </Slide>
-      ) : null}
-      {inside.map(row)}
       {empty.map((workspace) => (
         <EmptyRow key={workspace.key} workspace={workspace} view={view} />
       ))}
@@ -486,80 +418,6 @@ function Working({
         </View>
       ) : null}
     </Smooth>
-  );
-}
-
-const FOLD = "fold";
-const count = (many: number, one: string) => (many ? `${many} ${one}${many === 1 ? "" : "s"}` : "");
-
-/** The reports and the jobs of a project that ask for nothing, in the room of one session. */
-function FoldRow({
-  reports,
-  jobs,
-  open,
-  press,
-  view,
-}: {
-  reports: number;
-  jobs: number;
-  open: boolean;
-  press(): void;
-  view: Props;
-}) {
-  const { colors } = view.theme;
-  const more = view.layout.compact ? 1 : 0;
-  const title = [count(reports, "report"), count(jobs, "job")].filter(Boolean).join(" and ");
-  return (
-    <View style={{ paddingHorizontal: 6, paddingBottom: 2 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${title}. Done`}
-        aria-expanded={open}
-        onPress={press}
-        style={({ hovered }: Press) => ({
-          flexDirection: "row",
-          gap: 8,
-          padding: 8,
-          paddingLeft: 6,
-          borderRadius: 8,
-          backgroundColor: hovered ? thin(colors.foreground, 0.05) : "transparent",
-        })}
-      >
-        <View style={{ width: 16, alignItems: "center", paddingTop: 3 }}>
-          <Icon name="Layers" size={14 + more} color={colors.foregroundMuted} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            numberOfLines={1}
-            style={{
-              color: colors.foregroundMuted,
-              fontSize: size(view.theme).base - 1 + more * 2,
-              lineHeight: 20 + more,
-              fontWeight: "500",
-            }}
-          >
-            {title}
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={{
-              color: colors.foregroundMuted,
-              fontSize: size(view.theme).small + more,
-              lineHeight: 16 + more * 2,
-            }}
-          >
-            Done
-          </Text>
-        </View>
-        <View style={{ paddingTop: 3 }}>
-          <Icon
-            name={open ? "ChevronDown" : "ChevronRight"}
-            size={14 + more}
-            color={colors.foregroundMuted}
-          />
-        </View>
-      </Pressable>
-    </View>
   );
 }
 

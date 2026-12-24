@@ -1,7 +1,15 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asksHere, linesOf, rankOf, type State, stateOf, unchecked } from "../client/state.ts";
+import {
+  asksHere,
+  backAt,
+  linesOf,
+  rankOf,
+  type State,
+  stateOf,
+  unchecked,
+} from "../client/state.ts";
 import { recordTurns } from "../server/turn.ts";
 import { answerTo, keptComments } from "../shared/comment.ts";
 import { INBOX, READ, withArchived, withChecked, withSeen } from "../shared/inbox.ts";
@@ -117,6 +125,29 @@ test("a session names the first question that has no answer in the message box",
   // The agent does not have them yet: the session still needs the human.
   const { state, now } = line(question, later);
   assert.deepEqual([state, now], ["needs", "Answered, not sent"]);
+});
+
+test("a session is placed by when it came back, which no act of the user changes", () => {
+  const around = { asks: false, since: null };
+  const at = (metadata: object, over: Partial<PluginAgentSnapshot> = {}) =>
+    backAt(session({ createdAt: "2026-12-01T09:00:00Z", metadata, ...over } as never), around);
+  const ended = {
+    "uraeda.turn": { from: "2026-12-01T10:30:00Z", to: "2026-12-01T10:45:00Z" },
+    [INBOX]: [{ ...message, at: "2026-12-01T10:40:00Z" }],
+  };
+  const read = withChecked(withSeen({ seen: [], answers: {} }, ["m"]), "2026-12-01T12:00:00Z");
+  assert.equal(at(ended, { requiresAttention: true }), "2026-12-01T10:45:00Z");
+  // Paseo's own times move as the read is written.
+  const later = { updatedAt: "2026-12-01T12:00:00Z", lastActivityAt: "2026-12-01T12:00:00Z" };
+  assert.equal(at({ ...ended, [READ]: read }, later), "2026-12-01T10:45:00Z");
+  // A question in its next turn brings it back again, and the answer to it changes nothing.
+  const asked = { ...ended, "uraeda.turn": { from: "2026-12-01T10:50:00Z" }, [INBOX]: [question] };
+  assert.equal(at(asked, { status: "running" }), question.at);
+  const answers = { q: { answer: "Monday", at: "2026-12-01T12:00:00Z" } };
+  assert.equal(at({ ...asked, [READ]: { ...read, answers } }), question.at);
+  assert.equal(at({}, later), "2026-12-01T09:00:00Z");
+  const since = "2026-12-01T13:00:00Z";
+  assert.equal(backAt(session({ metadata: asked as never }), { asks: true, since }), since);
 });
 
 test("a session that ended its turn glows with a server left running, until it is opened", () => {
