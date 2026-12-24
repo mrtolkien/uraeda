@@ -56,11 +56,15 @@ const isOpen = ({ active }: Props, { ref, workspace }: PluginAgentSnapshot) =>
   active.agent ? active.agent.key === ref.key : active.workspace?.key === workspace.key;
 const stateWith = (asks: Asks) => (agent: PluginAgentSnapshot) => stateOf(agent, asks(agent));
 
+/** Paseo gives each session with no project a folder of its own: together, they are one group. */
+const NO_PROJECT = "none";
+/** Paseo's own icon for them, which it gives to no plugin by name. */
+const DOTTED_FOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6h3a2 2 0 0 1 2 2v2"/><path d="M22 14v4a2 2 0 0 1-2 2h-3"/><path d="M13 20h-2"/><path d="M7 20H4a2 2 0 0 1-2-2v-4"/><path d="M2 10V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.67.9l.81 1.2a2 2 0 0 0 1.69.9H13"/></svg>`;
 /** Sessions under their project. In a project, what waits for the user is at the top. */
 export function Sessions(view: Props) {
   const groups = useWorkspaces({
     orderBy: ["createdAt", "desc"],
-    groupBy: (workspace) => workspace.projectId ?? workspace.directory,
+    groupBy: (workspace) => workspace.projectId ?? NO_PROJECT,
   });
   const asks = useAsks();
   const bare = useBare(groups);
@@ -382,7 +386,7 @@ function Counts({ view, asks }: { view: Props; asks: Asks }) {
 
 function ProjectHead({ first, view }: { first: WorkspaceRef; view: Props }) {
   const ref = useWorkspace(first, (workspace) => workspace.project);
-  if (!ref) return <Head name="Other folders" view={view} />;
+  if (!ref) return <Head name="No project" view={view} />;
   return <NamedHead project={ref} view={view} />;
 }
 
@@ -418,7 +422,14 @@ function Head({
         minHeight: view.layout.compact ? 44 : 30,
       }}
     >
-      {project ? <ProjectIcon project={project} size={16} /> : null}
+      {project ? (
+        <ProjectIcon project={project} size={16} />
+      ) : (
+        <Icon
+          icon={{ svg: DOTTED_FOLDER.replace("currentColor", colors.foregroundMuted) }}
+          size={16}
+        />
+      )}
       <Text
         accessibilityRole="header"
         numberOfLines={1}
