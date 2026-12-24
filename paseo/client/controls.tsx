@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { type Press, size, type Theme } from "./look.ts";
-import { hasKeyboard } from "./web.ts";
+import { hasKeyboard, toEnd } from "./web.ts";
 
 interface GrowingProps {
   theme: Theme;
@@ -92,6 +92,7 @@ function useFocus(autoFocus: boolean) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const native = Platform.OS !== "web";
   useEffect(() => {
+    if (autoFocus && !native) toEnd(field.current);
     if (native && autoFocus) timer.current = setTimeout(() => field.current?.focus(), OPENED);
     return () => clearTimeout(timer.current);
   }, [autoFocus, native]);

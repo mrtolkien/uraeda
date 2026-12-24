@@ -14,6 +14,7 @@ import { settleOpen } from "./client/settle.ts";
 import { Sessions, SIDEBAR } from "./client/sidebar.tsx";
 import { nameImages } from "./client/web.ts";
 import { chooseOrComment, watchChoice } from "./client/web-choice.ts";
+import { hideChips } from "./client/web-dock.ts";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
@@ -70,8 +71,7 @@ export default function contribute(client: PluginClientContext) {
   client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
   addWalk(client);
   client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
-  const stops = [addMentions(client), nameImages(), watchChoice()];
-  return () => stops.forEach((stop) => stop());
+  const stops = [addMentions(client), nameImages(), watchChoice(), hideChips()];
   return () => stops.forEach((stop) => stop());
 }
 

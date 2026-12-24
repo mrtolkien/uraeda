@@ -43,6 +43,7 @@ export interface TextBox extends PageNode {
 export interface PageEvent {
   /** Each host has its own plugin: the first one to see an event takes it. */
   uraedaTook?: boolean;
+  animationName?: string;
   clipboardData?: {
     items: ArrayLike<{ kind: string; type: string }>;
     setData(type: string, words: string): void;
@@ -254,13 +255,10 @@ export function keepInSight(view: unknown) {
   if (page && view) (view as PageNode).scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
-/** The width of the line of chips that holds these words, or null when none is there. */
-export function lineWith(words: string): number | null {
-  if (!page) return null;
-  const line = Array.from(page.document.querySelectorAll(TRAY)).find(
-    (tray) => tray.textContent?.includes(words) && tray.getBoundingClientRect().width > 0,
-  );
-  return line ? line.getBoundingClientRect().width : null;
+/** Goes on after the words that a field opens with: a page puts the cursor before them. */
+export function toEnd(field: unknown) {
+  const box = page && (field as TextBox | null);
+  box?.setSelectionRange(box.value.length, box.value.length);
 }
 
 export function scrollerOf(node: PageNode, { getComputedStyle }: Page): PageNode | null {

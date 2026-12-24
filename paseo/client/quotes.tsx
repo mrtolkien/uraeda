@@ -1,7 +1,13 @@
 import { useComposers } from "@getpaseo/plugin/client";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import {
+  Pressable,
+  type ScrollView as RNScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { type Comment, newId, waiting, writtenFor } from "../shared/comment.ts";
 import { plainLines } from "./blocks.ts";
 import { sendWith } from "./choice.ts";
@@ -35,13 +41,21 @@ export function Quotes({
   const list = waiting(comments);
   const most = Math.round(height * MOST);
   const [tall, setTall] = useState(false);
+  const pane = useRef<RNScrollView>(null);
+  const had = useRef(list.length);
   return (
     <Docked place={inTray}>
       <ScrollView
+        ref={pane}
         keyboardShouldPersistTaps="handled"
         // A scroll bar takes room beside the comments, so there is one only when it has a use.
         scrollEnabled={tall}
-        onContentSizeChange={(_, content) => setTall(content > most)}
+        onContentSizeChange={(_, content) => {
+          setTall(content > most);
+          // The one that was just written is the last.
+          if (list.length > had.current) pane.current?.scrollToEnd({ animated: true });
+          had.current = list.length;
+        }}
         style={{ flexShrink: 0, maxHeight: most, marginBottom: list.length ? 8 : 0 }}
       >
         <View style={{ gap: 6 }}>

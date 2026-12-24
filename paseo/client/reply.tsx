@@ -236,8 +236,11 @@ function useField(props: PartProps, body: RefObject<View | null>) {
   const old = comments.find(({ id }) => id === field?.changes);
   // The paragraph can leave the screen while its field is open: its words are stored first.
   useEffect(() => () => flush(agentId), [agentId]);
+  /** The field that has just closed: its sheet says once more that it closes, before it is drawn again. */
+  const closed = useRef<string | null>(null);
   /** About a passage, or a comment that waits. Words that were left there come back. */
   const edit = (passage: string | null, first = "", comment?: Comment) => {
+    closed.current = null;
     const left = writtenFor(comments, { reply, block }, comment?.id);
     const again = left && (passage === null || left.passage === passage);
     const start = {
@@ -260,7 +263,8 @@ function useField(props: PartProps, body: RefObject<View | null>) {
     return old?.id ?? (words ? field.id : null);
   };
   const close = (how: Closing) => {
-    if (!field) return false;
+    if (!field || closed.current === field.id) return false;
+    closed.current = field.id;
     hideKeyboard();
     if (!compact) holdPart(body.current);
     const words = field.text.trim();

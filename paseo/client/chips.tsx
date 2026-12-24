@@ -4,7 +4,7 @@ import type {
 } from "@getpaseo/plugin/client";
 import { useAgent, useComposers, usePaseo, useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { Platform, Text, useWindowDimensions, View } from "react-native";
 import {
   attached,
@@ -26,8 +26,8 @@ import { flush } from "./kept.ts";
 import { comeBack, isSend, isUnsure, leave, leaveAlone, leftHere, wasQueued } from "./leaving.ts";
 import { accentInk, thin, type } from "./look.ts";
 import { Quotes } from "./quotes.tsx";
-import { bringInView, followsPage, lineWith, watchChips } from "./web.ts";
-import { OURS, pressSend } from "./web-dock.ts";
+import { bringInView, followsPage, watchChips } from "./web.ts";
+import { NAME, OURS, pressSend } from "./web-dock.ts";
 
 /** How many letters a chip shows: fewer when several share the line, and never a few alone. */
 const LONGEST = 28;
@@ -48,8 +48,7 @@ const cut = (line: string, most: number) =>
   (line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line) + OURS;
 
 /** Paseo folds the chips into "4 attachments" when they do not fit: shorter ones still do. */
-function lettersFor(list: readonly Comment[], room: number | null): number {
-  if (!room) return LONGEST;
+function lettersFor(list: readonly Comment[], room: number): number {
   const lengths = list.map((comment) => wordsOf(comment).length);
   for (let most = LONGEST; most >= SHORTEST; most--) {
     const width = lengths.reduce((sum, one) => sum + AROUND + Math.min(one, most) * LETTER, 0);
@@ -118,22 +117,22 @@ function useChipPresses(
   return crossed;
 }
 
-/** Gives each comment that waits its chip. The room of their line, once it is known. */
+/** Gives each comment that waits its chip. */
 function fill(
   composer: Composer,
   waiting: readonly Comment[],
   { agentId, hostId, screen }: { agentId: string; hostId: string; screen: number },
 ) {
   const chips = new Map(ownIn(composer).map((item) => [item.id, item]));
+  // In a page the chips are not shown: see `NAME`.
+  const letters = lettersFor(waiting, screen - EDGES);
+  const titleOf = (comment: Comment) => (followsPage ? NAME : cut(wordsOf(comment), letters));
   // A changed chip is a new one, put last: those after it follow, so that the order stays.
-  const shown = waiting.flatMap(({ id }) => chips.get(id)?.title ?? [])[0];
-  const line = Platform.OS === "web" ? (shown ? lineWith(shown) : null) : screen - EDGES;
-  const letters = lettersFor(waiting, line);
   const changed = waiting.findIndex((comment) => {
     const chip = chips.get(comment.id);
     return (
       chip?.text !== attached(comment) ||
-      chip.title !== cut(wordsOf(comment), letters) ||
+      chip.title !== titleOf(comment) ||
       chip.identifier !== OURS
     );
   });
@@ -145,7 +144,7 @@ function fill(
       item: {
         id: comment.id,
         identifier: OURS,
-        title: cut(wordsOf(comment), letters),
+        title: titleOf(comment),
         subtitle: plain(comment.passage),
         url: `paseo://h/${encodeURIComponent(hostId)}/agent/${encodeURIComponent(agentId)}`,
         text: attached(comment),
@@ -153,7 +152,6 @@ function fill(
       },
     });
   }
-  return line;
 }
 
 const shortened = ({ passage, text }: Comment) => ({ passage: passage.slice(0, PASSAGE), text });
@@ -210,7 +208,6 @@ export function CommentChips({
   const keep = useRpc(keepSent);
   const paseo = usePaseo();
   const { width: screen } = useWindowDimensions();
-  const [drawn, setDrawn] = useState(0);
   const prompted = useWorkspace(workspaceId, (workspace) => workspace.lastPromptAt) ?? null;
   const promptedBefore = useRef(prompted);
   const had = useRef<ReadonlySet<string>>(new Set());
@@ -293,13 +290,9 @@ export function CommentChips({
       comeBack(back, (row) => keep({ agentId, id: row, ids: [], comments: [] }).catch(notShown));
       act("send", back, null);
     }
-    const line = fill(composer, waiting, { agentId, hostId, screen });
+    fill(composer, waiting, { agentId, hostId, screen });
     goAlong(composer, chips, waiting, agentId);
-    if (!waiting.length || line) return;
-    // The line of chips is measured once it is on the page.
-    const timer = setTimeout(() => setDrawn((times) => times + 1), 200);
-    return () => clearTimeout(timer);
-  }, [agentId, comments, composer, hostId, keep, paseo, prompted, screen, act, drawn]);
+  }, [agentId, comments, composer, hostId, keep, paseo, prompted, screen, act]);
   if (!followsPage || !waitingOf(comments).length) return null;
   return <Quotes agentId={agentId} theme={theme} compact={layout.compact} />;
 }
