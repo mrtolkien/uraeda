@@ -3,17 +3,7 @@ import { useSyncExternalStore } from "react";
 import { addDraft, changeDraft, draftOf, drafts, dropDrafts } from "./draft-store.ts";
 import { type Draft, keptOf, PASEOS_OWN, tidied, titleOf } from "./drafts.ts";
 import { SIDEBAR_VIEW } from "./pages.ts";
-import {
-  BOX,
-  LINE,
-  page as dom,
-  type PageEvent,
-  type PageNode,
-  remember,
-  remembered,
-  type TextBox,
-  TRAY,
-} from "./web.ts";
+import { BOX, page as dom, type PageEvent, remember, remembered, type TextBox } from "./web.ts";
 
 type Heard = (event: { navigationType?: string | null }) => void;
 /** The parts of the page this file uses, over those of `web.ts`. */
@@ -106,16 +96,6 @@ export function moveDraft(place: Place, folder: string | null) {
   changeDraft(place.id, { ...place, isolation: undefined, base: undefined });
   if (page && openDraftId() === place.id)
     page.history.replaceState(page.history.state, "", addressOf(place, folder));
-}
-
-const seen = (node: PageNode) => node.getBoundingClientRect().width > 0;
-const all = (selector: string) => Array.from(dom?.document.querySelectorAll(selector) ?? []);
-
-/** Puts the cursor in the message box when the draft on screen is empty: it is new already. */
-export function isBlank(id: string): boolean {
-  if (draftOf(id)?.title || all(`${TRAY} ${LINE}`).some(seen)) return false;
-  all(BOX).find(seen)?.focus();
-  return true;
 }
 
 /** Paseo writes the words down a moment after its page is left. */

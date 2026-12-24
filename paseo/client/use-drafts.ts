@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { draftOf, dropDrafts, useDrafts } from "./draft-store.ts";
 import { type Draft, DRAFT } from "./drafts.ts";
 import type { Folders } from "./use-folders.ts";
-import { isBlank, openDraft, startDraft, useOpenDraftId } from "./web-drafts.ts";
+import { openDraft, startDraft, useOpenDraftId } from "./web-drafts.ts";
 
 type Start = Pick<Draft, "host" | "project">;
 
@@ -14,7 +14,7 @@ export interface Drafts {
   open: string | null;
   show(draft: Draft): void;
   start(place: Start): void;
-  /** Starts one where the user is, unless the one on screen is empty still. */
+  /** Starts one where the user is. */
   next(): void;
 }
 
@@ -52,8 +52,6 @@ export function useSidebarDrafts(view: PluginSidebarViewProps, folders: Folders)
   if (active) last.current = { host: active.hostId, project: project?.id ?? null };
   else if (drawn?.host) last.current = { host: drawn.host, project: drawn.project };
   const all = useMemo(() => known.filter(({ host }) => host), [known]);
-  const next = () => {
-    if (open === null || !isBlank(open)) start(last.current);
-  };
+  const next = () => start(last.current);
   return { all, open, show, start, next };
 }

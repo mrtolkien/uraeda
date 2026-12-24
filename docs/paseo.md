@@ -48,10 +48,11 @@ workspace. After it settles one, the shortcut opens the next session of the side
 
 **A session that you write and do not send yet stays in the sidebar**, in its project, with a dashed
 circle. ⌘N (Ctrl+N) starts one in the project that you look at, and the "+" beside a project's name
-starts one there. Each keeps its own words and pictures, its project, its model, and its worktree
-and branch, so you can write several and go from one to the other. The row becomes the session once
-you send it. To throw one away, press the ✕ on its row, or on a phone hold the row. One that you
-leave empty goes by itself.
+starts one there. While you write one, ⌘N opens Paseo's list of projects, to move it to another.
+Each keeps its own words and pictures, its project, its model, and its worktree and branch, so you
+can write several and go from one to the other. The row becomes the session once you send it. To
+throw one away, press the ✕ on its row, or on a phone hold the row. One that you leave empty goes by
+itself.
 
 - They stay on the device where you write them. In Paseo's own app on a phone, there are none.
 - The model that a draft puts back is also the one that Paseo proposes for your next session.
