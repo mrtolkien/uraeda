@@ -179,6 +179,9 @@ ${SHELL} ${SIDEBAR} > div {${glass("fixed")}${EDGE}
 ${SIDEBAR} > div, ${SIDEBAR} > div > div, ${SIDEBAR} > div > div > div { border-right-color: transparent; }
 /* The panel is wider than its form where there is room, and keeps the gap to the sidebar and the window's edge. */
 ${SHELL} ${AROUND} { container-type: inline-size; }
+/* It lies low, so that what grows or shines in the wallpaper is seen over it. A long draft takes this space back. */
+${SHELL} ${AROUND}::before { content: ""; flex: 7 1 0; }
+${SHELL} ${AROUND}::after { content: ""; flex: 3 1 0; }
 ${SHELL} ${FORM}::before {
   content: "";
   position: absolute;

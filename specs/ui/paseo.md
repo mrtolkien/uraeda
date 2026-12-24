@@ -59,7 +59,8 @@ light, and letters for titles.
   page, where nothing is read, and it never moves. On a narrow window a pane takes the whole width.
 - **A wallpaper is composed around the panel of the empty page**, where it is seen the most: "Test
   the composition against the new workspace view." What matters in it is over the panel, under it,
-  and at its sides. It has the pixels of a 5K screen, and is judged on one.
+  and at its sides. The panel lies low, with 7 parts of the free height over it and 3 under it, "so
+  the tree is more visible". A wallpaper has the pixels of a 5K screen, and is judged on one.
 - **Everything is a pane of glass over it.** The glass is a small blurred copy of the wallpaper
   under a tint, laid where the wallpaper is. Nothing is blurred as the page is drawn, so a scroll
   costs what it costs under Paseo's own themes.
