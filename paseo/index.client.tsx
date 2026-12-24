@@ -1,4 +1,5 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
+import { Annotator, startAnnotating } from "./client/annotate.tsx";
 import { CommentChips } from "./client/chips.tsx";
 import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
@@ -68,7 +69,9 @@ export default function contribute(client: PluginClientContext) {
   client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
   addWalk(client);
   client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
-  return nameImages();
+  client.addComposerPillItem({ id: "annotate", title: "Annotate", Component: Annotator });
+  const leave = [nameImages(), startAnnotating(client)];
+  return () => leave.forEach((stop) => stop());
 }
 
 /** From one session to another with the keys: the sidebar knows their order, and handles them. */
