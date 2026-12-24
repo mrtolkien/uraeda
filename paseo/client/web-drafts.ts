@@ -3,7 +3,8 @@ import { useSyncExternalStore } from "react";
 import { addDraft, changeDraft, draftOf, drafts, dropDrafts } from "./draft-store.ts";
 import { type Draft, keptOf, PASEOS_OWN, tidied, titleOf } from "./drafts.ts";
 import { SIDEBAR_VIEW } from "./pages.ts";
-import { BOX, page as dom, type PageEvent, remember, remembered, type TextBox } from "./web.ts";
+import { page as dom, type PageEvent, remember, remembered } from "./web.ts";
+import { boxAt, CHANGES, wordsOf } from "./web-box.ts";
 
 type Heard = (event: { navigationType?: string | null }) => void;
 /** The parts of the page this file uses, over those of `web.ts`. */
@@ -114,9 +115,11 @@ function tidy(ids: readonly string[]) {
 /** In a narrow window, no part of this plugin is in the message box: its words are heard here. */
 function typed({ target }: PageEvent) {
   const id = openDraftId();
-  const box = target.closest?.(BOX) as TextBox | null;
-  if (id !== null && box) changeDraft(id, { title: titleOf(box.value) });
+  const box = boxAt(target);
+  if (id !== null && box) changeDraft(id, { title: titleOf(wordsOf(box)) });
 }
+/** The editor of the message box says nothing of a new line or an undo, but the key comes up. */
+const HEARD = [...CHANGES, "keyup"];
 
 let opened: { id: string | null; at: number } = { id: null, at: 0 };
 /** Later than that, the user may have chosen a model, and the draft's own does not replace it. */
@@ -180,12 +183,12 @@ export function keepDrafts(client: PluginClientContext) {
     timer = setTimeout(look, 0);
   };
   const stop = watchAddress(heard);
-  dom?.document.addEventListener("input", typed);
+  for (const name of HEARD) dom?.document.addEventListener(name, typed);
   heard({});
   tidy(drafts().map(({ id }) => id));
   return () => {
     stop();
-    dom?.document.removeEventListener("input", typed);
+    for (const name of HEARD) dom?.document.removeEventListener(name, typed);
     clearTimeout(timer);
   };
 }

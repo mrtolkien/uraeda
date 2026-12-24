@@ -9,7 +9,6 @@ import {
 } from "./choice.ts";
 import { keyOf, type Part, partsShown } from "./comments.ts";
 import {
-  BOX,
   COMPOSER,
   holdTop,
   type PageEvent,
@@ -19,6 +18,7 @@ import {
   scrollUp,
   type TextBox,
 } from "./web.ts";
+import { boxIn, focusBox } from "./web-box.ts";
 import { addStyle, boxOf } from "./web-dock.ts";
 
 /** What stays free above and under a part that the keys bring on screen: pills cover the chat's end. */
@@ -271,8 +271,10 @@ export function chooseOrComment() {
 }
 
 /** Back to the message box of the chat that a part is in. */
-export const toBox = (view: unknown) =>
-  boxOf(view)?.querySelectorAll(BOX)[0]?.focus({ preventScroll: true });
+export function toBox(view: unknown) {
+  const box = boxIn(boxOf(view));
+  if (box) focusBox(box, { preventScroll: true });
+}
 
 function leave() {
   const part = chosenPart();

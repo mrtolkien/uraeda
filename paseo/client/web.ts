@@ -1,6 +1,7 @@
 import { createElement, type ReactNode, useId } from "react";
 import { Platform } from "react-native";
 import { imageMark, marksFor, picturesFolded, withoutImage } from "./image-marks.ts";
+import { boxAt, boxIn, focusBox, select, selectionOf, wordsOf, write } from "./web-box.ts";
 
 /** The parts of the page this file uses: the app's code is typed without the DOM. */
 export interface Box {
@@ -208,7 +209,6 @@ export function watchChips(
   return () => page.document.removeEventListener("click", press, { capture: true });
 }
 
-export const BOX = "textarea[data-composer-input]";
 export const COMPOSER = '[data-testid="message-input-root"]';
 export const LINE = '[data-testid="attachment-line"]';
 const IMAGE = '[data-testid="composer-image-attachment-pill"]';
@@ -235,12 +235,8 @@ export function nameImages() {
       ? picturesFolded(folded.getAttribute("aria-label") ?? "")
       : 0;
   };
-  // As if it were typed: Paseo sees it, and the user can undo it.
-  const write = (words: string) =>
-    document.execCommand(words ? "insertText" : "delete", false, words);
-
   const paste = (event: PageEvent) => {
-    const box = event.target.closest?.(BOX) as TextBox | null;
+    const box = boxAt(event.target);
     const many = Array.from(event.clipboardData?.items ?? []).filter(
       ({ kind, type }) => kind === "file" && type.startsWith("image/"),
     ).length;
@@ -249,11 +245,11 @@ export function nameImages() {
     const last = named.get(box);
     // The chip of a picture that was just pasted may not be there yet.
     const coming =
-      last && Date.now() - last.at < SHOWN && box.value.includes(imageMark(last.many))
+      last && Date.now() - last.at < SHOWN && wordsOf(box).includes(imageMark(last.many))
         ? last.many
         : 0;
     const had = Math.max(countIn(box.closest(COMPOSER)), coming);
-    write(marksFor(had, many, box.value.slice(0, box.selectionStart)));
+    write(box, marksFor(had, many, wordsOf(box).slice(0, selectionOf(box).start)));
     named.set(box, { many: had + many, at: Date.now() });
   };
 
@@ -270,16 +266,16 @@ export function nameImages() {
       Array.from(document.querySelectorAll(COMPOSER)).find(
         (one) => one.getBoundingClientRect().width > 0 && countIn(one) === around.length,
       );
-    const box = composer?.querySelectorAll(BOX)[0] as TextBox | undefined;
+    const box = boxIn(composer);
     if (!box || !place) return;
-    const words = withoutImage(box.value, place);
-    if (words === box.value) return;
-    const cursor = withoutImage(box.value.slice(0, box.selectionStart), place).length;
+    const words = withoutImage(wordsOf(box), place);
+    if (words === wordsOf(box)) return;
     setTimeout(() => {
-      box.focus();
-      box.setSelectionRange(0, box.value.length);
-      write(words);
-      box.setSelectionRange(cursor, cursor);
+      focusBox(box);
+      const before = wordsOf(box).slice(0, selectionOf(box).start);
+      select(box, 0, wordsOf(box).length);
+      write(box, words);
+      select(box, withoutImage(before, place).length);
     });
   };
 

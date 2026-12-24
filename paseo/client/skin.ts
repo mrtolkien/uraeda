@@ -237,7 +237,8 @@ ${SHELL} ${PANE}:has(${TERMINAL}:focus-within) {
   box-shadow: -5px 0 20px -6px var(--ura-halo-one), 5px 0 20px -6px var(--ura-halo-other);
 }
 ${SHELL} ${PANE}:has(${TERMINAL}:focus-within)::after { opacity: 1; }
-[data-composer-input] { caret-color: var(--ura-one); }
+/* The editor that the message box is after 0.22.4 sets its own caret with one class. */
+[data-composer-input], [data-prompt-editor][data-prompt-editor] { caret-color: var(--ura-one); }
 [data-testid="workspace-create-submit"], [data-testid="message-input-root"] [aria-label^="Send"] {
   border-radius: 99px;
   box-shadow: 0 0 16px -2px var(--ura-lamp);

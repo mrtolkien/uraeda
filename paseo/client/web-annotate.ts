@@ -11,7 +11,8 @@ import {
   type Size,
   wordsWith,
 } from "./pins.ts";
-import { BOX, COMPOSER, FOLDED, type PageNode, page } from "./web.ts";
+import { COMPOSER, FOLDED, type PageNode, page } from "./web.ts";
+import { boxIn, focusBox, select, wordsOf, write } from "./web-box.ts";
 import { onlyComments, pressSend } from "./web-dock.ts";
 
 /** What this file uses of the page beside what `web.ts` does. */
@@ -48,9 +49,7 @@ interface Element extends PageNode {
   remove(): void;
   click(): void;
   focus(): void;
-  value: string;
   selectionStart: number;
-  setSelectionRange(start: number, end: number): void;
 }
 interface Page {
   devicePixelRatio: number;
@@ -73,7 +72,6 @@ interface Page {
     querySelectorAll(selector: string): ArrayLike<Element>;
     addEventListener(name: string, listener: (event: never) => void, capture: boolean): void;
     removeEventListener(name: string, listener: (event: never) => void, capture: boolean): void;
-    execCommand(name: string, ui: boolean, words: string): boolean;
   };
 }
 const web = page as unknown as Page | null;
@@ -453,8 +451,10 @@ export function holdPointer(view: unknown, event: unknown) {
   (view as { setPointerCapture(id: number): void }).setPointerCapture(pointerId);
 }
 
-const boxIn = (composer: PageNode) => composer.querySelectorAll(BOX)[0] as Element | undefined;
-export const wordsIn = (composer: PageNode | null) => (composer && boxIn(composer)?.value) ?? "";
+export function wordsIn(composer: PageNode | null) {
+  const box = boxIn(composer);
+  return box ? wordsOf(box) : "";
+}
 
 const wait = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
 /** How long Paseo takes at most to show a picture that it was given, or to take one out. */
@@ -504,21 +504,20 @@ export async function putInBox(
   { size, first, lines }: { size: Size; first: number; lines: readonly string[] },
   had: number | null,
 ): Promise<void> {
-  const { File, DataTransfer, ClipboardEvent, document } = web!;
+  const { File, DataTransfer, ClipboardEvent } = web!;
   const box = boxIn(composer);
   if (!box) throw new Error("The message box is not on the page.");
-  const words = box.value;
-  const write = (text: string) => {
-    box.focus();
-    box.setSelectionRange(0, box.value.length);
-    // As if it were typed: Paseo sees it, and the user can undo it.
-    document.execCommand(text ? "insertText" : "delete", false, text);
+  const words = wordsOf(box);
+  const writeAll = (text: string) => {
+    focusBox(box);
+    select(box, 0, wordsOf(box).length);
+    write(box, text);
   };
   await unfold(composer);
   let place = picturesOf(composer).length + 1;
   let line = lineIn(composer);
   const changes = () => comesTrue(() => lineIn(composer) !== line);
-  box.focus();
+  focusBox(box);
   const files = new DataTransfer();
   files.items.add(new File([blob], nameOf(first + lines.length - 1), { type: "image/png" }));
   box.dispatchEvent(
@@ -526,7 +525,7 @@ export async function putInBox(
   );
   if (!(await changes())) {
     fold();
-    write(words);
+    writeAll(words);
     throw new Error("The message box did not take the picture.");
   }
   let replaced = false;
@@ -543,13 +542,14 @@ export async function putInBox(
   fold();
   // What is typed next is not a part of the last note.
   const text = notesText(place, size, lines, first);
-  write(`${wordsWith(words, place, text, had && replaced ? had : undefined).trimEnd()}\n\n`);
+  writeAll(`${wordsWith(words, place, text, had && replaced ? had : undefined).trimEnd()}\n\n`);
 }
 
 /** Sends the message once the editor is gone: it held the focus, which says whose message it is. */
 export async function sendAfter(editor: unknown, composer: PageNode) {
   await comesTrue(() => !web!.document.body.contains(editor));
-  boxIn(composer)?.focus();
+  const box = boxIn(composer);
+  if (box) focusBox(box);
   pressSend();
 }
 

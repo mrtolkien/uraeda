@@ -1,13 +1,18 @@
-import { BOX, CHIP, type PageNode, page } from "./web.ts";
+import { CHIP, type PageNode, page } from "./web.ts";
+import {
+  type Box,
+  boxAt,
+  boxIn,
+  CHANGES,
+  focusBox,
+  select,
+  selectionOf,
+  wordsOf,
+  write,
+} from "./web-box.ts";
 import { boxOf } from "./web-dock.ts";
 import { type Open, openMention, withMention, written } from "./mention-words.ts";
 
-interface Words extends PageNode {
-  readonly value: string;
-  readonly selectionStart: number;
-  focus(): void;
-  setSelectionRange(start: number, end: number): void;
-}
 interface Key {
   key: string;
   target: PageNode;
@@ -23,7 +28,7 @@ type Listen = (name: string, listener: (event: Key) => void, capture: boolean) =
 /** The window hears a key before all that Paseo has on the page. */
 const top = globalThis as unknown as { addEventListener: Listen; removeEventListener: Listen };
 
-const wordsOf = (view: unknown) => boxOf(view)?.querySelectorAll(BOX)[0] as Words | undefined;
+const fieldOf = (view: unknown) => boxIn(boxOf(view));
 
 const PLACE = "workspace-deck-entry-";
 
@@ -42,23 +47,28 @@ export function watchMention(view: unknown, tell: (open: Open | null) => void) {
     open = next !== null;
     tell(next);
   };
-  const look = (words: Words) => say(openMention(words.value, words.selectionStart));
+  const look = (box: Box) => say(openMention(wordsOf(box), selectionOf(box).start));
+  const own = (target: PageNode) => {
+    const box = boxAt(target);
+    return box && box === fieldOf(view) ? box : null;
+  };
   const typed = ({ target }: { target: PageNode }) => {
-    if (target === wordsOf(view)) look(target as Words);
+    const box = own(target);
+    if (box) look(box);
   };
   // The cursor alone closes a mention, or follows it. It never opens one.
   const moved = () => {
-    const words = open ? wordsOf(view) : undefined;
-    if (words) look(words);
+    const box = open ? fieldOf(view) : null;
+    if (box) look(box);
   };
   const left = ({ target }: { target: PageNode }) => {
-    if (open && target === wordsOf(view)) say(null);
+    if (open && own(target)) say(null);
   };
-  document.addEventListener("input", typed);
+  for (const name of CHANGES) document.addEventListener(name, typed);
   document.addEventListener("selectionchange", moved);
   document.addEventListener("focusout", left);
   return () => {
-    document.removeEventListener("input", typed);
+    for (const name of CHANGES) document.removeEventListener(name, typed);
     document.removeEventListener("selectionchange", moved);
     document.removeEventListener("focusout", left);
   };
@@ -69,7 +79,8 @@ export function takeKeys(view: unknown, press: (key: string) => boolean) {
   const down = (event: Key) => {
     const { key, target, isComposing, metaKey, ctrlKey, altKey, shiftKey } = event;
     if (isComposing || metaKey || ctrlKey || altKey || shiftKey) return;
-    if (target !== wordsOf(view) || !press(key)) return;
+    const box = boxAt(target);
+    if (!box || box !== fieldOf(view) || !press(key)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
@@ -79,13 +90,14 @@ export function takeKeys(view: unknown, press: (key: string) => boolean) {
 
 /** Writes a mention as if it were typed: Paseo sees it, and the user can undo it. */
 export function writeMention(view: unknown, open: Open, label: string) {
-  const words = wordsOf(view);
-  if (!page || !words) return;
-  const { cursor } = withMention(words.value, open, label);
-  words.focus();
-  words.setSelectionRange(open.from, open.to);
-  page.document.execCommand("insertText", false, written(label, words.value.slice(open.to)));
-  words.setSelectionRange(cursor, cursor);
+  const box = fieldOf(view);
+  if (!box) return;
+  const words = wordsOf(box);
+  const { cursor } = withMention(words, open, label);
+  focusBox(box);
+  select(box, open.from, open.to);
+  write(box, written(label, words.slice(open.to)));
+  select(box, cursor);
 }
 
 /** A press on the chip of a mention, told by its words: `open` says whether it is one. */
