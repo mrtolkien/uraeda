@@ -19,8 +19,17 @@ export interface Scene {
     | { about: string; message: string }
     | { question: string; why: string; context: string; options: Option[] }
   ))[];
+  /** What it chose without asking, each recorded during the turn. */
+  decisions?: {
+    hoursAgo: number;
+    decision: string;
+    why: string;
+    instead: string[];
+  }[];
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
+  /** The open pull request of its branch, or a merged one, as the sandbox's `gh` answers it. */
+  pull?: { number: number; checks?: "failure" | "pending"; conflicts?: true; merged?: true };
   /** The human was done with it so many hours ago. */
   settledHoursAgo?: number;
   subagents?: {
@@ -179,6 +188,60 @@ The history view is not there yet: I build it next.`,
   },
 ];
 
+const DUE_CHOICES = [
+  {
+    hoursAgo: 2,
+    decision: "Read a date with no year as the next one that comes.",
+    why: "“3 March” typed in December almost always means next year.",
+    instead: ["Always this year", "Ask for the year"],
+  },
+  {
+    hoursAgo: 1,
+    decision: "Made an empty date mean **no date**, and no longer an error.",
+    why: "Emptying the field is how you take a date away on the phone.",
+    instead: ["Refuse it, as before"],
+  },
+];
+
+const SYNC_CHOICES = [
+  {
+    hoursAgo: 49,
+    decision: "Merged two edits field by field, not task by task.",
+    why: "You often change the name of a task on the Mac and its date on the phone, and both should stay.",
+    instead: ["Keep the later task whole", "Ask you at each conflict"],
+  },
+  {
+    hoursAgo: 30,
+    decision: "Named the setting “Home server”, not “Sync server”.",
+    why: "It is the word that your own notes use.",
+    instead: ["Sync server", "Hub"],
+  },
+  {
+    hoursAgo: 26,
+    decision: "Kept a deleted task for 30 days, out of sight.",
+    why: "A phone that was off for a week would otherwise send the task back.",
+    instead: ["Delete it at once", "Keep it for good"],
+  },
+  {
+    hoursAgo: 20,
+    decision: "Added `zstd` to shrink the first copy.",
+    why: "It takes your 12,000 tasks from 9 MB to 1.2 MB, and the copy from 40 seconds to 6.",
+    instead: ["Send it as it is", "gzip, which the server has already"],
+  },
+  {
+    hoursAgo: 5,
+    decision: "Left the history view out of the phone for now.",
+    why: "It needs a screen of its own, which the spec does not draw.",
+    instead: ["A short list under each task"],
+  },
+  {
+    hoursAgo: 0,
+    decision: "Stopped trying to reach the server after ten minutes without it.",
+    why: "Trying for longer drains the battery of a phone that is away from home.",
+    instead: ["Try for as long as the app is open", "Try once a minute for good"],
+  },
+];
+
 const subagent = (
   stage: string,
   task: string,
@@ -211,6 +274,56 @@ I measured your last three months: you delete about 2 GB a month, and the disk h
       effect: "A photo deleted in July is gone for good in August.",
       pros: ["What you delete is soon gone everywhere"],
       cons: ["A mistake noticed after a month cannot be undone"],
+    },
+  ],
+};
+
+const AWAY = {
+  hoursAgo: 0,
+  question: "Where should the second copy of the photos go?",
+  why: "It decides what is left after a fire or a theft. Changing it later means one more copy of 84 GB.",
+  context: `The backup is on a disk **in the same room** as the server. I looked for a place outside of your home that takes 84 GB, and about 3 GB more each month.
+
+| Place | Cost | The first copy |
+| --- | --- | --- |
+| Your brother's server | nothing | 9 hours |
+| Online storage | €1.20 a month | 9 hours |`,
+  options: [
+    {
+      answer: "On your brother's server",
+      effect: "Each night at 04:00, the new photos go to the box that you both use for films.",
+      pros: ["It costs nothing", "You already have an account there"],
+      cons: ["It is off when your brother is away, for 11 days last year"],
+      recommended: "A copy that misses some nights is enough beside the one at home.",
+    },
+    {
+      answer: "In online storage",
+      effect:
+        "Each night at 04:00, the new photos go to a data centre, and a bill comes each month.",
+      pros: ["It is always on"],
+      cons: ["€14 a year, and more as the photos grow"],
+    },
+  ],
+};
+
+const TOLD = {
+  hoursAgo: 0,
+  question: "Who should hear about a backup that fails?",
+  why: "It decides how long a broken backup goes on without anyone who can mend it. One line changes it later.",
+  context: `A backup that fails writes a line in the log of the server, which nobody reads. Last spring, the old one had stopped for **five weeks** before you saw it.`,
+  options: [
+    {
+      answer: "Your phone, the same morning",
+      effect: "At 08:00, a message says which night failed, and why.",
+      pros: ["You hear of it within a day"],
+      cons: ["A night without power sends one too"],
+      recommended: "Two messages in the last year would have been for nothing.",
+    },
+    {
+      answer: "Your phone, after three nights in a row",
+      effect: "A night without power says nothing, and a full disk does on the third day.",
+      pros: ["Only what does not mend itself reaches you"],
+      cons: ["Up to three days of photos have one copy alone"],
     },
   ],
 };
@@ -302,13 +415,15 @@ export const SCENES: Scene[] = [
   },
   {
     project: "todo-app",
+    branch: "fix/widget-names",
+    pull: { number: 52, checks: "failure" },
     prompt: "A report came in: .reports/widget",
     replies: ["The names now take two lines in the widget. Pull request 52 is ready."],
     end: "completed",
     progress: {
       kind: "feedback",
       title: "Long names are cut in the widget",
-      now: "Fixed, pull request 52",
+      now: "Fixed, a name takes two lines",
       where: "Android",
       severity: "ordinary",
       report: ".reports/widget",
@@ -323,13 +438,16 @@ export const SCENES: Scene[] = [
   },
   {
     project: "todo-app",
+    branch: "change/read-due-dates",
+    pull: { number: 41 },
     prompt: "Read due dates the same way everywhere",
     replies: [DUE],
+    decisions: DUE_CHOICES,
     end: "completed",
     progress: {
       kind: "change",
       title: "Read due dates by one rule",
-      now: "Pull request 41 is open",
+      now: "One rule for every date",
       stage: "Pull request",
       artifacts: [{ target: "https://github.com/example/todo/pull/41", stage: "Pull request" }],
       said: {
@@ -384,6 +502,7 @@ export const SCENES: Scene[] = [
   {
     project: "todo-app",
     branch: "2027-01-05-sync-two-devices",
+    pull: { number: 44, checks: "pending" },
     prompt: "Build the sync between two devices. And what happens when both are offline?",
     replies: [
       `I read how the list is stored, and I start with the merge. This is what one edit does, from one device to the other:
@@ -403,6 +522,7 @@ sequenceDiagram
 The server only passes the changes on. If it is away, both devices keep theirs and send them later, as in [Automerge](https://automerge.org/docs/hello/).`,
     ],
     inbox: OFFLINE,
+    decisions: SYNC_CHOICES,
     commands: [
       "cargo nextest run -p sync",
       'rg -n "fn merge" crates',
@@ -506,6 +626,8 @@ The server only passes the changes on. If it is away, both devices keep theirs a
   },
   {
     project: "todo-app",
+    branch: "fix/date-contrast",
+    pull: { number: 49, merged: true },
     prompt: "A report came in: .reports/contrast",
     replies: ["The grey of the dates was too light. Pull request 49 is merged."],
     end: "completed",
@@ -531,6 +653,8 @@ The server only passes the changes on. If it is away, both devices keep theirs a
   },
   {
     project: "recipes",
+    branch: "show-grams",
+    pull: { number: 24, checks: "failure" },
     prompt: "Show each recipe in grams as well as in cups",
     replies: [
       "A cup of flour and a cup of sugar do not weigh the same: I read the table of weights.",
@@ -555,6 +679,8 @@ The server only passes the changes on. If it is away, both devices keep theirs a
   },
   {
     project: "recipes",
+    branch: "search-by-ingredients",
+    pull: { number: 23, conflicts: true },
     prompt: "Search recipes by what is in the fridge",
     replies: ["The search is ready to try: `just run`, then type two ingredients."],
     end: "completed",
@@ -603,7 +729,7 @@ The server only passes the changes on. If it is away, both devices keep theirs a
     project: "home-server",
     prompt: "Back up the photos every night",
     replies: [
-      "The backup runs every night at 03:00. The first one took 40 minutes, for 84 GB, and I restored one album from it to check: all 212 photos are the same.\n\nOne choice is yours, and nothing waits for it: until you answer, the backup keeps what you delete.",
+      "The backup runs every night at 03:00. The first one took 40 minutes, for 84 GB, and I restored one album from it to check: all 212 photos are the same.\n\nThree choices are yours, and nothing waits for them: until you answer, the backup keeps what you delete.",
     ],
     inbox: [
       {
@@ -613,6 +739,8 @@ The server only passes the changes on. If it is away, both devices keep theirs a
           "**Lisbon** and **Garden** were never copied to the server, so no backup has them yet. Open the photo app at home once, and tonight's backup takes them.",
       },
       DELETED,
+      AWAY,
+      TOLD,
     ],
     commands: ["restic backup /srv/photos", "restic check --read-data-subset=5%"],
     end: "completed",

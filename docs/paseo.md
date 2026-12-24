@@ -2,8 +2,8 @@
 
 [Paseo](https://paseo.sh) is an app that runs coding agents, on your computer and from your phone.
 Uraeda's plugin adds to it what you need to follow many sessions: comments inside a reply, an inbox
-to read and answer during a turn, a sidebar that says what each session needs, and an overview of
-where a feature stands.
+to read and answer during a turn, a list of the choices an agent made without asking you, a sidebar
+that says what each session needs, and an overview of where a feature stands.
 
 It works with every session, with or without a `specs/` folder, and shares nothing with
 [`ura`](cli.md): use either, or both. [INSTALL.md](../INSTALL.md#the-paseo-plugin) says how to
@@ -33,6 +33,9 @@ what the session is for and what it does now, with its task while it builds.
   done, so it is green. The agent says which it is, and one that says nothing is green.
 - **The counts at the top open the next session** of that state at each press.
 - **A release shows its platforms** until all are out, with the reason under them when one fails.
+- **A row ends with the pull request of its branch**, such as `#136`, until it is merged or closed.
+  Its icon changes, and turns red, when a check failed or when it conflicts with its base branch.
+  Paseo asks GitHub with your `gh`: the mark changes when its own "View PR" does.
 - **Reports and jobs that are done fold into one line** per project. One that needs you leaves it.
 
 **A session moves by itself** to the bottom when it starts to work, and back to its project when it
@@ -123,12 +126,12 @@ there after a reload, and on your other devices.
 about each one. The pictures stay above the words, in the same order, and removing one takes its
 name away. Paseo's own app on a phone does not name them.
 
-**Every picture that you open is ready for notes**, from the chat, the message box, a report, or a
-file's tab: click a place, or drag a box around one, and write. Enter keeps the note. Every note is
-in a list on the right, with its number: press one to change it. On a narrow window a note is at its
-place instead. "Add to message" puts the picture in the message box, with its numbers and boxes on
-it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it. The arrows go
-through the pictures of a report.
+**Every picture that you open is ready for notes**, from the chat, the message box, the overview, or
+a file's tab: click a place, or drag a box around one, and write. Enter keeps the note. Every note
+is in a list on the right, with its number: press one to change it. On a narrow window a note is at
+its place instead. "Add to message" puts the picture in the message box, with its numbers and boxes
+on it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it. The arrows go
+through the pictures of a report, or of a step.
 
 A picture in a tab stays in its tab, beside your other tabs, and the notes go to the chat that you
 see beside it, or else to the first chat of the workspace. Notes that you did not send come back
@@ -181,11 +184,43 @@ cannot show opens in a sheet.
 on screen does not count as read. Once nothing waits in the inbox, a session that works is blue
 again in the sidebar.
 
-Answer whenever you like: the agent goes on with what does not depend on your answer, and gets it in
-the turn that runs. A question still open when the turn ends stands under the last reply, with all
-that it needs to be answered. Press its title to fold it.
+Answer whenever you like: the agent goes on with what does not depend on your answer. A question
+still open when the turn ends stands under the last reply, with all that it needs to be answered.
+Press its title to fold it.
+
+**Your answers wait in the message box, as comments do**, so you can answer several questions and
+send them at once. "Answer", or Enter in its field, puts one there and brings you to the next
+question. They leave with your next message, which can have words and comments of its own. "Send",
+or Cmd+Enter in the field, sends it all at once. Until then, the pencil under the question changes
+the answer, and the cross in the message box takes it out. The session stays orange, with "Answered,
+not sent" once no question is left.
+
+<img src="images/paseo/answers.webp" alt="Two answers in the message box, each under its question, and the next question above them" width="420">
 
 <img src="images/paseo/question.webp" alt="A question with its context, and its answers with what speaks for and against each" width="420">
+
+## Decided for you
+
+An agent that works for hours takes choices alone. It records the ones that you could reasonably
+want otherwise, such as a default, a name that will stay, a new dependency, or something that it
+left out. Each one says what was chosen, why, and what else was possible.
+
+**Comment on a choice as on a paragraph of a reply**: click it, or drag over some of its words, and
+write. The comment waits in the message box with the choice that it is about, and leaves with your
+next message. The keys are the same, ⇧⌘L and the arrows too. On a phone, tap a choice, then
+"Comment". Say nothing, and the choice stands.
+
+A choice is found in three places:
+
+- **In the chat**, where the agent recorded it. Once the turn ends, Paseo folds it with the other
+  steps of the turn.
+- **Over the message box**, behind "3 decided". Press it for the whole list, the newest first.
+- **In the overview**, under "Decided for you": the four newest and the ones with a comment that you
+  have not sent. The others are behind "Earlier".
+
+It calls for nothing: no notification, no dot, no colour, and the session's state does not change.
+An agent that changes a choice puts the new one in the place of the old one, and your comments stay
+under it. A session keeps its last 100.
 
 ## The overview
 
@@ -193,7 +228,8 @@ that it needs to be answered. Press its title to fold it.
 behind the row's "…" does the same, and on a phone, hold the row.
 
 The overview is a tab of the session, and opens first for a feature, a release, a build, a report, a
-fix, or a job. The tasks come first, under the title, then what fits the kind:
+fix, or a job. Its card names the project, the branch, and the branch's pull request: press the pull
+request to open it on GitHub. The tasks come first, under the title, then what fits the kind:
 
 - **A feature**: one card for each step, with the files and pictures that it made above, and its
   subagents under it. It finds the files of `specs/<branch>/` by itself.
@@ -222,7 +258,7 @@ In Paseo's app on a phone, a theme is its colours alone. In a browser on the pho
 
 ## What agents are told
 
-The plugin gives four tools to every agent that Paseo starts, with a few lines on when to use them.
+The plugin gives five tools to every agent that Paseo starts, with a few lines on when to use them.
 They write only what you see in these views, and run without asking you:
 
 | Tool                     | What it does                                                     |
@@ -231,6 +267,7 @@ They write only what you see in these views, and run without asking you:
 | `send_user_message`      | puts an answer, a finding, or a checkpoint in the inbox          |
 | `ask_user_question`      | asks a question without stopping the turn                        |
 | `close_user_question`    | takes back a question that was answered elsewhere                |
+| `record_decision`        | lists a choice made without asking you, with why                 |
 
 It was tried with Claude Code. An agent that never calls them still has a row, with Paseo's title
 and its state.
@@ -270,7 +307,7 @@ shows it. The plugin reads, up to 500 files and four levels deep:
 ## What it keeps
 
 All that the plugin keeps is on Paseo's own sessions, on your machine: progress, messages, answers,
-and comments. It goes with its session, and nothing is sent anywhere else. The drafts of sessions
-that you did not send are the one exception: they are in Paseo's app, on the device. What a script
-says goes through a folder of the system's temporary folder, which only your account can open. What
-decides something is still written in the feature's files, in git, by the agent.
+choices, and comments. It goes with its session, and nothing is sent anywhere else. The drafts of
+sessions that you did not send are the one exception: they are in Paseo's app, on the device. What a
+script says goes through a folder of the system's temporary folder, which only your account can
+open. What decides something is still written in the feature's files, in git, by the agent.

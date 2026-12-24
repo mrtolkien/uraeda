@@ -1,12 +1,12 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { ASK_TOOL, CLOSE_TOOL, MESSAGE_TOOL } from "../shared/inbox.ts";
+import { ASK_TOOL, CLOSE_TOOL, DECIDE_TOOL, MESSAGE_TOOL } from "../shared/inbox.ts";
 import { TOOL } from "../shared/progress.ts";
 
-/** Paseo's own server carries the tools of every plugin: only these four are let through. */
+/** Paseo's own server carries the tools of every plugin: only these five are let through. */
 const SERVER = "paseo";
-const OWN = [TOOL, MESSAGE_TOOL, ASK_TOOL, CLOSE_TOOL];
+const OWN = [TOOL, MESSAGE_TOOL, ASK_TOOL, CLOSE_TOOL, DECIDE_TOOL];
 
-/** They only write what the user reads in the inbox, the sidebar, and the overview. */
+/** They only write what the user reads in the inbox, the sidebar, the overview, and the chat. */
 export function allowOwnTools(server: PluginServerContext) {
   server.addHook("agent.create.before", async ({ request }) => {
     const { toolPolicy } = request.config;

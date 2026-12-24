@@ -14,6 +14,7 @@ import { SessionCard } from "./card.tsx";
 import { Canvas, fitsFlat } from "./canvas.tsx";
 import { Heading } from "./heading.tsx";
 import { useInbox } from "./inbox.ts";
+import { DecisionsPart } from "./decisions.tsx";
 import { allOver, KIND, kindOf, over, partsTitle } from "./kinds.ts";
 import { Library } from "./library.tsx";
 import { cardColor, dotColor, pageColor, type Theme, thin, type } from "./look.ts";
@@ -107,7 +108,14 @@ export function Overview({
       <View style={{ width: "100%", maxWidth: flat ? 1480 : 720, gap: 30, opacity: width ? 1 : 0 }}>
         <View style={{ flexDirection: beside ? "row" : "column", gap: beside ? 32 : 30 }}>
           <View style={{ ...side, gap: 12 }}>
-            <SessionCard agent={agent} asks={asks} place={place} theme={theme} compact={compact} />
+            <SessionCard
+              agent={agent}
+              asks={asks}
+              place={place}
+              theme={theme}
+              compact={compact}
+              links={{ navigation, workspaceId }}
+            />
             <TasksCard progress={progress} theme={theme} />
           </View>
           {inbox.length ? (
@@ -129,6 +137,7 @@ export function Overview({
         ) : null}
         {report ? <MinutePart agentId={agentId} source={report} theme={theme} /> : null}
         {first || parts.length ? null : way}
+        <DecisionsPart {...props} />
         <View style={{ maxWidth: 720 }}>
           <Library {...props} workspaceId={workspaceId} navigation={navigation} />
         </View>

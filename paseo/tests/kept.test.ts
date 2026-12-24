@@ -134,6 +134,9 @@ test("an answer picked and not sent is there again, and gone once sent", async (
   await change(send, id, "answer", ["q", "B. Tuesday", at]);
   const { drafts, answers } = readRead(stored());
   assert.deepEqual([drafts, answers.q?.answer], [undefined, "B. Tuesday"]);
+  // Its message failed: the question waits again.
+  await change(send, id, "answer", ["q", null, ""]);
+  assert.deepEqual(readRead(stored()).answers, {});
 });
 
 test("an answer that cannot be read leaves the others", () => {

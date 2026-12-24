@@ -4,7 +4,14 @@ import { allowOwnTools } from "./server/allow.ts";
 import { guardArchive } from "./server/archive.ts";
 import { markFeatures } from "./server/feature.ts";
 import { answerFiles } from "./server/files.ts";
-import { askTool, closeTool, INBOX_INSTRUCTIONS, messageTool } from "./server/inbox.ts";
+import {
+  askTool,
+  closeTool,
+  decideTool,
+  DECISION_INSTRUCTIONS,
+  INBOX_INSTRUCTIONS,
+  messageTool,
+} from "./server/inbox.ts";
 import { answerMentions } from "./server/mention.ts";
 import { localNotes } from "./server/notes.ts";
 import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress.ts";
@@ -52,13 +59,14 @@ export default function contribute(server: PluginServerContext) {
       scripts.command,
       appendSystemPrompt ? localNotes(request.cwd) : [],
     ]);
-    const instructions = [...(tools ? [PROGRESS_INSTRUCTIONS, INBOX_INSTRUCTIONS] : []), ...notes];
+    const own = [PROGRESS_INSTRUCTIONS, INBOX_INSTRUCTIONS, DECISION_INSTRUCTIONS];
+    const instructions = [...(tools ? own : []), ...notes];
     return {
       ...request,
       ...(tools
         ? {
             env: { ...request.env, ...(command ? { [COMMAND]: command } : {}) },
-            tools: [...request.tools, progressTool, messageTool, askTool, closeTool],
+            tools: [...request.tools, progressTool, messageTool, askTool, closeTool, decideTool],
           }
         : {}),
       ...(appendSystemPrompt
