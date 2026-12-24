@@ -1,5 +1,5 @@
 import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   Keyboard,
   type NativeSyntheticEvent,
@@ -75,10 +75,43 @@ export const commentKeys =
     act();
   };
 
+/** When a keyboard that says nothing is taken as gone: it closes in half of this. */
+const GONE = 1000;
+let leaving = false;
+const watchers = new Set<() => void>();
+const setLeaving = (next: boolean) => {
+  leaving = next;
+  for (const changed of watchers) changed();
+};
+
 /** Before a field goes away: the phone's app gives the keyboard to the next field otherwise. */
 export function hideKeyboard() {
-  if (Platform.OS !== "web") Keyboard.dismiss();
+  if (Platform.OS === "web") return;
+  if (Keyboard.isVisible() && !leaving) {
+    setLeaving(true);
+    const over = () => {
+      clearTimeout(timer);
+      hidden.remove();
+      setLeaving(false);
+    };
+    const hidden = Keyboard.addListener("keyboardDidHide", over);
+    const timer = setTimeout(over, GONE);
+  }
+  Keyboard.dismiss();
 }
+
+/**
+ * True while the keyboard of the phone's app closes. A message box whose height changes at that time
+ * stays where the keyboard held it, over the chat: what changes it waits for the end.
+ */
+export const useKeyboardLeaving = () =>
+  useSyncExternalStore(
+    (changed) => {
+      watchers.add(changed);
+      return () => watchers.delete(changed);
+    },
+    () => leaving,
+  );
 
 /** How long a sheet of the phone's app takes to open. */
 const OPENED = 400;

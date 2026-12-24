@@ -12,6 +12,7 @@ import { OpenAtReply } from "./client/open-at-reply.tsx";
 import { Overview, ProgressPill } from "./client/overview.tsx";
 import { PALETTES } from "./client/palettes.ts";
 import { holdPages, PROJECT, SIDEBAR_VIEW } from "./client/pages.ts";
+import { mendPaste } from "./client/paste.ts";
 import { ProjectPage } from "./client/project.tsx";
 import { Reply, replySchema } from "./client/reply.tsx";
 import { SentComments } from "./client/sent.tsx";
@@ -117,6 +118,7 @@ export default function contribute(client: PluginClientContext) {
   const stops = [
     addMentions(client),
     nameImages(),
+    mendPaste(),
     watchChoice(),
     watchHands(),
     hideChips(),

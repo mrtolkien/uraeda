@@ -20,7 +20,14 @@ import {
 import { plain, plainLines } from "./blocks.ts";
 import { sendWith, takeSend } from "./choice.ts";
 import { nounOf, useComments } from "./comments.ts";
-import { Button, commentKeys, Growing, hideKeyboard, IconButton } from "./controls.tsx";
+import {
+  Button,
+  commentKeys,
+  Growing,
+  hideKeyboard,
+  IconButton,
+  useKeyboardLeaving,
+} from "./controls.tsx";
 import { finderOf } from "./find-card.ts";
 import { Heading } from "./heading.tsx";
 import { flush } from "./kept.ts";
@@ -221,13 +228,14 @@ export function CommentChips({
   });
 
   const crossed = useChipPresses(last, openPopover);
+  const leaving = useKeyboardLeaving();
 
   useEffect(() => {
     if (arrival.current && arrival.current.before !== prompted) arrival.current.add();
   }, [prompted]);
 
   useEffect(() => {
-    if (!composer || !hostId) return;
+    if (!composer || !hostId || leaving) return;
     const chips = new Map(ownIn(composer).map((item) => [item.id, item]));
     const waiting = waitingOf(comments);
     const gone = waiting.filter((comment) => had.current.has(comment.id) && !chips.has(comment.id));
@@ -296,7 +304,7 @@ export function CommentChips({
     }
     fill(composer, waiting, { agentId, hostId, screen });
     goAlong(composer, chips, waiting, agentId);
-  }, [agentId, comments, composer, hostId, keep, paseo, prompted, screen, act, left]);
+  }, [agentId, comments, composer, hostId, keep, leaving, paseo, prompted, screen, act, left]);
   if (!followsPage || !waitingOf(comments).length) return null;
   return <Quotes agentId={agentId} theme={theme} compact={layout.compact} />;
 }
