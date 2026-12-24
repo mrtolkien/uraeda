@@ -5,7 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import type { Part } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { lasted } from "./kinds.ts";
-import { dotColor, inkColor, type Press, size, thin, type Theme, type } from "./look.ts";
+import { failedInk, dotColor, inkColor, type Press, size, thin, type Theme, type } from "./look.ts";
 import { openAddress } from "./links.ts";
 import { Marks } from "./marks.tsx";
 import { isAddress } from "./named.ts";
@@ -108,7 +108,7 @@ export function PartLights({
               style={{
                 color:
                   state === "failed"
-                    ? inkColor(theme, "failed")
+                    ? failedInk(theme)
                     : state === "working"
                       ? colors.foreground
                       : colors.foregroundMuted,
@@ -126,7 +126,7 @@ export function PartLights({
         <Text
           key={name}
           numberOfLines={2}
-          style={{ color: inkColor(theme, "failed"), fontSize, lineHeight: 15 }}
+          style={{ color: failedInk(theme), fontSize, lineHeight: 15 }}
         >
           {failed.length > 1 ? `${name}: ` : ""}
           {unmarked(now)}

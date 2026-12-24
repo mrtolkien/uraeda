@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { unmarked } from "./blocks.ts";
 import { Button } from "./controls.tsx";
 import type { Draft } from "./drafts.ts";
+import { LIFT } from "./glass.ts";
 import { SideButton } from "./lines.tsx";
 import { thin } from "./look.ts";
 import { BOX, Name, Under } from "./row.tsx";
@@ -45,7 +46,7 @@ export function DraftRow({
         onLongPress={compact ? ask : undefined}
         style={{
           ...BOX,
-          backgroundColor: thin(colors.foreground, active ? 0.09 : over ? 0.05 : 0),
+          backgroundColor: thin(colors.foreground, active ? LIFT.open : over ? LIFT.over : 0),
         }}
       >
         <View style={{ width: 16, alignItems: "center", paddingTop: 3 }}>

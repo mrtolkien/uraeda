@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Platform, type PressableStateCallbackType } from "react-native";
-import { channels, contrast, thin } from "./color.ts";
-import { CARD } from "./glass.ts";
+import { channels, contrast, over, thin } from "./color.ts";
+import { CARD, FAINT, PALER } from "./glass.ts";
 import { fontOf, LATTE, MOCHA, type Palette, PALETTES } from "./palettes.ts";
 import type { State } from "./state.ts";
 
@@ -66,6 +66,13 @@ export function inkColor(theme: Theme, state: State): string {
   return from ? `rgb(${from.map((part) => Math.round(part * 0.66)).join(", ")})` : color;
 }
 
+/** The words of a part that failed. They are small, and can lie on a card: on a dark theme they are paler. */
+export function failedInk(theme: Theme): string {
+  const from = isDark(theme) && channels(dotColor(theme, "failed"));
+  if (!from) return inkColor(theme, "failed");
+  return `rgb(${over([255, 255, 255], PALER, from).map(Math.round).join(", ")})`;
+}
+
 /**
  * The accent for words, icons, and lines. Paseo's dark themes have one dark enough to carry white
  * text: it is taken towards the colour of the text until it can be read.
@@ -87,6 +94,22 @@ export const hushed = ({ colors, ...theme }: Theme): Theme => ({
   ...theme,
   colors: { ...colors, foreground: colors.foregroundMuted },
 });
+
+/**
+ * The theme for the line under a title that is itself muted: a size smaller, and fainter at rest on
+ * a dark theme. On a lighter ground, small words in a fainter grey cannot be read.
+ */
+export function under(theme: Theme, rests: boolean): Theme {
+  const { foregroundMuted } = theme.colors;
+  return {
+    ...theme,
+    fontSize: theme.fontSize && { ...theme.fontSize, sm: size(theme).small - 1 },
+    colors: {
+      ...theme.colors,
+      foregroundMuted: isDark(theme) && rests ? thin(foregroundMuted, FAINT) : foregroundMuted,
+    },
+  };
+}
 
 export const size = (theme: Theme) => ({
   small: theme.fontSize?.sm ?? 12,
