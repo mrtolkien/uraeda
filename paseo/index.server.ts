@@ -4,6 +4,7 @@ import { allowOwnTools } from "./server/allow.ts";
 import { markFeatures } from "./server/feature.ts";
 import { answerFiles } from "./server/files.ts";
 import { askTool, closeTool, INBOX_INSTRUCTIONS, messageTool } from "./server/inbox.ts";
+import { localNotes } from "./server/notes.ts";
 import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress.ts";
 import { answerProjects } from "./server/project.ts";
 import { answerReading } from "./server/reading.ts";
@@ -39,21 +40,23 @@ export default function contribute(server: PluginServerContext) {
   const stopRecording = recordSubagents(server);
   const scripts = followScripts();
   server.addHook("agent.open.before", async ({ request }) => {
+    if (request.background) return;
     const { tools, appendSystemPrompt } = request.capabilities;
-    if (request.background || !tools) return;
-    const command = await scripts.command;
+    const [command, notes] = await Promise.all([
+      scripts.command,
+      appendSystemPrompt ? localNotes(request.cwd) : [],
+    ]);
+    const instructions = [...(tools ? [PROGRESS_INSTRUCTIONS, INBOX_INSTRUCTIONS] : []), ...notes];
     return {
       ...request,
-      env: { ...request.env, ...(command ? { [COMMAND]: command } : {}) },
-      tools: [...request.tools, progressTool, messageTool, askTool, closeTool],
-      ...(appendSystemPrompt
+      ...(tools
         ? {
-            appendSystemPrompt: [
-              ...(request.appendSystemPrompt ?? []),
-              PROGRESS_INSTRUCTIONS,
-              INBOX_INSTRUCTIONS,
-            ],
+            env: { ...request.env, ...(command ? { [COMMAND]: command } : {}) },
+            tools: [...request.tools, progressTool, messageTool, askTool, closeTool],
           }
+        : {}),
+      ...(appendSystemPrompt
+        ? { appendSystemPrompt: [...(request.appendSystemPrompt ?? []), ...instructions] }
         : {}),
     };
   });

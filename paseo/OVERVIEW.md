@@ -33,15 +33,17 @@ that does not call the tools shows its title and its state alone.
 - The overview shows a feature step by step, with its files, pictures, and subagents. Features come
   from a [Uraeda](https://github.com/mrtolkien/uraeda) `specs/` folder, or from what the agent says.
 - Mermaid blocks are drawn as diagrams.
+- A session starts with the `AGENTS.local.md` of its repository, in a worktree too.
 - A script can show its progress with the command in `URAEDA_PROGRESS`.
 
 ## Data and permissions
 
 The plugin keeps its data on Paseo's sessions, on your machine. It sends nothing to any service of
-its own. It reads files of the session's folder, the folder of a report that an agent names, and the
-end of Claude Code's own logs, for when a subagent ended. It shows a picture outside the feature's
-folder only when the agent named it. It runs `git` to find the session's branch and, when the
-pointer rests on the link of a GitHub pull request, `gh` to read its title, if you have it.
+its own. It reads files of the session's folder, the `AGENTS.local.md` of its main checkout, the
+folder of a report that an agent names, and the end of Claude Code's own logs, for when a subagent
+ended. It shows a picture outside the feature's folder only when the agent named it. It runs `git`
+to find the session's branch and, when the pointer rests on the link of a GitHub pull request, `gh`
+to read its title, if you have it.
 
 It writes one folder in the system's temporary folder, which only your account can open: the command
 for scripts, and what they said. The permission to run its four tools is saved with each session

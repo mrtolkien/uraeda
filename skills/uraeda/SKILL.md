@@ -83,8 +83,8 @@ Every step applies five habits:
   how long it takes, and what needs their attention.
 - **Human gate**: where only the human can move the work on: a proposal to write, a round to answer,
   views to look at, a spec or a plan to review, a pull request to merge.
-- **Session host**: what runs the agents' sessions, each in a feature's worktree: T3 Code, Orca, or
-  a terminal. See [Sessions](#sessions-and-picks).
+- **Session host**: what runs the agents' sessions, each in a feature's worktree: Paseo, Orca, or a
+  terminal. See [Sessions](#sessions-and-picks).
 - **Pick**: what a step runs on: an agent, a model, and an effort.
 
 ## The `specs/` folder
