@@ -5,8 +5,9 @@ import { Image, Modal as Plain, Platform, Text, View } from "react-native";
 import { Button, commentKeys, Growing, IconButton } from "./controls.tsx";
 import { accentInk, inkColor, MONO, size, type Theme, type } from "./look.ts";
 import {
+  type Area,
+  areaOf,
   cardAt,
-  inside,
   lineOf,
   type Noted,
   notesIn,
@@ -145,10 +146,17 @@ export function Annotator({ agentId, theme, layout }: PluginComposerPillItemProp
 
 const written = (pins: readonly Pin[]) => pins.filter(({ words }) => words.trim());
 
+interface Drag {
+  from: Point;
+  /** The box, once it went far enough to be one. */
+  area: Area | null;
+}
+
 /** The notes, and the one whose field is open. One without words goes when its field closes. */
 function usePins(start: readonly Pin[]) {
   const [pins, setPins] = useState(start);
   const [open, setOpen] = useState<number | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
   const next = useRef(Math.max(0, ...start.map(({ id }) => id)) + 1);
   const only = (id: number | null) => {
     setPins((all) => all.filter((pin) => pin.id === id || pin.words.trim()));
@@ -161,7 +169,10 @@ function usePins(start: readonly Pin[]) {
     /** Opens the field of a note that is there. */
     edit: only,
     close: () => only(null),
-    add(at: Point) {
+    /** What the pointer that is down marks so far. */
+    drag,
+    setDrag,
+    add(at: Area) {
       const id = next.current++;
       only(id);
       setPins((all) => [...all, { ...at, id, words: "" }]);
@@ -256,11 +267,16 @@ function Editor({
     toPage(page.current);
     notes.close();
   };
+  const back = () => {
+    if (notes.drag) notes.setDrag(null);
+    else if (notes.open === null) leave();
+    else keep();
+  };
   // On a wide page, Paseo's dialog takes Esc: see `Over`.
-  useKeys(page, notes.open, { send, leave: compact ? leave : null });
+  useKeys(page, notes.open, { send, leave: compact ? back : null });
   return (
     // Paseo's dialog takes Esc before the field of a note can.
-    <Over compact={compact} leave={notes.open === null ? leave : keep}>
+    <Over compact={compact} leave={back}>
       <View ref={page} style={{ backgroundColor: theme.colors.surface0 }}>
         <Bar
           theme={theme}
@@ -288,7 +304,7 @@ function Editor({
   );
 }
 
-const HOW = () => `${hasKeyboard() ? "Click" : "Tap"} a place to write a note there`;
+const HOW = () => `${hasKeyboard() ? "Click" : "Tap"} a place or drag a box to write a note`;
 
 /**
  * Over all of Paseo, with the keys. On a narrow page, Paseo's dialog is a sheet that a drag moves,
@@ -350,7 +366,8 @@ function Bar({
   return (
     <View
       style={{
-        minHeight: 52,
+        // On a narrow page it has the room of two lines, so that the picture stays when they go.
+        minHeight: compact ? 56 : 52,
         paddingVertical: 6,
         flexDirection: "row",
         alignItems: "center",
@@ -405,6 +422,8 @@ function Bar({
 
 /** The least size of a number on the screen, where a large picture is shown small. */
 const LEAST = 11;
+/** How far a drag goes on the screen before it is a box: a finger that taps moves a little. */
+const DRAG = 8;
 const CARD = 300;
 
 /** The picture as large as the room allows, its numbers, and the note that is open or under the pointer. */
@@ -428,7 +447,11 @@ function Sheet({
   const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
   const [over, setOver] = useState<number | null>(null);
   const { width, height } = picture;
-  const { pins, open } = notes;
+  const { open, drag } = notes;
+  // A note without words goes when the next one is made, so the number of the box counts none.
+  const pins = drag?.area
+    ? [...written(notes.pins), { ...drag.area, id: 0, words: "" }]
+    : notes.pins;
   const pad = compact ? 12 : 28;
   // A small picture is shown larger, and never so large that it is a blur.
   const fits = Math.min((room.width - pad * 2) / width, (room.height - pad * 2) / height, 2);
@@ -436,13 +459,13 @@ function Sheet({
   // On a narrow page, the keyboard covers the lower half.
   const top = compact ? pad : (room.height - height * scale) / 2;
   const radius = Math.max(radiusFor(picture), LEAST / (scale || 1));
-  const shown = pins.findIndex(({ id }) => id === (open ?? over));
+  const shown = drag?.area ? -1 : pins.findIndex(({ id }) => id === (open ?? over));
   const pin = pins[shown];
   const card = Math.min(CARD, room.width - 16);
-  const placed = pin && {
-    x: (room.width - width * scale) / 2 + pin.x * scale,
-    y: top + pin.y * scale,
-  };
+  const inRoom = ({ x, y }: Point) => ({
+    x: (room.width - width * scale) / 2 + x * scale,
+    y: top + y * scale,
+  });
   return (
     <View
       onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout)}
@@ -455,9 +478,11 @@ function Sheet({
           pointer={over !== null}
           under={(point) => pinAt(pins, point, picture, radius)?.id ?? null}
           hover={setOver}
-          press={(point, id) => {
+          drag={drag}
+          setDrag={notes.setDrag}
+          press={(area, id) => {
             setOver(null);
-            if (id === null) notes.add(point);
+            if (id === null) notes.add(area);
             else notes.edit(id);
           }}
           edge={theme.colors.border}
@@ -471,13 +496,18 @@ function Sheet({
           />
         </Shot>
       ) : null}
-      {pin && placed ? (
+      {pin ? (
         <Card
           key={pin.id}
           pin={pin}
           number={first + shown}
           open={open === pin.id}
-          at={cardAt(placed, room, card, radius * 2 * scale)}
+          at={cardAt(
+            { ...inRoom(pin), far: pin.far && inRoom(pin.far) },
+            room,
+            card,
+            radius * 2 * scale,
+          )}
           width={card}
           change={(words) => notes.write(pin.id, words)}
           remove={() => notes.remove(pin.id)}
@@ -491,13 +521,15 @@ function Sheet({
   );
 }
 
-/** The picture itself: a press is at a place of it, or on a number. */
+/** The picture itself: a press is at a place of it, or on a number, and a drag marks a box. */
 function Shot({
   picture,
   scale,
   pointer,
   under,
   hover,
+  drag,
+  setDrag,
   press,
   edge,
   children,
@@ -508,37 +540,45 @@ function Shot({
   pointer: boolean;
   under(point: Point): number | null;
   hover(id: number | null): void;
-  press(point: Point, id: number | null): void;
+  drag: Drag | null;
+  setDrag(drag: Drag | null): void;
+  press(area: Area, id: number | null): void;
   /** The colour of its edge: a white picture is seen on a white page. */
   edge: string;
   children: React.ReactNode;
 }) {
   const view = useRef<View>(null);
-  const held = useRef(false);
   const at = (event: unknown) => pointOn(view.current, event, picture);
+  const marked = (from: Point, event: unknown) => areaOf(from, at(event), picture, DRAG / scale);
   return (
     <View
       ref={view}
       accessibilityLabel="The picture"
       onPointerDown={({ nativeEvent }) => {
-        if ((nativeEvent as { button?: number }).button) return;
+        const { button, isPrimary } = nativeEvent as { button?: number; isPrimary?: boolean };
+        // A second finger marks nothing.
+        if (button || !isPrimary) return;
         holdPointer(view.current, nativeEvent);
-        held.current = true;
+        setDrag({ from: at(nativeEvent), area: null });
       }}
       onPointerMove={({ nativeEvent }) => {
-        const { pointerType } = nativeEvent as { pointerType?: string };
-        if (pointerType === "mouse") hover(under(at(nativeEvent)));
+        const { pointerType, isPrimary } = nativeEvent as {
+          pointerType?: string;
+          isPrimary?: boolean;
+        };
+        if (drag && isPrimary) {
+          const area = marked(drag.from, nativeEvent);
+          setDrag({ from: drag.from, area: area.far ? area : null });
+        } else if (pointerType === "mouse") hover(under(at(nativeEvent)));
       }}
       onPointerLeave={() => hover(null)}
       onPointerUp={({ nativeEvent }) => {
-        if (!held.current) return;
-        held.current = false;
-        const point = at(nativeEvent);
-        press(inside(point, picture), under(point));
+        if (!drag || !(nativeEvent as { isPrimary?: boolean }).isPrimary) return;
+        setDrag(null);
+        const area = marked(drag.from, nativeEvent);
+        press(area, area.far ? null : under(at(nativeEvent)));
       }}
-      onPointerCancel={() => {
-        held.current = false;
-      }}
+      onPointerCancel={() => setDrag(null)}
       style={{
         width: picture.width * scale,
         height: picture.height * scale,
@@ -627,7 +667,7 @@ function Card({
             fontSize: size(theme).small,
           }}
         >
-          {`x ${pin.x}  y ${pin.y}`}
+          {pin.far ? `x ${pin.x}–${pin.far.x}  y ${pin.y}–${pin.far.y}` : `x ${pin.x}  y ${pin.y}`}
         </Text>
         {open ? (
           <IconButton

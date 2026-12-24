@@ -5,6 +5,7 @@ import {
   nameOf,
   notesText,
   pinsIn,
+  type Area,
   type Point,
   radiusFor,
   type Size,
@@ -16,6 +17,9 @@ import { onlyComments, pressSend } from "./web-dock.ts";
 /** What this file uses of the page beside what `web.ts` does. */
 interface Brush {
   fillStyle: string;
+  strokeStyle: string;
+  lineWidth: number;
+  lineJoin: string;
   font: string;
   textAlign: string;
   textBaseline: string;
@@ -23,6 +27,7 @@ interface Brush {
   lineTo(x: number, y: number): void;
   arc(x: number, y: number, radius: number, from: number, to: number): void;
   fill(): void;
+  strokeRect(x: number, y: number, width: number, height: number): void;
   fillText(words: string, x: number, y: number): void;
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   drawImage(image: object, x: number, y: number, width: number, height: number): void;
@@ -252,14 +257,34 @@ function drop(brush: Brush, { x, y, to }: Badge, radius: number, color: string) 
   brush.fill();
 }
 
+/** The line of a box, in two colours as the numbers are. It is whole at the edge of the picture. */
+function frame(brush: Brush, { x, y, far }: Area, size: Size, radius: number) {
+  if (!far) return;
+  const half = radius * 0.1;
+  const across = (value: number) => Math.min(Math.max(value, half), size.width - half);
+  const down = (value: number) => Math.min(Math.max(value, half), size.height - half);
+  const [left, top] = [across(x), down(y)];
+  brush.lineJoin = "round";
+  for (const [color, wide] of [
+    [EDGE, 0.42],
+    [INK, 0.2],
+  ] as const) {
+    brush.strokeStyle = color;
+    brush.lineWidth = radius * wide;
+    brush.strokeRect(left, top, across(far.x) - left, down(far.y) - top);
+  }
+}
+
 interface Numbers {
-  pins: readonly Point[];
+  pins: readonly Area[];
   /** The number of the first one. */
   first: number;
   radius: number;
 }
 /** The same numbers on the screen and in the picture that is sent. */
 function paint(brush: Brush, size: Size, { pins, first, radius }: Numbers) {
+  // A box covers no number.
+  for (const pin of pins) frame(brush, pin, size, radius);
   pins.forEach((pin, index) => {
     const badge = badgeAt(pin, size, radius);
     const words = String(first + index);
@@ -294,7 +319,7 @@ export function Drawn({ picture, width, ...numbers }: Numbers & { picture: Size;
 /** The picture at its own size, with its numbers in it. */
 export async function withPins(
   picture: Picture,
-  pins: readonly Point[],
+  pins: readonly Area[],
   first: number,
 ): Promise<Blob> {
   const canvas = web!.document.createElement("canvas");
