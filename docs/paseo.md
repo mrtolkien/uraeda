@@ -33,6 +33,9 @@ what the session is for and what it does now, with its task while it builds.
   done, so it is green. The agent says which it is, and one that says nothing is green.
 - **The counts at the top open the next session** of that state at each press.
 - **A release shows its platforms** until all are out, with the reason under them when one fails.
+- **A row ends with the pull request of its branch**, such as `#136`, until it is merged or closed.
+  Its icon changes, and turns red, when a check failed or when it conflicts with its base branch.
+  Paseo asks GitHub with your `gh`: the mark changes when its own "View PR" does.
 - **Reports and jobs that are done fold into one line** per project. One that needs you leaves it.
 
 **A session moves by itself** to the bottom when it starts to work, and back to its project when it
@@ -225,7 +228,8 @@ under it. A session keeps its last 100.
 behind the row's "…" does the same, and on a phone, hold the row.
 
 The overview is a tab of the session, and opens first for a feature, a release, a build, a report, a
-fix, or a job. The tasks come first, under the title, then what fits the kind:
+fix, or a job. Its card names the project, the branch, and the branch's pull request: press the pull
+request to open it on GitHub. The tasks come first, under the title, then what fits the kind:
 
 - **A feature**: one card for each step, with the files and pictures that it made above, and its
   subagents under it. It finds the files of `specs/<branch>/` by itself.

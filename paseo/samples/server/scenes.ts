@@ -28,6 +28,8 @@ export interface Scene {
   }[];
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
+  /** The open pull request of its branch, or a merged one, as the sandbox's `gh` answers it. */
+  pull?: { number: number; checks?: "failure" | "pending"; conflicts?: true; merged?: true };
   /** The human was done with it so many hours ago. */
   settledHoursAgo?: number;
   subagents?: {
@@ -413,13 +415,15 @@ export const SCENES: Scene[] = [
   },
   {
     project: "todo-app",
+    branch: "fix/widget-names",
+    pull: { number: 52, checks: "failure" },
     prompt: "A report came in: .reports/widget",
     replies: ["The names now take two lines in the widget. Pull request 52 is ready."],
     end: "completed",
     progress: {
       kind: "feedback",
       title: "Long names are cut in the widget",
-      now: "Fixed, pull request 52",
+      now: "Fixed, a name takes two lines",
       where: "Android",
       severity: "ordinary",
       report: ".reports/widget",
@@ -434,6 +438,8 @@ export const SCENES: Scene[] = [
   },
   {
     project: "todo-app",
+    branch: "change/read-due-dates",
+    pull: { number: 41 },
     prompt: "Read due dates the same way everywhere",
     replies: [DUE],
     decisions: DUE_CHOICES,
@@ -441,7 +447,7 @@ export const SCENES: Scene[] = [
     progress: {
       kind: "change",
       title: "Read due dates by one rule",
-      now: "Pull request 41 is open",
+      now: "One rule for every date",
       stage: "Pull request",
       artifacts: [{ target: "https://github.com/example/todo/pull/41", stage: "Pull request" }],
       said: {
@@ -496,6 +502,7 @@ export const SCENES: Scene[] = [
   {
     project: "todo-app",
     branch: "2027-01-05-sync-two-devices",
+    pull: { number: 44, checks: "pending" },
     prompt: "Build the sync between two devices. And what happens when both are offline?",
     replies: [
       `I read how the list is stored, and I start with the merge. This is what one edit does, from one device to the other:
@@ -619,6 +626,8 @@ The server only passes the changes on. If it is away, both devices keep theirs a
   },
   {
     project: "todo-app",
+    branch: "fix/date-contrast",
+    pull: { number: 49, merged: true },
     prompt: "A report came in: .reports/contrast",
     replies: ["The grey of the dates was too light. Pull request 49 is merged."],
     end: "completed",
@@ -644,6 +653,8 @@ The server only passes the changes on. If it is away, both devices keep theirs a
   },
   {
     project: "recipes",
+    branch: "show-grams",
+    pull: { number: 24, checks: "failure" },
     prompt: "Show each recipe in grams as well as in cups",
     replies: [
       "A cup of flour and a cup of sugar do not weigh the same: I read the table of weights.",
@@ -668,6 +679,8 @@ The server only passes the changes on. If it is away, both devices keep theirs a
   },
   {
     project: "recipes",
+    branch: "search-by-ingredients",
+    pull: { number: 23, conflicts: true },
     prompt: "Search recipes by what is in the fridge",
     replies: ["The search is ready to try: `just run`, then type two ingredients."],
     end: "completed",

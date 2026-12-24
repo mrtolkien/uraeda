@@ -157,6 +157,11 @@ the last reply.
   on a dark theme fainter. Its platform, its severity, its parts, and its bar stay: "I like stuff
   like this".
 - No row of the sidebar says how long ago something happened: "it's clutter".
+- The pull request of a session's branch is "a small mark on the row and in the overview": an icon
+  and `#136`, in the small code font, at the end of the row's second line. A failed check or a
+  conflict with the base branch changes the icon, in the red of a failure. No word repeats the icon,
+  the mark goes once the pull request is merged or closed, and nothing lists the pull requests
+  apart.
 - A session that is written and not sent has a row, "like a workspace that hasn't started yet, and
   to which I could navigate, and which would stay as-is": its words, its project, and its model come
   back as they were left. An open circle stands where the others have their state, and its name is

@@ -63,7 +63,8 @@ data with the crates. Paseo compiles it from its source: there is no build step,
 - `server/` runs in Paseo: the agents' tools, the record of turns and subagents, and what is read
   from files.
 - `shared/` holds one definition for each kind of data that is stored, and the rules on it.
-- `samples/` is a second plugin, which plays made-up sessions for the sandbox.
+- `samples/` is a second plugin, which plays made-up sessions for the sandbox, with a `gh` of its
+  own that answers for their pull requests.
 
 `just paseo` checks these boundaries too, and says what to do instead. To look at the views, start a
 Paseo of its own with the plugin of your checkout and a session in every state. It needs the `paseo`

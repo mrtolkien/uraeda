@@ -5,6 +5,8 @@
 # - It is apart from the person's Paseo: its home, its projects, and its port are its own, and it
 #   never reads theirs. It needs the `paseo` command, and no account: a provider of
 #   `paseo/samples/` plays the agents.
+# - Its projects look like GitHub's to Paseo, and `paseo/samples/gh.ts` is its `gh`: the pull
+#   requests are made up, and nothing reaches GitHub.
 # - Each start builds the projects and the sessions again. The home keeps who it is, so a browser or
 #   a phone that has opened it finds it again.
 # - The plugin runs from this checkout: `paseo --home <folder>/home plugin reload uraeda` after a
@@ -48,8 +50,10 @@ home=$folder/home
 for kept in server-id daemon-keypair.json push-tokens.json; do
   [ ! -e "$home/$kept" ] || { mkdir -p "$folder/kept" && cp -p "$home/$kept" "$folder/kept/"; }
 done
-rm -rf "$home" "$folder/projects" "$folder/remotes" "$folder/sessions.log"
-mkdir -p "$home" "$folder/projects" "$folder/remotes"
+rm -rf "$home" "$folder/projects" "$folder/remotes" "$folder/bin" "$folder/sessions.log"
+mkdir -p "$home" "$folder/projects" "$folder/remotes" "$folder/bin"
+printf '#!/bin/sh\nexec node "%s" "$@"\n' "$root/paseo/samples/gh.ts" >"$folder/bin/gh"
+chmod +x "$folder/bin/gh"
 [ ! -d "$folder/kept" ] || cp -p "$folder/kept/"* "$home/"
 
 # Each folder of a sample project is a branch: `main`, and the others on top of it.
@@ -68,7 +72,10 @@ for sample in "$root"/paseo/samples/projects/*; do
     git -C "$remote" update-ref refs/heads/main \
       "$(git -C "$remote" commit-tree -p main -m "$title" "$tree")"
   done
-  git -C "$project" remote add origin "$remote"
+  # Paseo reads a GitHub address, and asks `gh` about the branches. Git still reaches the folder.
+  address=https://github.com/example/$(basename "$sample").git
+  git -C "$project" remote add origin "$address"
+  git -C "$project" config "url.$remote.insteadOf" "$address"
   git -C "$project" fetch -q origin
   for branch in "$sample"/2*; do
     [ -d "$branch" ] || continue
@@ -92,7 +99,7 @@ cat >"$home/config.json" <<CONFIG
   "features": { "webUi": { "enabled": true }, "dictation": { "enabled": false } }
 }
 CONFIG
-PASEO_RELAY_ENABLED=false paseo daemon run --home "$home" >"$folder/daemon.log" 2>&1 9>&- &
+PATH="$folder/bin:$PATH" PASEO_RELAY_ENABLED=false paseo daemon run --home "$home" >"$folder/daemon.log" 2>&1 9>&- &
 daemon=$!
 trap 'kill "$daemon" 2>/dev/null; wait "$daemon" 2>/dev/null || true' EXIT
 trap 'exit 0' INT TERM
@@ -120,7 +127,12 @@ node -e '
   });' "$root/paseo/samples/server/scenes.ts" |
   while IFS="|" read -r project branch prompt; do
     where=(--new-workspace local)
-    [ -z "$branch" ] || where=(--new-workspace worktree --worktree-mode checkout-branch --branch "$branch")
+    if [ -n "$branch" ]; then
+      # A branch without files of its own starts where `main` is.
+      git -C "$folder/projects/$project" rev-parse -q --verify "refs/heads/$branch" >/dev/null ||
+        git -C "$folder/projects/$project" branch "$branch" main
+      where=(--new-workspace worktree --worktree-mode checkout-branch --branch "$branch")
+    fi
     (cd "$folder/projects/$project" &&
       ours run --no-wait -q "${where[@]}" --provider stage --label "stage=$prompt" "$prompt" \
         </dev/null >>"$folder/sessions.log" 2>&1) || echo "paseo-sandbox: no session for: $prompt" >&2
