@@ -122,10 +122,10 @@ echo "The first time: allow the plugin, then pick Uraeda in Settings > Sidebar."
 echo "Its folder is $folder. The sessions come one after the other; Ctrl+C stops it."
 node -e '
   import(process.argv[1]).then(({ SCENES }) => {
-    for (const { project, branch = "", prompt } of SCENES.toReversed())
-      console.log([project, branch, prompt].join("|"));
+    for (const { project, branch = "", prompt, attached = "" } of SCENES.toReversed())
+      console.log([project, branch, prompt, attached].join("|"));
   });' "$root/paseo/samples/server/scenes.ts" |
-  while IFS="|" read -r project branch prompt; do
+  while IFS="|" read -r project branch prompt attached; do
     where=(--new-workspace local)
     if [ -n "$branch" ]; then
       # A branch without files of its own starts where `main` is.
@@ -133,6 +133,7 @@ node -e '
         git -C "$folder/projects/$project" branch "$branch" main
       where=(--new-workspace worktree --worktree-mode checkout-branch --branch "$branch")
     fi
+    [ -z "$attached" ] || where+=(--image "$root/paseo/samples/projects/$project/$attached")
     (cd "$folder/projects/$project" &&
       ours run --no-wait -q "${where[@]}" --provider stage --label "stage=$prompt" "$prompt" \
         </dev/null >>"$folder/sessions.log" 2>&1) || echo "paseo-sandbox: no session for: $prompt" >&2

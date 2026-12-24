@@ -16,6 +16,8 @@ import type { PageNode } from "./web.ts";
 export interface Job {
   id: number;
   picture: Picture;
+  /** The bytes that were on the screen: with `had`, `picture` is the one without its numbers. */
+  shown: Blob;
   /** The session whose message box takes it, asked when it goes there. */
   agentId(): string | null;
   /** Its place in the message box, when it is taken from there, and what is written about it. */
@@ -27,6 +29,8 @@ export interface Job {
   had: Made | null;
   /** What is written so far, for a view that is drawn again elsewhere. */
   kept?: readonly Pin[];
+  /** The user wrote or took out a note, and it did not go in the message box yet. */
+  changed?: boolean;
 }
 export interface Made extends Noted {
   picture: Picture;
@@ -69,7 +73,8 @@ export async function jobOf(
   for (const one of made) if (await sameBytes(one.blob, read.blob)) had = one;
   const box = place === null ? null : boxOf(chats.get(agentId() ?? ""));
   const noted = place === null ? null : notesIn(wordsIn(box), place);
-  return { id: ++ids, picture: had?.picture ?? read, agentId, place, noted, marked, had };
+  const picture = had?.picture ?? read;
+  return { id: ++ids, picture, shown: read.blob, agentId, place, noted, marked, had };
 }
 let reveal: (agentId: string) => void = () => {};
 export const revealWith = (how: typeof reveal) => void (reveal = how);

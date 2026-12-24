@@ -36,6 +36,8 @@ that does not call the tools shows its title and its state alone.
 - Every picture that you open, in a chat, a report, or a tab, is ready for notes: click a place, or
   drag a box, and write. The list of notes stands on the right, and the picture goes in your message
   with the x and y of each.
+- From a picture of a chat or of a report, the arrows go to the others, and your notes stay on each.
+  The overview has the chat's pictures in one line.
 - Click a paragraph of a reply, or drag over a few words, to comment on it. The comment waits in the
   message box with the words it is about, and leaves with your next message.
 - The inbox holds messages and questions, with a notification for each. A message stays new until
@@ -57,10 +59,11 @@ The plugin keeps its data on Paseo's sessions, on your machine, and your unsent 
 It sends nothing to any service of its own. It reads files of the session's folder, the
 `AGENTS.local.md` of its main checkout, the folder of a report that an agent names, and the end of
 Claude Code's own logs, for when a subagent ended. It shows a picture outside the feature's folder
-only when the agent named it. It runs `git` to find the session's branch and, when the pointer rests
-on the link of a GitHub pull request, `gh` to read its title, if you have it. The pull request on a
-row and an overview is what Paseo already knows about the workspace: Paseo asks GitHub for it with
-your `gh`, and the plugin makes no request of its own.
+only when the chat holds it: you attached it, a tool showed it, or the agent read, wrote, or named
+it. It runs `git` to find the session's branch and, when the pointer rests on the link of a GitHub
+pull request, `gh` to read its title, if you have it. The pull request on a row and an overview is
+what Paseo already knows about the workspace: Paseo asks GitHub for it with your `gh`, and the
+plugin makes no request of its own.
 
 It writes one folder in the system's temporary folder, which only your account can open: the command
 for scripts, and what they said. The permission to run its four tools is saved with each session

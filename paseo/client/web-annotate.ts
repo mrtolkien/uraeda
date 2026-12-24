@@ -294,6 +294,20 @@ export async function sameBytes(one: Blob, other: Blob): Promise<boolean> {
   return a!.every((byte, at) => byte === b![at]);
 }
 
+/** The place in a chat's pictures of the one on the screen: the sizes tell which to compare. */
+export async function findPicture(
+  shown: Blob,
+  all: readonly { size: number }[],
+  read: (at: number) => Promise<string | null>,
+): Promise<number | null> {
+  for (const [at, { size }] of all.entries()) {
+    if (size !== shown.size) continue;
+    const uri = await read(at);
+    if (uri && (await sameBytes(shown, await (await fetch(uri)).blob()))) return at;
+  }
+  return null;
+}
+
 /** One colour for every number, with a white edge: it is seen on a dark picture and on a light one. */
 const INK = "#e6194b";
 const EDGE = "#ffffff";

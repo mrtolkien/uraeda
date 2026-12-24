@@ -5,7 +5,7 @@ import { Button, IconButton } from "./controls.tsx";
 import { boxFor, type Job, remember } from "./jobs.ts";
 import { inkColor, MONO, size, type Theme, type } from "./look.ts";
 import { AtPlace, howTo, NoteList } from "./note-list.tsx";
-import { lineOf, type Noted, pinsWith } from "./pins.ts";
+import { lineOf, type Noted, type Pin, pinsWith } from "./pins.ts";
 import { Stage, type StageState, useStage } from "./stage.tsx";
 import { usePins, written } from "./use-pins.ts";
 import {
@@ -21,17 +21,24 @@ import {
 } from "./web-annotate.ts";
 import { hasKeyboard } from "./web.ts";
 
-/** ⌘↵ sends, and Esc leaves. The field of a note has its own keys: see `commentKeys`. */
+/** ⌘↵ sends, Esc leaves, and ← → go to another picture. A note's field has its own keys. */
 function useKeys(
   page: React.RefObject<View | null>,
   open: number | null,
   /** `where` it is drawn: another place has another view in it. */
-  { where, send, leave }: { where: Place; send(): void; leave: (() => void) | null },
+  {
+    where,
+    send,
+    leave,
+    go,
+  }: { where: Place; send(): void; leave: (() => void) | null; go: Others["go"] | undefined },
 ) {
   const keys = (event: Keys) => {
     if (event.inField) return;
     if (event.key === "Escape" && leave) leave();
     else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) send();
+    else if (go && !event.metaKey && !event.ctrlKey && event.key === "ArrowLeft") go(-1);
+    else if (go && !event.metaKey && !event.ctrlKey && event.key === "ArrowRight") go(1);
     else return;
     event.take();
   };
@@ -54,16 +61,31 @@ function startOf({ noted, marked, had }: Job): Noted {
   return { pins: [], ...(noted ?? { first: marked + 1, lines: [] }) };
 }
 
-/** The other pictures of the same report. */
+/** The other pictures that the arrows reach: of a chat, or of a report. */
 export interface Others {
   at: number;
   many: number;
   go(by: 1 | -1): void;
+  /** Those that were looked at, in their order, this one among them. */
+  all(): readonly Job[];
+}
+
+/** Puts a picture with its notes in the message box, which it returns. */
+async function attach(job: Job, pins: readonly Pin[]) {
+  const start = startOf(job);
+  const blob = await withPins(job.picture, pins, start.first + start.lines.length);
+  const box = await boxFor(job);
+  const lines = [...start.lines, ...pins.map(lineOf)];
+  await putInBox(box, blob, { size: job.picture, first: start.first, lines }, job.place);
+  const made = { picture: job.picture, blob, pins, first: start.first, lines: start.lines };
+  remember(made);
+  // It is in the box: seen again, it has nothing new until a note changes.
+  Object.assign(job, { had: made, noted: null, kept: pins, changed: false });
+  return box;
 }
 
 /** The notes of a picture, and what puts them in the message box or leaves them. */
-function useNotes(job: Job, done: () => void) {
-  const { picture, place } = job;
+function useNotes(job: Job, others: Others | undefined, done: () => void) {
   const [start] = useState(() => startOf(job));
   const notes = usePins(start.pins, job.kept);
   const first = start.first + start.lines.length;
@@ -75,26 +97,33 @@ function useNotes(job: Job, done: () => void) {
   const pins = written(notes.pins);
   useEffect(() => {
     job.kept = notes.pins;
-  }, [job, notes.pins]);
+    job.changed = notes.changed;
+  }, [job, notes.pins, notes.changed]);
+  /** The other pictures with notes that are not in the message box yet. */
+  const waiting = (others?.all() ?? []).filter(
+    (other) => other !== job && other.changed && written(other.kept ?? []).length,
+  );
   const leave = (to = done) => {
     if (busy) return;
     if (leaving) setLeaving(null);
-    else if (notes.changed && pins.length) setLeaving(() => to);
+    else if ((notes.changed && pins.length) || waiting.length) setLeaving(() => to);
     else to();
   };
   const finish = async (sends: boolean) => {
-    if (busy || !pins.length) return;
+    // They go in the order of the arrows, this one in its place. One with nothing new goes when it
+    // is the only one, to be in the box once more.
+    const all = (others?.all() ?? [job]).filter((each) =>
+      each === job ? pins.length && (job.changed || !waiting.length) : waiting.includes(each),
+    );
+    if (busy || !all.length) return;
     setBusy(true);
     setWrong("");
     try {
-      const blob = await withPins(picture, pins, first);
-      const box = await boxFor(job);
-      const lines = [...start.lines, ...pins.map(lineOf)];
-      await putInBox(box, blob, { size: picture, first: start.first, lines }, place);
-      remember({ picture, blob, pins, first: start.first, lines: start.lines });
+      let box: Awaited<ReturnType<typeof attach>> | null = null;
+      for (const each of all) box = await attach(each, each === job ? pins : written(each.kept!));
       const editor = page.current;
       done();
-      if (sends) await sendAfter(editor, box);
+      if (sends) await sendAfter(editor, box!);
     } catch (error) {
       setWrong(error instanceof Error ? error.message : String(error));
       setBusy(false);
@@ -114,26 +143,20 @@ function useNotes(job: Job, done: () => void) {
   /** A press beside the picture, as in Paseo's own view of one, unless notes would be lost. */
   const beside = () => {
     if (notes.open !== null) keep();
-    else if (!notes.changed || !pins.length) leave();
+    else if ((!notes.changed || !pins.length) && !waiting.length) leave();
   };
   return {
     ...{ page, start, notes, first, busy, wrong, leaving },
+    /** What says that notes wait on more than the picture that is seen. */
+    more: waiting.length ? saysWaiting(waiting.length, notes.changed && pins.length > 0) : "",
     ...{ leave, keep, back, beside, send },
     add: () => void finish(false),
     stay: () => setLeaving(null),
-    empty: !pins.length,
+    empty: !pins.length && !waiting.length,
   };
 }
 
-/** A picture with its notes. `leave` comes once they are in the message box too. */
-export function Editor({
-  job,
-  theme,
-  compact,
-  inTab = false,
-  others,
-  leave: done,
-}: {
+interface Edited {
   job: Job;
   theme: Theme;
   compact: boolean;
@@ -141,64 +164,92 @@ export function Editor({
   inTab?: boolean;
   others?: Others | undefined;
   leave(): void;
-}) {
-  const { picture } = job;
-  const work = useNotes(job, done);
-  const { page, start, notes, first, wrong, leaving, leave, keep, back, send } = work;
-  const stage = useStage(picture, compact ? 12 : 28, compact);
-  const where = inTab ? "tab" : compact ? "narrow" : "wide";
-  // On a wide page, Paseo's dialog takes Esc: see `Over`.
-  useKeys(page, notes.open, { where, send, leave: where === "narrow" ? back : null });
-  const hint = compact && !notes.pins.length ? howTo() : "";
-  const shared = { notes, first, keep, send, theme };
-  const arrows = others && others.many > 1 ? { ...others, go: goWith(others, leave) } : undefined;
+}
+
+/** A picture with its notes. `leave` comes once they are in the message box too. */
+export function Editor(props: Edited) {
+  const back = useRef(() => {});
+  const where = props.inTab ? "tab" : props.compact ? "narrow" : "wide";
+  // What is over the page stays while another picture comes: only what is in it is drawn anew.
   return (
     // Paseo's dialog takes Esc before the field of a note can.
-    <Over where={where} leave={back}>
-      <View ref={page} style={{ backgroundColor: theme.colors.surface0 }}>
-        <Bar
-          theme={theme}
-          compact={compact}
-          stage={stage}
-          others={compact ? undefined : arrows}
-          says={leaving ? "Leave without the notes?" : wrong || hint}
-          failed={Boolean(wrong) && !leaving}
-          leaving={leaving !== null}
-          stay={work.stay}
-          close={leaving ?? (inTab ? undefined : () => leave())}
-          finish={work.add}
-          send={send}
-          empty={work.empty}
-          busy={work.busy}
-        />
-        <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
-          <Stage
-            picture={picture}
-            stage={stage}
-            notes={notes}
-            first={first}
-            beside={inTab ? keep : work.beside}
-            edge={theme.colors.border}
-          >
-            {compact ? <AtPlace {...shared} picture={picture} stage={stage} /> : null}
-          </Stage>
-          {compact ? null : <NoteList {...shared} start={start} />}
-        </View>
-        {compact && arrows ? (
-          <View style={{ alignItems: "center", paddingVertical: 6 }}>
-            <Arrows {...arrows} theme={theme} />
-          </View>
-        ) : null}
-      </View>
+    <Over where={where} leave={() => back.current()}>
+      <Page key={props.job.id} {...props} where={where} back={back} />
     </Over>
   );
 }
 
-/** Another picture leaves the notes of this one. */
-const goWith =
-  ({ go }: Others, leave: (to: () => void) => void): Others["go"] =>
-  (by) =>
-    leave(() => go(by));
+function Page({
+  job,
+  theme,
+  compact,
+  inTab = false,
+  others,
+  leave: done,
+  where,
+  back: backRef,
+}: Edited & { where: Place; back: React.RefObject<() => void> }) {
+  const { picture } = job;
+  const work = useNotes(job, others, done);
+  const { page, start, notes, first, wrong, leaving, leave, keep, back, send } = work;
+  const stage = useStage(picture, compact ? 12 : 28, compact);
+  useEffect(() => {
+    backRef.current = back;
+  });
+  // Not while the pictures go in the box: each is where it was until all of them are there.
+  const arrows =
+    others && others.many > 1
+      ? { ...others, go: (by: 1 | -1) => (work.busy ? undefined : others.go(by)) }
+      : undefined;
+  // On a wide page, Paseo's dialog takes Esc: see `Over`.
+  const esc = where === "narrow" ? back : null;
+  useKeys(page, notes.open, { where, send, leave: esc, go: arrows?.go });
+  const hint = work.more || (compact && !notes.pins.length ? howTo() : "");
+  const shared = { notes, first, keep, send, theme };
+  return (
+    <View ref={page} style={{ backgroundColor: theme.colors.surface0 }}>
+      <Bar
+        theme={theme}
+        compact={compact}
+        stage={stage}
+        others={compact ? undefined : arrows}
+        says={leaving ? "Leave without the notes?" : wrong || hint}
+        failed={Boolean(wrong) && !leaving}
+        leaving={leaving !== null}
+        stay={work.stay}
+        close={leaving ?? (inTab ? undefined : () => leave())}
+        finish={work.add}
+        send={send}
+        empty={work.empty}
+        busy={work.busy}
+      />
+      <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
+        <Stage
+          picture={picture}
+          stage={stage}
+          notes={notes}
+          first={first}
+          beside={inTab ? keep : work.beside}
+          edge={theme.colors.border}
+        >
+          {compact ? <AtPlace {...shared} picture={picture} stage={stage} /> : null}
+        </Stage>
+        {compact ? null : <NoteList {...shared} start={start} />}
+      </View>
+      {compact && arrows ? (
+        <View style={{ alignItems: "center", paddingVertical: 6 }}>
+          <Arrows {...arrows} theme={theme} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const saysWaiting = (others: number, too: boolean) => {
+  const all = others + (too ? 1 : 0);
+  if (all > 1) return `Notes on ${all} pictures`;
+  return "Notes on another picture";
+};
 
 /**
  * Over all of Paseo, with the keys. On a narrow page, Paseo's dialog is a sheet that a drag moves,
@@ -229,7 +280,7 @@ function Over({
   );
 }
 
-/** From one picture of a report to the next. */
+/** From one picture to the next. */
 function Arrows({ at, many, go, theme }: Others & { theme: Theme }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>

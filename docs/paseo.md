@@ -130,8 +130,12 @@ name away. Paseo's own app on a phone does not name them.
 file's tab: click a place, or drag a box around one, and write. Enter keeps the note. Every note is
 in a list on the right, with its number: press one to change it. On a narrow window a note is at its
 place instead. "Add to message" puts the picture in the message box, with its numbers and boxes on
-it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it. The arrows go
-through the pictures of a report.
+it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it.
+
+**The other pictures are one arrow away.** On a picture of a chat or of a report, press the arrows
+beside it, or ← and →. A chat's pictures are those that you attached, those that a tool showed, and
+those that the agent read, wrote, or named. Your notes stay on each picture while you move, and "Add
+to message" adds every picture that has notes.
 
 A picture in a tab stays in its tab, beside your other tabs, and the notes go to the chat that you
 see beside it, or else to the first chat of the workspace. Notes that you did not send come back
@@ -152,7 +156,8 @@ the size of the picture:
 
 A picture that was in the message box already is replaced. Until the app starts again, you can open
 it once more to change its notes. Paseo's own app on a phone can put no numbers on a picture, and
-opens it in its own view.
+opens a picture of a chat in its own view. There, the arrows go through the pictures of the overview
+and of a report, without notes.
 
 In a reply, a Mermaid block is drawn as a diagram, a file name shows its lines under the pointer,
 and a shell block can run in a terminal.
@@ -214,6 +219,9 @@ request to open it on GitHub. The tasks come first, under the title, then what f
 - **A report or a fix**: what the person wrote and their pictures, small until you press one, then
   the cause and the fix.
 - **A job or a question**: its parts, or the answer.
+
+Below, "Pictures" has the latest eight pictures of the chat in one line. A first tile, such as "+5",
+holds the older ones. Press a picture to open it.
 
 ## The themes
 
