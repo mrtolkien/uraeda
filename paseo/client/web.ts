@@ -549,6 +549,17 @@ export function holdPage(): () => void {
 export const remembered = (key: string) => page?.localStorage.getItem(key) ?? null;
 export const remember = (key: string, value: string) => page?.localStorage.setItem(key, value);
 
+/** Tells every host's copy of this plugin on the page. The other windows hear `remember`. */
+export const tellHere = (name: string) => page?.document.dispatchEvent(new page.Event(name));
+export function heardHere(name: string, heard: () => void) {
+  page?.document.addEventListener(name, heard);
+  page?.addEventListener("storage", heard);
+  return () => {
+    page?.document.removeEventListener(name, heard);
+    page?.removeEventListener("storage", heard);
+  };
+}
+
 export const playsVideo = Platform.OS === "web";
 
 /** React Native has no video of its own. */

@@ -21,11 +21,12 @@ import { isSettled } from "../shared/settled.ts";
 import { type Arrange, Grip, Names, useArrange, useOrder } from "./arrange.tsx";
 import { type Asks, useAsks } from "./asks.ts";
 import { Dot } from "./dot.tsx";
+import { DraftRow } from "./draft-row.tsx";
+import type { Draft } from "./drafts.ts";
 import { hasFailed, kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
 import { Fold, SideButton } from "./lines.tsx";
 import { dotColor, type Press, size, thin } from "./look.ts";
-import { byPlace, NO_PROJECT } from "./order.ts";
 import { openProject } from "./pages.ts";
 import { openOverview } from "./overview-tab.ts";
 import { Row } from "./row.tsx";
@@ -45,7 +46,11 @@ import {
   unchecked,
 } from "./state.ts";
 import { afterGone, besideOpen, firstUnread, type Stop } from "./walk.ts";
+import { type Drafts, useSidebarDrafts } from "./use-drafts.ts";
+import { useFolders } from "./use-folders.ts";
+import { type Group, useGroups } from "./use-groups.ts";
 import { keepInSight, remember, remembered } from "./web.ts";
+import { discardDraft, keepsDrafts } from "./web-drafts.ts";
 
 type Props = PluginSidebarViewProps;
 /** What the list shows: a session that is done with is at the foot of the sidebar alone. */
@@ -72,31 +77,24 @@ const isWorking = (asks: Asks) => (agent: PluginAgentSnapshot) =>
 export const SIDEBAR = "sidebar";
 /** Paseo's own icon for them, which it gives to no plugin by name. */
 const DOTTED_FOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6h3a2 2 0 0 1 2 2v2"/><path d="M22 14v4a2 2 0 0 1-2 2h-3"/><path d="M13 20h-2"/><path d="M7 20H4a2 2 0 0 1-2-2v-4"/><path d="M2 10V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.67.9l.81 1.2a2 2 0 0 0 1.69.9H13"/></svg>`;
-/** The projects, in the order that the user gave them. */
-function useProjects(order: readonly string[]) {
-  const compare = useMemo(() => byPlace(order), [order]);
-  return useWorkspaces({
-    orderBy: (a, b) => compare(a, b) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
-    groupBy: (workspace) => workspace.projectId ?? NO_PROJECT,
-  });
-}
-
 /** Sessions under their project. In a project, what waits for the user is at the top. */
 export function Sessions(view: Props) {
   const placed = useOrder();
-  const groups = useProjects(placed.order);
+  const folders = useFolders();
+  const drafts = useSidebarDrafts(view, folders);
+  const groups = useGroups(placed.order, drafts.all, folders);
   const asks = useAsks();
   const bare = useBare(groups);
-  const some = useAgents({ where: shown }).length > 0 || bare.size > 0;
+  const some = useAgents({ where: shown }).length > 0 || bare.size > 0 || drafts.all.length > 0;
   const [height, setHeight] = useState(600);
   const [room, setRoom] = useState(600);
-  const walk = useWalk(view, groups);
+  const walk = useWalk(view, groups, drafts);
   const sight = useSight(view);
   const keys = groups.map(({ key }) => key);
   const arrange = useArrange(keys, placed, room, view.layout.compact ? 48 : 36);
   const nameOf = (id: string) => {
-    const first = groups.find(({ key }) => key === id)?.items[0];
-    return first ? <ProjectHead first={first} view={view} /> : null;
+    const group = groups.find(({ key }) => key === id);
+    return group ? <GroupHead group={group} view={view} /> : null;
   };
   return (
     <View style={{ flex: 1 }} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
@@ -119,8 +117,8 @@ export function Sessions(view: Props) {
                 {groups.map((group) => (
                   <Project
                     key={group.key}
-                    id={group.key}
-                    workspaces={group.items}
+                    group={group}
+                    drafts={drafts}
                     bare={bare}
                     asks={asks}
                     view={view}
@@ -146,21 +144,36 @@ export function Sessions(view: Props) {
   );
 }
 
-/** The sessions that each project shows, from the top. */
-type Walk = Map<string, readonly Stop<AgentRef>[]>;
+/** What the keyboard goes to. */
+type Target = AgentRef | { id: string; key: string; draft: Draft };
+/** The sessions and the drafts that each project shows, from the top. */
+type Walk = Map<string, readonly Stop<Target>[]>;
 
 /** The shortcuts that go from one session to another, while the sidebar is there. */
-function useWalk(view: Props, groups: readonly { key: string }[]): Walk {
+function useWalk(view: Props, groups: readonly Group[], drafts: Drafts): Walk {
   const [walk] = useState<Walk>(() => new Map());
   // Paseo has its own Ctrl+Tab, and gives the keys to a scope before it.
   const scope = useActionScope(SIDEBAR);
-  const go = (find: (stops: readonly Stop<AgentRef>[]) => AgentRef | undefined) => () => {
+  const go = (find: (stops: readonly Stop<Target>[]) => Target | undefined) => () => {
     const next = find(
       [...groups.map(({ key }) => key), WORKING].flatMap((id) => walk.get(id) ?? []),
     );
-    if (next) view.navigation.openAgent(next);
+    if (!next) return;
+    if ("draft" in next) drafts.show(next.draft);
+    else view.navigation.openAgent(next);
   };
-  useEffect(() => onSettled((gone) => go((stops) => afterGone(stops, gone))()));
+  // After a session that is done with comes another session, never a page to write on.
+  useEffect(() =>
+    onSettled((gone) =>
+      go((stops) =>
+        afterGone(
+          stops.filter(({ ref }) => !("draft" in ref)),
+          gone,
+        ),
+      )(),
+    ),
+  );
+  useActionHandler("draft", drafts.next, { scope, enabled: keepsDrafts });
   useActionHandler("unread", go(firstUnread), { scope });
   useActionHandler(
     "next",
@@ -192,7 +205,8 @@ function useSight({ active }: Props): Sight {
 function useStops(
   { id, view, walk, asks }: { id: string; view: Props; walk: Walk; asks: Asks },
   entered: ReadonlyMap<string, string>,
-  rows: readonly AgentRef[],
+  rows: readonly Target[],
+  opened: string | null = null,
 ) {
   const open = useAgents({ where: (agent) => shown(agent) && isOpen(view, agent) });
   const unread = useAgents({
@@ -201,11 +215,14 @@ function useStops(
       unchecked(agent, { asks: asks(agent), since: entered.get(agent.workspace.key) || null }),
   });
   useEffect(() => {
-    const has = (list: readonly AgentRef[], { key }: AgentRef) =>
-      list.some((one) => one.key === key);
+    const has = (list: readonly AgentRef[], { key }: Target) => list.some((one) => one.key === key);
     walk.set(
       id,
-      rows.map((ref) => ({ ref, open: has(open, ref), unread: has(unread, ref) })),
+      rows.map((ref) => ({
+        ref,
+        open: "draft" in ref ? ref.draft.id === opened : has(open, ref),
+        unread: has(unread, ref),
+      })),
     );
   });
   useEffect(() => () => void walk.delete(id), [id, walk]);
@@ -224,25 +241,68 @@ function useBare(groups: readonly { items: readonly WorkspaceRef[] }[]): Readonl
 /** They come in number, and most of them ask for nothing until they are over. */
 const FOLDS = new Set<Kind | undefined>(["feedback", "job"]);
 
-function Project({
-  id,
-  workspaces,
-  bare,
-  asks,
-  view,
-  walk,
-  sight,
-  arrange,
-}: {
-  id: string;
-  workspaces: readonly WorkspaceRef[];
+/** The reports and the jobs of a project that ask for nothing, by their kind. */
+function useCalm(
+  { view, asks }: { view: Props; asks: Asks },
+  keys: ReadonlySet<string>,
+  entered: ReadonlyMap<string, string>,
+  unfolded: boolean,
+) {
+  const isCalm = (agent: PluginAgentSnapshot) => {
+    const state = stateWith(asks)(agent);
+    const since = entered.get(agent.workspace.key) || null;
+    if (hasFailed(readProgress(agent.metadata).parts ?? [])) return false;
+    return state === "quiet" || (state === "ready" && !unchecked(agent, { asks: false, since }));
+  };
+  // The open one stands alone, so that it is always in sight.
+  return useAgents({
+    where: (agent) =>
+      shown(agent) &&
+      keys.has(agent.workspace.key) &&
+      FOLDS.has(kindOf(agent.metadata)) &&
+      isCalm(agent) &&
+      (unfolded || !isOpen(view, agent)),
+    groupBy: (agent) => kindOf(agent.metadata) ?? "",
+  });
+}
+
+/** Above the sessions with nothing new, and under those that are for the user. */
+const DRAFTS_AT = rankOf("quiet");
+
+const targetOf = (draft: Draft) => ({ id: `draft:${draft.id}`, key: `draft:${draft.id}`, draft });
+
+/** Goes on to a session once the draft on screen is discarded, or to an empty draft without one. */
+function discard(draft: Draft, id: string, { drafts, walk, view }: ProjectProps) {
+  discardDraft(draft.id);
+  if (drafts.open !== draft.id) return;
+  const stops = [...(walk.get(id) ?? []), ...[...walk.values()].flat()];
+  const next = stops.flatMap(({ ref }) => ("draft" in ref ? [] : [ref]))[0];
+  if (next) view.navigation.openAgent(next);
+  else drafts.start(draft);
+}
+
+interface ProjectProps {
+  group: Group;
+  drafts: Drafts;
   bare: ReadonlySet<string>;
   asks: Asks;
   view: Props;
   walk: Walk;
   sight: Sight;
   arrange: Arrange;
-}) {
+}
+
+function Project(props: ProjectProps) {
+  const {
+    group: { key: id, items: workspaces, drafts: written },
+    drafts,
+    bare,
+    asks,
+    view,
+    walk,
+    sight,
+    arrange,
+  } = props;
   const entered = useEntered();
   const memory = `uraeda.fold.${id}`;
   const [unfolded, setUnfolded] = useState(() => remembered(memory) === "open");
@@ -259,46 +319,52 @@ function Project({
     where: (agent) => shown(agent) && keys.has(agent.workspace.key) && !isWorking(asks)(agent),
     orderBy: (a, b) => place(a) - place(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
   });
-  const isCalm = (agent: PluginAgentSnapshot) => {
-    const state = stateWith(asks)(agent);
-    const since = entered.get(agent.workspace.key) || null;
-    if (hasFailed(readProgress(agent.metadata).parts ?? [])) return false;
-    return state === "quiet" || (state === "ready" && !unchecked(agent, { asks: false, since }));
-  };
-  // The open one stands alone, so that it is always in sight.
-  const calm = useAgents({
+  const quiet = useAgents({
     where: (agent) =>
       shown(agent) &&
       keys.has(agent.workspace.key) &&
-      FOLDS.has(kindOf(agent.metadata)) &&
-      isCalm(agent) &&
-      (unfolded || !isOpen(view, agent)),
-    groupBy: (agent) => kindOf(agent.metadata) ?? "",
+      !isWorking(asks)(agent) &&
+      place(agent) >= DRAFTS_AT,
   });
+  const calm = useCalm({ view, asks }, keys, entered, unfolded);
   const folded = new Set(calm.flatMap(({ items }) => items.map((agent) => agent.key)));
   const folds = folded.size > 1;
   const alone = folds ? agents.filter((agent) => !folded.has(agent.key)) : agents;
   const inside = folds && unfolded ? agents.filter((agent) => folded.has(agent.key)) : [];
-  useStops({ id, view, walk, asks }, entered, [...alone, ...inside]);
-  const order = [...alone, ...(folds ? [{ key: FOLD }] : []), ...inside].map(({ key }) => key);
-  const row = (agent: AgentRef) => (
-    <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
-      <View style={{ paddingLeft: inside.includes(agent) ? 12 : 0 }}>
-        <SessionRow agent={agent} view={view} sight={sight} />
-      </View>
+  const rows: Target[] = [
+    ...alone.filter((agent) => !quiet.includes(agent)),
+    ...written.map(targetOf),
+    ...alone.filter((agent) => quiet.includes(agent)),
+  ];
+  useStops({ id, view, walk, asks }, entered, [...rows, ...inside], drafts.open);
+  const order = [...rows, ...(folds ? [{ key: FOLD }] : []), ...inside].map(({ key }) => key);
+  const row = (ref: Target) => (
+    <Slide key={ref.key} id={ref.key} order={order} heights={heights}>
+      {"draft" in ref ? (
+        <DraftRow
+          draft={ref.draft}
+          view={view}
+          active={drafts.open === ref.draft.id}
+          onPress={() => drafts.show(ref.draft)}
+          discard={() => discard(ref.draft, id, props)}
+        />
+      ) : (
+        <View style={{ paddingLeft: inside.includes(ref) ? 12 : 0 }}>
+          <SessionRow agent={ref} view={view} sight={sight} />
+        </View>
+      )}
     </Slide>
   );
   const many = (kind: Kind) => calm.find(({ key }) => key === kind)?.items.length ?? 0;
   const empty = workspaces.filter(({ key }) => bare.has(key));
   // A project with nothing but settled and working sessions leaves the list, and slides away as a row does.
-  const [first] = workspaces;
-  if (!first || !(agents.length + empty.length)) return <Smooth>{null}</Smooth>;
+  if (!(agents.length + empty.length + written.length)) return <Smooth>{null}</Smooth>;
   return (
     <Smooth>
       <Grip id={id} arrange={arrange}>
-        <ProjectHead first={first} view={view} arrange={arrange} />
+        <GroupHead group={props.group} view={view} arrange={arrange} drafts={drafts} />
       </Grip>
-      {alone.map(row)}
+      {rows.map(row)}
       {folds ? (
         <Slide key={FOLD} id={FOLD} order={order} heights={heights}>
           <FoldRow
@@ -577,6 +643,13 @@ interface HeadProps {
   view: Props;
   /** Missing on the name that is in the hand, which has no buttons. */
   arrange?: Arrange;
+  drafts?: Drafts;
+}
+
+function GroupHead({ group: { items, project }, ...rest }: HeadProps & { group: Group }) {
+  const [first] = items;
+  if (first) return <ProjectHead first={first} {...rest} />;
+  return project ? <NamedHead project={project} {...rest} /> : <Head name="No project" {...rest} />;
 }
 
 function ProjectHead({ first, ...rest }: HeadProps & { first: WorkspaceRef }) {
@@ -597,6 +670,7 @@ function Head({
   project,
   view,
   arrange,
+  drafts,
 }: HeadProps & {
   name: string;
   project?: NonNullable<PluginWorkspaceSnapshot["project"]>;
@@ -646,7 +720,11 @@ function Head({
           icon="Plus"
           label={`New session in ${name}`}
           view={view}
-          onPress={() => view.navigation.openProject(project)}
+          onPress={() =>
+            keepsDrafts && drafts
+              ? drafts.start({ host: project.hostId, project: project.id })
+              : view.navigation.openProject(project)
+          }
         />
       ) : null}
     </View>

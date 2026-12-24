@@ -59,7 +59,8 @@ function useArchive(workspace: WorkspaceRef) {
   return { archive, refused, keep: () => setRefused(null) };
 }
 
-const BOX = {
+/** The box of a row, around its press. */
+export const BOX = {
   flexDirection: "row",
   gap: 8,
   padding: 8,
@@ -287,7 +288,7 @@ function Menu({
 }
 
 /** The title. It makes room for the buttons of the pointer. */
-function Name({
+export function Name({
   view,
   title,
   strong,
@@ -367,7 +368,15 @@ function small({ theme, layout }: Props) {
 }
 
 /** Under the row: a few words, and what can be done. An archive that Paseo refuses says what it would lose. */
-function Under({ view, words, children }: { view: Props; words: string; children?: ReactNode }) {
+export function Under({
+  view,
+  words,
+  children,
+}: {
+  view: Props;
+  words: string;
+  children?: ReactNode;
+}) {
   return (
     <View style={{ paddingLeft: 30, paddingRight: 8, paddingTop: 4, paddingBottom: 8, gap: 8 }}>
       <Text style={{ ...small(view).line, color: view.theme.colors.foregroundMuted }}>{words}</Text>
