@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Paseo } from "../server/store.ts";
 
 type Metadata = Record<string, unknown>;
@@ -14,8 +16,18 @@ interface Session {
   status: string;
   project: string;
   timeline: Entry[];
+  /** Without a project: Paseo changes it, but does not find it when a plugin reads it. */
+  hidden: boolean;
   /** What waits behind the turn that runs. */
   queue: unknown[];
+}
+/** The record that Paseo keeps on the disk, in the home that a test gives it. */
+export function saveSession({ id, cwd, metadata }: Pick<Session, "id" | "cwd" | "metadata">) {
+  const home = process.env.PASEO_HOME;
+  if (!home) throw new Error("A test with a hidden session sets PASEO_HOME.");
+  const folder = join(home, "agents", "a-folder");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `${id}.json`), JSON.stringify({ id, cwd, metadata }));
 }
 const UPDATED = "2026-12-01T10:00:00Z";
 const later = () => new Promise((resolve) => setImmediate(resolve));
@@ -33,6 +45,7 @@ export function fakePaseo(...sessions: (Partial<Session> & { id: string })[]) {
         project: "todo",
         timeline: [],
         queue: [],
+        hidden: false,
         ...one,
       },
     ]),
@@ -46,7 +59,7 @@ export function fakePaseo(...sessions: (Partial<Session> & { id: string })[]) {
       get metadata() {
         return seen;
       },
-      current: () => kept.get(id),
+      current: () => (kept.get(id)?.hidden ? null : kept.get(id)),
       timeline: {
         subscribe(listener: (event: object) => void) {
           listeners.set(id, listener);
@@ -70,7 +83,9 @@ export function fakePaseo(...sessions: (Partial<Session> & { id: string })[]) {
       },
       async refresh() {
         await later();
-        seen = structuredClone(kept.get(id)!.metadata);
+        const { hidden, metadata, cwd } = kept.get(id)!;
+        seen = hidden ? undefined : structuredClone(metadata);
+        return hidden ? null : { agent: { cwd, metadata: seen } };
       },
       async setMetadata(patch: Metadata) {
         await later();
@@ -78,6 +93,7 @@ export function fakePaseo(...sessions: (Partial<Session> & { id: string })[]) {
         for (const [key, value] of Object.entries(patch))
           if (value === null) delete session.metadata[key];
           else session.metadata[key] = structuredClone(value);
+        if (session.hidden) saveSession(session);
       },
     };
   };

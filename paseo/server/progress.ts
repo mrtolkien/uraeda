@@ -23,15 +23,18 @@ export const progressTool = defineAgentTool({
   input: progressInput,
   async execute(input, { agent, paseo }) {
     let missing: string | undefined;
+    let named = true;
     await changeProgress(paseo, agent.id, async (before) => {
       const ask = before.ask ?? (await askOf(paseo.agents.ref(agent.id)));
       const { progress, added } = withSaid(before, input, new Date().toISOString());
       missing = added;
+      named = Boolean(progress.title && progress.kind);
       return ask ? { ...progress, ask } : progress;
     });
     const corrected = missing
       ? ` "${missing}" was in no stage of the list, so it was added to it: pass stages to correct them.`
       : "";
-    return { text: `Shown.${corrected}` };
+    const nameless = named ? "" : " The sidebar has no name for this session: pass title and kind.";
+    return { text: `Shown.${corrected}${nameless}` };
   },
 });

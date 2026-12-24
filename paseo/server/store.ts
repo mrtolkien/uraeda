@@ -7,6 +7,7 @@ import { INBOX, type Item, kept, openQuestions, readItems } from "../shared/inbo
 import { type Progress, PROGRESS, readProgress } from "../shared/progress.ts";
 import type { Metadata } from "../shared/stored.ts";
 import { readTurn, type Turn, TURN } from "../shared/turn.ts";
+import { sessionOf } from "./session.ts";
 
 export type Paseo = AgentToolContext["paseo"];
 
@@ -65,8 +66,7 @@ export const changeProgress = (
 ) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
-    await ref.refresh();
-    const own = ref.metadata ?? {};
+    const { metadata: own } = await sessionOf(paseo, agentId);
     const metadata = await inherited(paseo, agentId, own);
     await ref.setMetadata({
       [PROGRESS]: await next(readProgress(metadata)),
@@ -82,8 +82,7 @@ export const changeInbox = (
 ) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
-    await ref.refresh();
-    const metadata = ref.metadata ?? {};
+    const { metadata } = await sessionOf(paseo, agentId);
     const waiting = new Set(openQuestions(metadata).map(({ id }) => id));
     await ref.setMetadata({ [INBOX]: kept(next(readItems(metadata), waiting), waiting) });
   });
@@ -92,8 +91,7 @@ export const changeInbox = (
 export const changeKept = (paseo: Paseo, agentId: string, name: Name, args: readonly unknown[]) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
-    await ref.refresh();
-    const metadata = ref.metadata ?? {};
+    const { metadata } = await sessionOf(paseo, agentId);
     const { key, rule } = actOf(name);
     const value = rule(key.read(metadata), ...args);
     await ref.setMetadata({ [key.name]: (key.tidy?.(value, metadata) ?? value) as never });
@@ -102,16 +100,16 @@ export const changeKept = (paseo: Paseo, agentId: string, name: Name, args: read
 export const placeComments = (paseo: Paseo, agentId: string, reply: string) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
-    await ref.refresh();
-    const placed = withPlaced(keptComments.read(ref.metadata ?? {}), reply);
+    const { metadata } = await sessionOf(paseo, agentId);
+    const placed = withPlaced(keptComments.read(metadata), reply);
     await ref.setMetadata({ [keptComments.name]: [...placed] });
   });
 
 export const changeTurn = (paseo: Paseo, agentId: string, next: (last: Turn | null) => Turn) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
-    await ref.refresh();
-    await ref.setMetadata({ [TURN]: next(readTurn(ref.metadata ?? {})) });
+    const { metadata } = await sessionOf(paseo, agentId);
+    await ref.setMetadata({ [TURN]: next(readTurn(metadata)) });
   });
 
 export const changeSubagents = (
@@ -121,8 +119,7 @@ export const changeSubagents = (
 ) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
-    await ref.refresh();
-    const metadata = ref.metadata ?? {};
+    const { metadata } = await sessionOf(paseo, agentId);
     const before = readSubagents(metadata);
     const after = next(before, readProgress(metadata).stage);
     if (after !== before) await ref.setMetadata({ [SUBAGENTS]: after.slice(-KEPT) });

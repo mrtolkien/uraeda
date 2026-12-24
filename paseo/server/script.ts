@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { KINDS, mergeParts, NAME, partInput, type Progress, SHORT } from "../shared/progress.ts";
-import { PASEO_HOME } from "./home.ts";
+import { paseoHome } from "./home.ts";
 import { changeProgress, heldPaseo } from "./store.ts";
 
 /** A script finds the command here: `"${URAEDA_PROGRESS:-true}" Android working "Builds"`. */
 export const COMMAND = "URAEDA_PROGRESS";
 /** Every session runs the command, so it is where no session's sandbox writes: Paseo's own folder. */
-const HOME = join(PASEO_HOME, "plugin-data", "uraeda");
+const HOME = join(paseoHome(), "plugin-data", "uraeda");
 /** What scripts say is in the temporary folder, which can be written from inside a sandbox. */
 export const SAID = join(tmpdir(), `uraeda-said-${process.getuid?.() ?? 0}`);
 /** macOS clears its temporary folder of what nothing used for three days, and a turn can last longer. */

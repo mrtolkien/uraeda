@@ -1,6 +1,7 @@
 import type { RpcInput } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { type Comment, isQueued, keepSent, keptComments, nameOf, SENT } from "../shared/comment.ts";
+import { sessionOf } from "./session.ts";
 import { heldPaseo, type Paseo, placeComments } from "./store.ts";
 
 /** Paseo records a message a moment before or after a device says that its comments left. */
@@ -49,9 +50,8 @@ async function comesTrue(holds: () => Promise<boolean>): Promise<boolean> {
 export async function placeSent(agentId: string) {
   const paseo = await heldPaseo;
   await comesTrue(async () => {
-    const ref = paseo.agents.ref(agentId);
-    await ref.refresh();
-    return !toPlace(ref.metadata ?? {}) || (await place(paseo, agentId));
+    const { metadata } = await sessionOf(paseo, agentId);
+    return !toPlace(metadata) || (await place(paseo, agentId));
   });
 }
 
@@ -85,8 +85,8 @@ async function showSent({ agentId, id, ids, comments }: RpcInput<typeof keepSent
   try {
     const paseo = await heldPaseo;
     const ref = paseo.agents.ref(agentId);
-    await ref.refresh();
-    const own = keptComments.read(ref.metadata ?? {}).filter((one) => ids.includes(one.id));
+    const { metadata } = await sessionOf(paseo, agentId);
+    const own = keptComments.read(metadata).filter((one) => ids.includes(one.id));
     if (isQueued((await ref.queue.list()).items, own)) {
       await outOfQueue(paseo, agentId, own, row);
       const isThere = async () => Boolean((await upToMessage(paseo, agentId))?.typed);

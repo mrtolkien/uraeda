@@ -4,6 +4,7 @@ import { basename, extname, resolve } from "node:path";
 import { readProgress } from "../shared/progress.ts";
 import { readReport, readReportFile, type Report } from "../shared/report.ts";
 import { filesIn, textOf } from "./walk.ts";
+import { sessionOf } from "./session.ts";
 
 export const PICTURES: Record<string, string> = {
   ".png": "image/png",
@@ -54,11 +55,10 @@ function readMinute(text: string): Report["minute"] {
 
 /** The files that a report may show. The agent names the folder, and the client only their names. */
 async function filesOf(agentId: string, paseo: AgentToolContext["paseo"]) {
-  const ref = paseo.agents.ref(agentId);
-  await ref.refresh();
-  const { report, ask } = readProgress(ref.metadata ?? {});
+  const { cwd, metadata } = await sessionOf(paseo, agentId);
+  const { report, ask } = readProgress(metadata);
   if (!report) return { ask, files: ask?.pictures ?? [] };
-  const folder = resolve(ref.current()?.cwd ?? "/", report);
+  const folder = resolve(cwd, report);
   const files = (await filesIn(folder)).sort((a, b) => a.length - b.length || a.localeCompare(b));
   return { ask, files, folder };
 }

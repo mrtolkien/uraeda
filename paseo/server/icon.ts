@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { basename, extname, join, relative } from "node:path";
 import { git } from "./git.ts";
-import { PASEO_HOME } from "./home.ts";
+import { paseoHome } from "./home.ts";
 import { PICTURES } from "./report.ts";
 import { filesIn } from "./walk.ts";
 
@@ -83,7 +83,7 @@ interface Said {
  * apps ask it, on the address that it listens to.
  */
 export async function giveIcon(projectId: string, data: string | null): Promise<void> {
-  const { listen } = JSON.parse(await readFile(join(PASEO_HOME, "paseo.pid"), "utf8")) as {
+  const { listen } = JSON.parse(await readFile(join(paseoHome(), "paseo.pid"), "utf8")) as {
     listen?: string;
   };
   const address = socketOf(listen ?? "");

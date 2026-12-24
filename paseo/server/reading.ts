@@ -4,6 +4,7 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { PeleError, render } from "./pele/pele.js";
 import { drawDiagram, peekFile, peekPull } from "../shared/reading.ts";
+import { sessionOf } from "./session.ts";
 
 function draw({
   source,
@@ -35,11 +36,8 @@ export function answerReading(server: PluginServerContext) {
   server.handle(drawDiagram, async (input) => draw(input));
 
   server.handle(peekFile, async ({ agentId, path, line }, { paseo }) => {
-    const ref = paseo.agents.ref(agentId);
-    await ref.refresh();
-    const cwd = ref.current()?.cwd;
-    if (!cwd) return null;
     try {
+      const { cwd } = await sessionOf(paseo, agentId);
       const root = await realpath(cwd);
       const file = await realpath(resolve(root, path));
       // Only what is in the session's own folder.

@@ -1,10 +1,15 @@
 import type { AgentToolContext } from "@getpaseo/plugin/server";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { mock, test } from "node:test";
 import { allowOwnTools } from "../server/allow.ts";
 import { askTool, closeTool, messageTool } from "../server/inbox.ts";
+import { progressTool } from "../server/progress.ts";
 import { openQuestions, readItems } from "../shared/inbox.ts";
-import { fakePaseo } from "./paseo.ts";
+import { readProgress } from "../shared/progress.ts";
+import { fakePaseo, saveSession } from "./paseo.ts";
 import { fakeServer } from "./server.ts";
 
 const options = ["Yes", "No"].map((answer) => ({ answer, effect: "", pros: [], cons: [] }));
@@ -88,4 +93,41 @@ test("only the plugin's own tools run without a permission", async () => {
       preapproved: [before, ...tools.map((tool) => ({ kind: "mcp", server: "paseo", tool }))],
     },
   });
+});
+
+test("a session without a project, which Paseo hides from plugins, keeps all that it said", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "a home-"));
+  const last = process.env.PASEO_HOME;
+  process.env.PASEO_HOME = home;
+  t.after(() => {
+    if (last === undefined) delete process.env.PASEO_HOME;
+    else process.env.PASEO_HOME = last;
+    rmSync(home, { recursive: true });
+  });
+  const { paseo, metadata } = fakePaseo({ id: "a", hidden: true });
+  const send = async () => ({});
+  const context = { agent: { id: "a" }, paseo, notifications: { send } } as never;
+  const stages = ["Install", "Run"];
+  // Nothing can be read: nothing is written over it.
+  await assert.rejects(async () => progressTool.execute({ stage: "Run" }, context), /no session a/);
+  assert.deepEqual(metadata("a"), {});
+  saveSession({ id: "a", cwd: "/", metadata: {} });
+  await progressTool.execute({ kind: "job", title: "Try it", stages, stage: "Install" }, context);
+  await progressTool.execute({ stage: "Run", now: "Downloads" }, context);
+  const { kind, title, stage, stages: kept } = readProgress(metadata("a"));
+  assert.deepEqual(
+    { kind, title, stage, kept },
+    { kind: "job", title: "Try it", stage: "Run", kept: stages },
+  );
+  await messageTool.execute({ about: "One", message: "1" }, context);
+  await messageTool.execute({ about: "Two", message: "2" }, context);
+  assert.equal(readItems(metadata("a")).length, 2);
+});
+
+test("a session without a name is asked for one", async () => {
+  const { context } = session();
+  const say = async (input: object) => JSON.stringify(await progressTool.execute(input, context));
+  assert.match(await say({ now: "Reads" }), /pass title and kind/);
+  assert.doesNotMatch(await say({ title: "Try it", kind: "job" }), /pass title/);
+  assert.doesNotMatch(await say({ now: "Builds" }), /pass title/);
 });

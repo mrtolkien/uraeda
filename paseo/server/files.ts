@@ -5,7 +5,7 @@ import { type Feature, readFeature } from "../shared/feature.ts";
 import { readFiles, readPicture, type Role } from "../shared/flow.ts";
 import { readProgress } from "../shared/progress.ts";
 import { PICTURES } from "./report.ts";
-import type { Paseo } from "./store.ts";
+import { sessionOf } from "./session.ts";
 import { filesIn } from "./walk.ts";
 
 const LARGEST = 10_000_000;
@@ -26,12 +26,6 @@ const writerOf = (path: string) =>
   (path.startsWith("mockups/") && isPicture(path) ? "views" : undefined);
 
 const placeOf = (cwd: string, { folder, up = "" }: Feature) => resolve(cwd, up, folder);
-
-async function sessionOf(paseo: Paseo, agentId: string) {
-  const ref = paseo.agents.ref(agentId);
-  await ref.refresh();
-  return { cwd: ref.current()?.cwd ?? "/", metadata: ref.metadata ?? {} };
-}
 
 export function answerFiles(server: PluginServerContext) {
   server.handle(readFiles, async ({ agentId }, { paseo }) => {
