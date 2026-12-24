@@ -1,11 +1,14 @@
 import type { AgentRef, WorkspaceRef } from "@getpaseo/plugin/client";
 import {
   type PluginSidebarViewProps,
+  useActionHandler,
+  useActionScope,
   useAgent,
   useAgents,
   useRpc,
   useProject,
   useWorkspace,
+  useWorkspaceLayout,
   useWorkspaces,
 } from "@getpaseo/plugin/client";
 import { Icon, ProjectIcon, ScrollView } from "@getpaseo/plugin/client/ui";
@@ -20,8 +23,9 @@ import { hasFailed, kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
 import { SideButton } from "./lines.tsx";
 import { dotColor, type Press, size, thin } from "./look.ts";
+import { openOverview } from "./overview-tab.ts";
 import { Row } from "./row.tsx";
-import { settle, useAct } from "./settle.ts";
+import { onSettled, settle, useAct } from "./settle.ts";
 import { Settled } from "./settled.tsx";
 import { type Heights, Leaves, Slide } from "./slide.tsx";
 import { Smooth } from "./smooth.tsx";
@@ -37,7 +41,8 @@ import {
   stateOf,
   unchecked,
 } from "./state.ts";
-import { remember, remembered } from "./web.ts";
+import { afterGone, besideOpen, firstUnread, type Stop } from "./walk.ts";
+import { keepInSight, remember, remembered } from "./web.ts";
 
 type Props = PluginSidebarViewProps;
 /** What the list shows: a session that is done with is at the foot of the sidebar alone. */
@@ -58,6 +63,8 @@ const stateWith = (asks: Asks) => (agent: PluginAgentSnapshot) => stateOf(agent,
 
 /** Paseo gives each session with no project a folder of its own: together, they are one group. */
 const NO_PROJECT = "none";
+/** The scope of the keys that need the sidebar. */
+export const SIDEBAR = "sidebar";
 /** Paseo's own icon for them, which it gives to no plugin by name. */
 const DOTTED_FOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6h3a2 2 0 0 1 2 2v2"/><path d="M22 14v4a2 2 0 0 1-2 2h-3"/><path d="M13 20h-2"/><path d="M7 20H4a2 2 0 0 1-2-2v-4"/><path d="M2 10V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.67.9l.81 1.2a2 2 0 0 0 1.69.9H13"/></svg>`;
 /** Sessions under their project. In a project, what waits for the user is at the top. */
@@ -70,6 +77,7 @@ export function Sessions(view: Props) {
   const bare = useBare(groups);
   const some = useAgents({ where: shown }).length > 0 || bare.size > 0;
   const [height, setHeight] = useState(600);
+  const walk = useWalk(view, groups);
   return (
     <View style={{ flex: 1 }} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
       <Counts view={view} asks={asks} />
@@ -83,6 +91,7 @@ export function Sessions(view: Props) {
             bare={bare}
             asks={asks}
             view={view}
+            walk={walk}
           />
         ))}
       </ScrollView>
@@ -93,6 +102,56 @@ export function Sessions(view: Props) {
       />
     </View>
   );
+}
+
+/** The sessions that each project shows, from the top. */
+type Walk = Map<string, readonly Stop<AgentRef>[]>;
+
+/** The shortcuts that go from one session to another, while the sidebar is there. */
+function useWalk(view: Props, groups: readonly { key: string }[]): Walk {
+  const [walk] = useState<Walk>(() => new Map());
+  // Paseo has its own Ctrl+Tab, and gives the keys to a scope before it.
+  const scope = useActionScope(SIDEBAR);
+  const go = (find: (stops: readonly Stop<AgentRef>[]) => AgentRef | undefined) => () => {
+    const next = find(groups.flatMap(({ key }) => walk.get(key) ?? []));
+    if (next) view.navigation.openAgent(next);
+  };
+  useEffect(() => onSettled((gone) => go((stops) => afterGone(stops, gone))()));
+  useActionHandler("unread", go(firstUnread), { scope });
+  useActionHandler(
+    "next",
+    go((stops) => besideOpen(stops, 1)),
+    { scope },
+  );
+  useActionHandler(
+    "previous",
+    go((stops) => besideOpen(stops, -1)),
+    { scope },
+  );
+  return walk;
+}
+
+/** Notes what a project shows, for the shortcuts. */
+function useStops(
+  { id, view, walk, asks }: { id: string; view: Props; walk: Walk; asks: Asks },
+  entered: ReadonlyMap<string, string>,
+  rows: readonly AgentRef[],
+) {
+  const open = useAgents({ where: (agent) => shown(agent) && isOpen(view, agent) });
+  const unread = useAgents({
+    where: (agent) =>
+      shown(agent) &&
+      unchecked(agent, { asks: asks(agent), since: entered.get(agent.workspace.key) || null }),
+  });
+  useEffect(() => {
+    const has = (list: readonly AgentRef[], { key }: AgentRef) =>
+      list.some((one) => one.key === key);
+    walk.set(
+      id,
+      rows.map((ref) => ({ ref, open: has(open, ref), unread: has(unread, ref) })),
+    );
+  });
+  useEffect(() => () => void walk.delete(id), [id, walk]);
 }
 
 /** The workspaces with no session at all, such as a terminal alone: they must stay in reach. */
@@ -114,12 +173,14 @@ function Project({
   bare,
   asks,
   view,
+  walk,
 }: {
   id: string;
   workspaces: readonly WorkspaceRef[];
   bare: ReadonlySet<string>;
   asks: Asks;
   view: Props;
+  walk: Walk;
 }) {
   const entered = useEntered();
   const memory = `uraeda.fold.${id}`;
@@ -161,6 +222,7 @@ function Project({
   const folds = folded.size > 1;
   const alone = folds ? agents.filter((agent) => !folded.has(agent.key)) : agents;
   const inside = folds && unfolded ? agents.filter((agent) => folded.has(agent.key)) : [];
+  useStops({ id, view, walk, asks }, entered, [...alone, ...inside]);
   const order = [...alone, ...(folds ? [{ key: FOLD }] : []), ...inside].map(({ key }) => key);
   const row = (agent: AgentRef) => (
     <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
@@ -462,7 +524,7 @@ function EmptyRow({ workspace, view }: { workspace: WorkspaceRef; view: Props })
       view={view}
       state="quiet"
       title={name ?? ""}
-      now="No session"
+      now=""
       quiet
       active={view.active.workspace?.key === workspace.key}
       onPress={() => view.navigation.openWorkspace(workspace)}
@@ -478,6 +540,7 @@ function SessionRow({ agent: ref, view }: { agent: AgentRef; view: Props }) {
 
 function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props }) {
   const send = useRpc(doAct);
+  const layout = useWorkspaceLayout(agent.workspace.id);
   const asks = useAsks()(agent);
   const since = useWorkspace(agent.workspace, (workspace) => workspace.statusEnteredAt) ?? null;
   const around = { asks, since };
@@ -487,6 +550,11 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
   const active = isOpen(view, agent);
   const waits = unchecked(agent, around);
   const until = useRef("");
+  const row = useRef<View>(null);
+  // The keyboard can open a session that is out of sight.
+  useEffect(() => {
+    if (active) keepInSight(row.current);
+  }, [active]);
   useEffect(() => {
     until.current = checkedAt(agent, around, Date.now());
   });
@@ -506,25 +574,31 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
   }, [active, agent.id, agent.metadata, send, waits]);
   return (
     <Leaves on={act === "leaves"}>
-      <Row
-        view={view}
-        state={lines.state}
-        title={lines.title}
-        now={lines.now}
-        quiet={!lines.said}
-        live={runs(agent)}
-        glows={waits && !active}
-        done={lines.done}
-        total={lines.total}
-        kind={kindOf(agent.metadata)}
-        progress={readProgress(agent.metadata)}
-        age={age(sinceOf(agent), now)}
-        active={active}
-        onPress={() => view.navigation.openAgent(agent.ref)}
-        settle={() => void settle(send, [agent])}
-        works={act === "refused"}
-        workspace={agent.workspace}
-      />
+      <View ref={row}>
+        <Row
+          view={view}
+          state={lines.state}
+          title={lines.title}
+          now={lines.now}
+          quiet={!lines.said}
+          live={runs(agent)}
+          glows={waits && !active}
+          done={lines.done}
+          total={lines.total}
+          kind={kindOf(agent.metadata)}
+          progress={readProgress(agent.metadata)}
+          age={age(sinceOf(agent), now)}
+          active={active}
+          onPress={() => view.navigation.openAgent(agent.ref)}
+          overview={() => {
+            view.navigation.openAgent(agent.ref);
+            openOverview(layout, agent.id, { front: true });
+          }}
+          settle={() => void settle(send, [agent])}
+          works={act === "refused"}
+          workspace={agent.workspace}
+        />
+      </View>
     </Leaves>
   );
 }

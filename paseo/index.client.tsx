@@ -8,7 +8,8 @@ import { PALETTES } from "./client/palettes.ts";
 import { commentOnSelection, Reply, replySchema } from "./client/reply.tsx";
 import { SentComments } from "./client/sent.tsx";
 import { settleOpen } from "./client/settle.ts";
-import { Sessions } from "./client/sidebar.tsx";
+import { Sessions, SIDEBAR } from "./client/sidebar.tsx";
+import { nameImages } from "./client/web.ts";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
@@ -51,14 +52,33 @@ export default function contribute(client: PluginClientContext) {
   client.addKeybinding({ action: "comment", combo: "Mod+Shift+L" });
   client.addAction({
     id: "settle",
-    title: "Settle the session, or take it back",
+    title: "Settle the session and open the next, or take it back",
     icon: "Check",
     context: "workspace",
     run: (context) => void settleOpen(context),
   });
   client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
+  addWalk(client);
   client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
-  return () => {};
+  return nameImages();
+}
+
+/** From one session to another with the keys: the sidebar knows their order, and handles them. */
+function addWalk(client: PluginClientContext) {
+  const keys = [
+    { id: "unread", title: "Open the first unread session", icon: "Mail", combo: "Mod+U" },
+    { id: "next", title: "Open the next session", icon: "ArrowDown", combo: "Ctrl+Tab" },
+    {
+      id: "previous",
+      title: "Open the previous session",
+      icon: "ArrowUp",
+      combo: "Ctrl+Shift+Tab",
+    },
+  ];
+  for (const { combo, ...action } of keys) {
+    client.addAction({ ...action, context: "global" });
+    client.addKeybinding({ action: action.id, combo, when: { scope: SIDEBAR } });
+  }
 }
 
 /** The rows of the chat that the plugin draws in place of Paseo's. */

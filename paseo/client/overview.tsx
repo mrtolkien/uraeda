@@ -6,7 +6,7 @@ import {
   useWorkspaceLayout,
 } from "@getpaseo/plugin/client";
 import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { Text, View } from "react-native";
 import { type Progress, readProgress } from "../shared/progress.ts";
 import { useAsks } from "./asks.ts";
@@ -24,16 +24,17 @@ import { MinutePart, ReportPart } from "./report.tsx";
 import { useMinute } from "./sidebar.tsx";
 import { runs, stateOf } from "./state.ts";
 import { ALONE, type Step } from "./steps.ts";
+import { Tasks } from "./tasks.tsx";
 import { useSteps } from "./use-steps.ts";
 
 /** From this width on, the inbox is beside the session's card. */
 const BESIDE = 900;
 
 /** A session that named no step has a card only when there is something to put in it. */
-const saysSomething = (steps: readonly Step[], tasks: number) =>
+const saysSomething = (steps: readonly Step[]) =>
   steps.some(
     ({ name, pictures, files, subagents }) =>
-      name !== ALONE || tasks + pictures.length + files.length + subagents.length > 0,
+      name !== ALONE || pictures.length + files.length + subagents.length > 0,
   );
 
 /** Where a session stands, for someone who comes back to it: what waits for them, then the stages. */
@@ -67,11 +68,11 @@ export function Overview({
   const { parts = [], notes = [], report, ask } = progress;
   const source = report ?? ask?.words;
   const flat = steps !== null && fitsFlat(steps, width - 2 * pad);
-  const moves = steps !== null && saysSomething(steps, progress.tasks?.length ?? 0);
+  const moves = steps !== null && saysSomething(steps);
   const beside = flat && width >= BESIDE;
   const side = beside ? { flex: 1, minWidth: 0 } : null;
-  // The steps come first, except beside platforms: those are what the user came for.
-  const staged = Boolean(progress.stages?.length) && !parts.length;
+  // Platforms are what the user came for: the steps come after them.
+  const first = Boolean(progress.stages?.length) && !parts.length;
   const way =
     steps && moves ? (
       <View style={{ gap: 14 }}>
@@ -97,8 +98,9 @@ export function Overview({
     >
       <View style={{ width: "100%", maxWidth: flat ? 1480 : 720, gap: 30, opacity: width ? 1 : 0 }}>
         <View style={{ flexDirection: beside ? "row" : "column", gap: beside ? 32 : 30 }}>
-          <View style={side}>
+          <View style={{ ...side, gap: 12 }}>
             <SessionCard agent={agent} asks={asks} place={place} theme={theme} compact={compact} />
+            <TasksCard progress={progress} theme={theme} />
           </View>
           {inbox.length ? (
             <View style={side}>
@@ -106,20 +108,11 @@ export function Overview({
             </View>
           ) : null}
         </View>
-        {staged ? way : null}
+        {first ? way : null}
         {parts.length ? (
-          <View style={{ gap: 14 }}>
-            <Heading icon="LayoutGrid" title={partsTitle(kind)} theme={theme} />
-            <PartBoard
-              parts={parts}
-              now={now}
-              theme={theme}
-              workspaceId={workspaceId}
-              navigation={navigation}
-            />
-          </View>
+          <Platforms title={partsTitle(kind)} {...{ parts, now, theme, workspaceId, navigation }} />
         ) : null}
-        {parts.length ? way : null}
+        {parts.length && !first ? way : null}
         {kind && source ? <ReportPart {...props} kind={kind} source={source} /> : null}
         {notes.length ? (
           <View style={{ maxWidth: 720 }}>
@@ -127,15 +120,45 @@ export function Overview({
           </View>
         ) : null}
         {report ? <MinutePart agentId={agentId} source={report} theme={theme} /> : null}
-        {staged || parts.length ? null : way}
+        {first || parts.length ? null : way}
         <View style={{ maxWidth: 720 }}>
           <Library {...props} workspaceId={workspaceId} navigation={navigation} />
         </View>
-        {steps && !moves && !inbox.length && !progress.title && !progress.now ? (
-          <Text style={type(theme).quiet}>The agent said nothing of its progress yet.</Text>
-        ) : null}
       </View>
     </ScrollView>
+  );
+}
+
+/** What is being worked on, right under the title: it is the first thing to look for. */
+function TasksCard({
+  progress: { tasks = [], done = 0 },
+  theme,
+}: {
+  progress: Progress;
+  theme: Theme;
+}) {
+  if (!tasks.length) return null;
+  return (
+    <View
+      style={{
+        padding: 14,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        backgroundColor: theme.colors.surface1,
+      }}
+    >
+      <Tasks tasks={tasks} done={done} theme={theme} />
+    </View>
+  );
+}
+
+function Platforms({ title, ...board }: { title: string } & ComponentProps<typeof PartBoard>) {
+  return (
+    <View style={{ gap: 14 }}>
+      <Heading icon="LayoutGrid" title={title} theme={board.theme} />
+      <PartBoard {...board} />
+    </View>
   );
 }
 

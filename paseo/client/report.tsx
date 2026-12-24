@@ -2,13 +2,13 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import type { Kind } from "../shared/progress.ts";
 import { readReport, readReportFile, type Report } from "../shared/report.ts";
 import { Heading } from "./heading.tsx";
-import { accentInk, dotColor, inkColor, type Press, type Theme, thin, type } from "./look.ts";
-import { shapeOf } from "./picture.ts";
+import { accentInk, dotColor, inkColor, type Theme, thin, type } from "./look.ts";
 import { Smooth } from "./smooth.tsx";
+import { Strip } from "./strip.tsx";
 import { playsVideo, Video } from "./web.ts";
 
 const TITLES: Partial<Record<Kind, { icon: string; title: string }>> = {
@@ -18,7 +18,7 @@ const TITLES: Partial<Record<Kind, { icon: string; title: string }>> = {
   question: { icon: "MessageSquareQuote", title: "What you asked" },
 };
 
-interface Props {
+export interface Props {
   agentId: string;
   theme: Theme;
   compact: boolean;
@@ -35,51 +35,39 @@ function useReport(agentId: string, source: string) {
 
 /** What started the session: the words, where they were written, and the pictures. */
 export function ReportPart({ kind, source, ...props }: Props & { kind: Kind; source: string }) {
-  const { agentId, theme, compact } = props;
-  const [large, setLarge] = useState(false);
+  const { agentId, theme } = props;
   const data = useReport(agentId, source);
   const head = TITLES[kind];
   if (!head || !data) return null;
   const { words, facts, pictures, videos } = data;
   const look = type(theme);
-  const beside = pictures.length > 0 && !compact && !large;
   return (
     <View style={{ gap: 14 }}>
       <Heading icon={head.icon} title={head.title} theme={theme} />
       <Smooth>
-        <View style={{ flexDirection: beside ? "row" : "column", gap: beside ? 20 : 16 }}>
-          <View style={{ flex: beside ? 1 : undefined, minWidth: 0, gap: 16 }}>
-            <Words text={words} theme={theme} />
-            {facts.length ? (
-              <View style={{ gap: 3 }}>
-                {facts.map(({ name, value }) => (
-                  <View key={name} style={{ flexDirection: "row", gap: 10 }}>
-                    <Text style={{ ...look.meta, width: 64, lineHeight: 18 }}>{name}</Text>
-                    <Text
-                      selectable
-                      style={{
-                        ...look.fact,
-                        flex: 1,
-                        lineHeight: 18,
-                        color: theme.colors.foreground,
-                      }}
-                    >
-                      {value}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
-          {pictures.map((name) => (
-            <Picture
-              key={name}
-              {...props}
-              name={name}
-              large={large}
-              press={() => setLarge(!large)}
-            />
-          ))}
+        <View style={{ gap: 16 }}>
+          <Words text={words} theme={theme} />
+          {facts.length ? (
+            <View style={{ gap: 3 }}>
+              {facts.map(({ name, value }) => (
+                <View key={name} style={{ flexDirection: "row", gap: 10 }}>
+                  <Text style={{ ...look.meta, width: 64, lineHeight: 18 }}>{name}</Text>
+                  <Text
+                    selectable
+                    style={{
+                      ...look.fact,
+                      flex: 1,
+                      lineHeight: 18,
+                      color: theme.colors.foreground,
+                    }}
+                  >
+                    {value}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {pictures.length ? <Strip {...props} names={pictures} /> : null}
           {videos.map((name) => (
             <Film key={name} {...props} name={name} />
           ))}
@@ -114,7 +102,7 @@ function Words({ text, theme }: { text: string; theme: Theme }) {
   );
 }
 
-function useFile(agentId: string, name: string, on = true) {
+export function useFile(agentId: string, name: string, on = true) {
   const read = useRpc(readReportFile);
   return useQuery({
     queryKey: ["report-file", agentId, name],
@@ -122,48 +110,6 @@ function useFile(agentId: string, name: string, on = true) {
     staleTime: Infinity,
     enabled: on,
   }).data;
-}
-
-/** Small beside the words. A press shows it in the full width of the overview. */
-function Picture({
-  agentId,
-  name,
-  theme,
-  compact,
-  large,
-  press,
-}: Props & { name: string; large: boolean; press(): void }) {
-  const uri = useFile(agentId, name);
-  const [ratio, setRatio] = useState<number | null>(null);
-  if (!uri) return null;
-  const tall = (ratio ?? 1) < 1;
-  // A tall picture of a phone at full width would fill two screens.
-  const width = large ? (tall ? 390 : "100%") : compact ? (tall ? 200 : "100%") : tall ? 190 : 300;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={large ? "Show the picture smaller" : "Show the picture larger"}
-      onPress={press}
-      style={({ hovered }: Press) => ({
-        width,
-        maxWidth: "100%",
-        alignSelf: "flex-start",
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: hovered ? accentInk(theme) : theme.colors.border,
-        overflow: "hidden",
-        opacity: ratio === null ? 0 : 1,
-      })}
-    >
-      <Image
-        accessibilityLabel="The picture of the report"
-        source={{ uri }}
-        resizeMode="cover"
-        onLoad={(event) => shapeOf(event, uri, setRatio)}
-        style={{ width: "100%", aspectRatio: ratio ?? 1 }}
-      />
-    </Pressable>
-  );
 }
 
 function Film({ agentId, name, theme }: Props & { name: string }) {

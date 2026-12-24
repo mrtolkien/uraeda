@@ -67,7 +67,7 @@ export const progressInput = z.object({
     .max(SHORT)
     .optional()
     .describe(
-      "What the session is for, about 40 characters, no path. It starts with a verb, or for a fix or a feedback it says the fault: Badge stays after a read",
+      "What the session is for, in 5 words at most: the sidebar cuts a longer one. No path. It starts with a verb, or for a fix or a feedback it says the fault: Badge stays after a read",
     ),
   now: z
     .string()

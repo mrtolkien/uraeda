@@ -422,7 +422,7 @@ The server only passes the changes on. If it is away, both devices keep theirs a
       severity: "ordinary",
       ask: {
         words: "the list flickers when i scroll fast, can you look?",
-        pictures: [".reports/flicker.png"],
+        pictures: [".reports/flicker.png", ".reports/badge/picture.png"],
       },
       notes: [
         {

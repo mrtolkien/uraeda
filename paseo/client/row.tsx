@@ -1,7 +1,7 @@
 import type { PluginSidebarViewProps, WorkspaceRef } from "@getpaseo/plugin/client";
 import { useAgents, usePaseo } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Kind, Progress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
@@ -32,7 +32,8 @@ interface RowProps {
   age?: string;
   active: boolean;
   onPress(): void;
-  /** Without a session, there is nothing to settle. */
+  /** A second press opens it. Without a session, there is none, and nothing to settle. */
+  overview?(): void;
   settle?(): void;
   /** Its turn runs, so it was not settled. */
   works?: boolean;
@@ -54,9 +55,30 @@ function useArchive(workspace: WorkspaceRef) {
   return { archive, refused, keep: () => setRefused(null) };
 }
 
+const BOX = {
+  flexDirection: "row",
+  gap: 8,
+  padding: 8,
+  paddingLeft: 6,
+  borderRadius: 8,
+} as const;
+
+/** As long as a computer waits for the second press of a double click. */
+const TWICE = 400;
+
+/** The first press acts at once, and never waits to see whether a second one comes. */
+function useTwice(once: () => void, twice: (() => void) | undefined) {
+  const last = useRef(0);
+  return () => {
+    const second = twice && Date.now() - last.current < TWICE;
+    last.current = second ? 0 : Date.now();
+    (second ? twice : once)();
+  };
+}
+
 /**
- * Two lines, so a list of sessions never jumps while they work. A release has a third one with its
- * platforms, until all of them are out.
+ * The title, and one line under it when there is something to say. A release has a third one with
+ * its platforms, until all of them are out.
  */
 export function Row({
   view,
@@ -73,6 +95,7 @@ export function Row({
   age: since,
   active,
   onPress,
+  overview,
   settle,
   works = false,
   workspace,
@@ -83,6 +106,7 @@ export function Row({
   const [menu, setMenu] = useState(false);
   const building = total > 0 && done < total;
   const { compact } = view.layout;
+  const press = useTwice(onPress, compact ? undefined : overview);
   const more = compact ? 1 : 0;
   return (
     <View
@@ -92,21 +116,13 @@ export function Row({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${WORDS[state]}: ${now}`}
+        accessibilityLabel={`${title}. ${WORDS[state]}${now ? `: ${now}` : ""}`}
         aria-selected={active}
-        onPress={onPress}
+        onPress={press}
         onLongPress={compact ? () => setMenu(!menu) : undefined}
         style={{
-          flexDirection: "row",
-          gap: 8,
-          padding: 8,
-          paddingLeft: 6,
-          borderRadius: 8,
-          backgroundColor: active
-            ? thin(colors.foreground, 0.09)
-            : over
-              ? thin(colors.foreground, 0.05)
-              : "transparent",
+          ...BOX,
+          backgroundColor: thin(colors.foreground, active ? 0.09 : over ? 0.05 : 0),
         }}
       >
         <View style={{ paddingTop: 2, alignItems: "center", gap: 3 }}>
@@ -151,6 +167,7 @@ export function Row({
         view={view}
         open={menu}
         close={() => setMenu(false)}
+        overview={overview}
         settle={settle}
         works={works}
         workspace={workspace}
@@ -181,10 +198,14 @@ function Menu({
   view,
   open,
   close,
+  overview,
   settle,
   works,
   workspace,
-}: Pick<RowProps, "view" | "settle" | "works" | "workspace"> & { open: boolean; close(): void }) {
+}: Pick<RowProps, "view" | "overview" | "settle" | "works" | "workspace"> & {
+  open: boolean;
+  close(): void;
+}) {
   const { archive, refused, keep } = useArchive(workspace);
   const { theme } = view;
   const many = useAgents({
@@ -207,6 +228,15 @@ function Menu({
               : "Archive stops its terminals and frees its folder."
           }
         >
+          {overview ? (
+            <Button
+              label="Overview"
+              icon="ListChecks"
+              tall={tall}
+              theme={theme}
+              onPress={act(overview)}
+            />
+          ) : null}
           {settle && tall ? (
             <Button label="Settle" icon="Check" tall theme={theme} onPress={act(settle)} />
           ) : null}
@@ -289,6 +319,7 @@ function Facts({
   const { theme, layout } = view;
   const { line, fact } = small(view);
   const calls = state === "needs" || state === "ready" || state === "failed";
+  if (!now && !where && !severity && !count) return null;
   return (
     <View style={{ flexDirection: "row", gap: 8, alignItems: "center", height: line.lineHeight }}>
       {where ? (

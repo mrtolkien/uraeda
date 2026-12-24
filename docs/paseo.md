@@ -13,8 +13,8 @@ install it. Its views are a first version, and will change.
 
 ## The sidebar
 
-Sessions are grouped by project, and what needs you comes first. Each row says what the session is
-for and what it does now, with its task while it builds.
+Sessions are grouped by project, those without one together, and what needs you comes first. Each
+row says what the session is for and what it does now, with its task while it builds.
 
 | Colour | State                                 |
 | ------ | ------------------------------------- |
@@ -36,7 +36,19 @@ open (Ctrl+Shift+S on Linux and Windows). On a phone, hold the row. Settling sto
 deletes nothing. A settled session moves to "Settled", the folded line at the bottom of the sidebar,
 and comes back by itself when a turn starts in it. The same shortcut, or the arrow on its line,
 takes it back. With a file or a terminal in front, the shortcut is about every session of that
-workspace.
+workspace. After it settles one, the shortcut opens the next session of the sidebar.
+
+**Go from one session to another with the keys**, while the sidebar is open. You can change them in
+the shortcuts of Paseo's settings:
+
+| Keys           | What they open                                |
+| -------------- | --------------------------------------------- |
+| ⌘U (Ctrl+U)    | the first session that you have not looked at |
+| Ctrl+Tab       | the next session, in the sidebar's order      |
+| Ctrl+Shift+Tab | the one before                                |
+
+In Paseo's app, Ctrl+Tab then takes the place of its list of recent workspaces. A browser keeps
+Ctrl+Tab for its own tabs.
 
 "Archive" is behind the row's "…". It is Paseo's own archive, which stops the session's terminals
 and frees its worktree. It takes every session of the workspace.
@@ -47,6 +59,10 @@ Press the button beside a paragraph, or select a few words and press ⇧⌘L, an
 stays under its paragraph, and becomes a pill of the message box. Send as usual: the agent gets one
 message, with each passage quoted above its comment. A comment that you have not sent, even half
 written, is still there after a reload, and on your other devices.
+
+**A picture that you paste is named where you paste it**, as `[Image 1]`, so that you can write
+about each one. The pictures stay above the words, in the same order, and removing one takes its
+name away. Paseo's own app on a phone does not name them.
 
 In a reply, a Mermaid block is drawn as a diagram, a file name shows its lines under the pointer,
 and a shell block can run in a terminal.
@@ -65,13 +81,17 @@ the turn that runs. A question still open when the turn ends stands under the la
 
 ## The overview
 
+**Double-click a session in the sidebar to open its overview**, also after you closed it. "Overview"
+behind the row's "…" does the same, and on a phone, hold the row.
+
 The overview is a tab of the session, and opens first for a feature, a release, a build, a report, a
-fix, or a job. It shows what fits the kind:
+fix, or a job. The tasks come first, under the title, then what fits the kind:
 
 - **A feature**: one card for each step, with the files and pictures that it made above, and its
   subagents under it. It finds the files of `specs/<branch>/` by itself.
 - **A release or a build**: each platform, with its state, its time, and its link.
-- **A report or a fix**: what the person wrote and their pictures, then the cause and the fix.
+- **A report or a fix**: what the person wrote and their pictures, small until you press one, then
+  the cause and the fix.
 - **A job or a question**: its parts, or the answer.
 
 ## What agents are told

@@ -22,6 +22,9 @@ that does not call the tools shows its title and its state alone.
 ## What it does
 
 - The sidebar groups sessions by project, with what needs you first. Settle a session with ⇧⌘S.
+- Double-click a session to open its overview.
+- ⌘U opens the first unread session, and Ctrl+Tab the next one of the sidebar.
+- A picture that you paste is named in your message, as `[Image 1]`.
 - A comment on a paragraph, or on selected words with ⇧⌘L, leaves with your next message.
 - The inbox holds messages and questions, with a notification for each.
 - The overview shows a feature step by step, with its files, pictures, and subagents. Features come

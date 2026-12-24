@@ -22,7 +22,6 @@ import { Smooth } from "./smooth.tsx";
 import type { State } from "./state.ts";
 import { ALONE, type Made, type Mark, type Step } from "./steps.ts";
 import { usePicture } from "./use-steps.ts";
-import { Tasks } from "./tasks.tsx";
 import { reveal } from "./web.ts";
 
 interface Shared {
@@ -93,7 +92,7 @@ export function Canvas({
     setOpened(opened === name ? null : name);
   }
   const [only] = steps;
-  if (only?.name === ALONE) return <Alone step={only} progress={progress} shared={shared} />;
+  if (only?.name === ALONE) return <Alone step={only} shared={shared} />;
   return flat ? <Flat {...views} /> : <Tall {...views} />;
 }
 
@@ -327,8 +326,8 @@ function Card({
   const { mark, name, took } = step;
   const now = mark === "now";
   const color = stepColor(theme, mark, state);
-  const tasks = (now && progress.tasks) || [];
-  const said = now ? (tasks.length ? "" : progress.now) : step.said;
+  // The tasks stand above the steps, and say it already.
+  const said = now ? (progress.tasks?.length ? "" : progress.now) : step.said;
   const live = now && state !== "quiet";
   return (
     <View
@@ -389,11 +388,6 @@ function Card({
           </Text>
         ) : null}
       </Pressable>
-      {tasks.length ? (
-        <View style={{ paddingHorizontal: PAD - 1, paddingBottom: PAD - 1 }}>
-          <Tasks tasks={tasks} done={progress.done ?? 0} theme={theme} />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -798,7 +792,7 @@ function Detail({
 }
 
 /** The same steps from top to bottom, in a narrow pane and on the phone. */
-function Tall({ steps, progress, state, opened, press, shared }: Views) {
+function Tall({ steps, state, opened, press, shared }: Views) {
   return (
     <View>
       {steps.map((step, index) => (
@@ -806,7 +800,6 @@ function Tall({ steps, progress, state, opened, press, shared }: Views) {
           key={step.name}
           step={step}
           last={index === steps.length - 1}
-          progress={progress}
           state={state}
           open={opened === step.name}
           press={() => press(step.name)}
@@ -820,7 +813,6 @@ function Tall({ steps, progress, state, opened, press, shared }: Views) {
 function TallStep({
   step,
   last,
-  progress,
   state,
   open,
   press,
@@ -828,7 +820,6 @@ function TallStep({
 }: {
   step: Step;
   last: boolean;
-  progress: Progress;
   state: State;
   open: boolean;
   press(): void;
@@ -838,7 +829,6 @@ function TallStep({
   const { colors } = theme;
   const { mark } = step;
   const now = mark === "now";
-  const tasks = (now && progress.tasks) || [];
   const color = stepColor(theme, mark, state);
   const head = <StepHead step={step} open={open} press={press} shared={shared} />;
   return (
@@ -864,7 +854,7 @@ function TallStep({
               }}
             >
               {head}
-              <Body step={step} progress={progress} shared={shared} tasks={tasks} />
+              <Body step={step} shared={shared} />
             </View>
           ) : (
             <>
@@ -965,18 +955,8 @@ function StepHead({
   );
 }
 
-/** What runs, from top to bottom: what it made, its tasks, and its subagents. */
-function Body({
-  step: { pictures, files, subagents },
-  tasks,
-  progress,
-  shared,
-}: {
-  step: Step;
-  tasks: readonly string[];
-  progress: Progress;
-  shared: Shared;
-}) {
+/** What runs, from top to bottom: what it made, and its subagents. */
+function Body({ step: { pictures, files, subagents }, shared }: { step: Step; shared: Shared }) {
   const [all, setAll] = useState(false);
   const { theme } = shared;
   return (
@@ -1013,14 +993,13 @@ function Body({
           </View>
         </View>
       ) : null}
-      {tasks.length ? <Tasks tasks={tasks} done={progress.done ?? 0} theme={theme} /> : null}
       {subagents.length ? <Crew subagents={subagents} shared={shared} /> : null}
     </>
   );
 }
 
-/** A session that named no step: its tasks, what it made, and its subagents. */
-function Alone({ step, progress, shared }: { step: Step; progress: Progress; shared: Shared }) {
+/** A session that named no step: what it made, and its subagents. */
+function Alone({ step, shared }: { step: Step; shared: Shared }) {
   const { colors } = shared.theme;
   return (
     <View
@@ -1033,7 +1012,7 @@ function Alone({ step, progress, shared }: { step: Step; progress: Progress; sha
         backgroundColor: colors.surface1,
       }}
     >
-      <Body step={step} tasks={progress.tasks ?? []} progress={progress} shared={shared} />
+      <Body step={step} shared={shared} />
     </View>
   );
 }

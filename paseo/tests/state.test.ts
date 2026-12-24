@@ -112,3 +112,9 @@ test("a session is said to ask for a permission until the answer, and never afte
   await run("agent.turn.after", { agent });
   assert.equal(asks(), false);
 });
+
+test("a session with nothing to say has no line under its title", () => {
+  assert.equal(linesOf(session(), false).now, "");
+  assert.equal(linesOf(session({ status: "running" }), false).now, "");
+  assert.equal(linesOf(session({ status: "error" }), false).now, "Stopped with an error");
+});

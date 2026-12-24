@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { Platform } from "react-native";
+import { imageMark, marksFor, withoutImage } from "./image-marks.ts";
 
 /** The parts of the page this file uses: the app's code is typed without the DOM. */
 interface Box {
@@ -24,7 +25,16 @@ interface PageNode {
   readonly scrollHeight: number;
   readonly textContent: string | null;
 }
+interface TextBox extends PageNode {
+  readonly value: string;
+  readonly selectionStart: number;
+  focus(): void;
+  setSelectionRange(start: number, end: number): void;
+}
 interface PageEvent {
+  /** Each host has its own plugin: the first one to see an event takes it. */
+  uraedaTook?: boolean;
+  clipboardData?: { items: ArrayLike<{ kind: string; type: string }> } | null;
   target: PageNode;
   clientX: number;
   clientY: number;
@@ -48,7 +58,7 @@ interface Page {
   WheelEvent: new (name: string, options: object) => object;
   ResizeObserver: new (sized: () => void) => { observe(node: PageNode): void; disconnect(): void };
   getComputedStyle(node: PageNode): { overflowY: string };
-  document: PageNode;
+  document: PageNode & { execCommand(name: string, ui: boolean, words?: string): boolean };
   getSelection(): Selection | null;
   localStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
 }
@@ -90,6 +100,86 @@ export function watchChips(
   };
   page.document.addEventListener("click", press, { capture: true });
   return () => page.document.removeEventListener("click", press, { capture: true });
+}
+
+const BOX = "textarea[data-composer-input]";
+const COMPOSER = '[data-testid="message-input-root"]';
+const LINE = '[data-testid="attachment-line"]';
+const IMAGE = '[data-testid="composer-image-attachment-pill"]';
+/** How long Paseo takes at most to show a pasted picture above the words. */
+const SHOWN = 5000;
+
+/**
+ * A pasted picture is named in the words, where the cursor is, and removing it takes its name away.
+ * Paseo keeps the pictures, and tells no plugin of them: their chips are counted on the page.
+ */
+export function nameImages() {
+  if (!page) return () => {};
+  const { document } = page;
+  const named = new WeakMap<PageNode, { many: number; at: number }>();
+  const imagesIn = (node: PageNode | null | undefined) =>
+    Array.from(node?.querySelectorAll(IMAGE) ?? []);
+  const lineOf = (composer: PageNode | null) => composer?.querySelectorAll(LINE)[0];
+  // As if it were typed: Paseo sees it, and the user can undo it.
+  const write = (words: string) =>
+    document.execCommand(words ? "insertText" : "delete", false, words);
+
+  const paste = (event: PageEvent) => {
+    const box = event.target.closest?.(BOX) as TextBox | null;
+    const many = Array.from(event.clipboardData?.items ?? []).filter(
+      ({ kind, type }) => kind === "file" && type.startsWith("image/"),
+    ).length;
+    if (!box || !many || event.uraedaTook) return;
+    event.uraedaTook = true;
+    const last = named.get(box);
+    // The chip of a picture that was just pasted may not be there yet.
+    const coming =
+      last && Date.now() - last.at < SHOWN && box.value.includes(imageMark(last.many))
+        ? last.many
+        : 0;
+    const had = Math.max(imagesIn(lineOf(box.closest(COMPOSER))).length, coming);
+    write(marksFor(had, many, box.value.slice(0, box.selectionStart)));
+    named.set(box, { many: had + many, at: Date.now() });
+  };
+
+  const press = (event: PageEvent) => {
+    const chip = event.target.closest?.(IMAGE);
+    if (!chip?.querySelectorAll("button, [role=button]")[1]?.contains(event.target)) return;
+    if (event.uraedaTook) return;
+    event.uraedaTook = true;
+    const around = imagesIn(chip.closest(LIST) ?? chip.closest(LINE));
+    const place = around.indexOf(chip) + 1;
+    // The list of a folded line is drawn apart from its message box.
+    const composer =
+      chip.closest(COMPOSER) ??
+      Array.from(document.querySelectorAll(COMPOSER)).find(
+        (one) =>
+          one.getBoundingClientRect().width > 0 && imagesIn(lineOf(one)).length === around.length,
+      );
+    const box = composer?.querySelectorAll(BOX)[0] as TextBox | undefined;
+    if (!box || !place) return;
+    const words = withoutImage(box.value, place);
+    if (words === box.value) return;
+    const cursor = withoutImage(box.value.slice(0, box.selectionStart), place).length;
+    setTimeout(() => {
+      box.focus();
+      box.setSelectionRange(0, box.value.length);
+      write(words);
+      box.setSelectionRange(cursor, cursor);
+    });
+  };
+
+  document.addEventListener("paste", paste, { capture: true });
+  document.addEventListener("click", press, { capture: true });
+  return () => {
+    document.removeEventListener("paste", paste, { capture: true });
+    document.removeEventListener("click", press, { capture: true });
+  };
+}
+
+/** Scrolls as little as it takes to see a view. */
+export function keepInSight(view: unknown) {
+  if (page && view) (view as PageNode).scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 /** The width of the line of chips that holds these words, or null when none is there. */

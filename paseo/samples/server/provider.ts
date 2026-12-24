@@ -15,6 +15,7 @@ import { type Scene, SCENES } from "./scenes.ts";
 
 const CAPABILITIES = [
   "prompt.message",
+  "prompt.image",
   "prompt.command",
   "prompt.steer",
   "session.archive",

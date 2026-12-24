@@ -57,8 +57,17 @@ export async function settle(send: Do, sessions: readonly Session[]) {
   show(refused, null);
 }
 
+/** Opens the session under those that are done with. The sidebar knows it, while it is there. */
+let goOn: ((gone: readonly string[]) => void) | null = null;
+export function onSettled(go: (gone: readonly string[]) => void) {
+  goOn = go;
+  return () => {
+    if (goOn === go) goOn = null;
+  };
+}
+
 /**
- * The shortcut: the session of the tab in front, its chat or its overview. A file or a terminal
+ * The shortcut: it settles, and goes on to the next session. It is about the session of the tab in front, its chat or its overview. A file or a terminal
  * names no session, so it is about each one of the workspace, which the sidebar shows as open.
  */
 export async function settleOpen({
@@ -76,5 +85,10 @@ export async function settleOpen({
   const { tabs, focusedTabId } = workspaceLayout.get();
   const front = tabs.find(({ id }) => id === focusedTabId)?.params.agentId;
   const own = sessions.filter(({ id }) => id === front);
-  await settle((act) => rpc(doAct, act), own.length ? own : sessions);
+  const about = own.length ? own : sessions;
+  const { back, moved, refused } = sorted(about);
+  const settled = settle((act) => rpc(doAct, act), about);
+  // A session that is taken back, or that stays since it runs, is still the one to look at.
+  if (!back && moved.length && !refused.length) goOn?.(moved.map(({ id }) => id));
+  await settled;
 }

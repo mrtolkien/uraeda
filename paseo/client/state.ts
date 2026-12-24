@@ -75,6 +75,7 @@ export const checkedAt = (agent: PluginAgentSnapshot, around: Around, now: numbe
 export interface Lines {
   state: State;
   title: string;
+  /** Empty when there is nothing to say: the dot shows the state already. */
   now: string;
   /** False while the agent said nothing yet, so the words are Paseo's. */
   said: boolean;
@@ -85,24 +86,17 @@ export interface Lines {
 export function linesOf(agent: PluginAgentSnapshot, asks: boolean): Lines {
   const state = stateOf(agent, asks);
   const { title, now, tasks = [], done = 0 } = readProgress(agent.metadata);
-  const rest = {
-    needs: "Waits for you",
-    ready: "Finished",
-    working: "Working",
-    failed: "Stopped with an error",
-    quiet: "No news",
-  };
   const news = {
     needs: asks ? "Asks for your permission" : openQuestions(agent.metadata)[0]?.question,
     ready: newMessages(agent.metadata)[0]?.about ?? now,
     working: now,
-    failed: undefined,
+    failed: "Stopped with an error",
     quiet: now,
   };
   return {
     state,
     title: title ?? agent.title ?? "New session",
-    now: news[state] ?? rest[state],
+    now: news[state] ?? "",
     said: Boolean(title),
     done,
     total: tasks.length,

@@ -59,20 +59,26 @@ export function SessionCard({
           {severity ? <Severity severity={severity} theme={theme} large /> : null}
         </View>
       ) : null}
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <View style={{ paddingTop: 2 }}>
-          <Dot state={state} theme={theme} />
+      {state === "quiet" && !progress.now ? null : (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ paddingTop: 2 }}>
+            <Dot state={state} theme={theme} />
+          </View>
+          <Text style={{ ...look.body, flex: 1 }}>
+            {state === "quiet" ? null : (
+              <Text style={{ color: inkColor(theme, state), fontWeight: "700" }}>
+                {WORDS[state]}
+              </Text>
+            )}
+            {progress.now && state !== "failed" ? (
+              <Text style={aside ? { color: colors.foregroundMuted } : null}>
+                {aside ? ", and works on " : state === "quiet" ? "" : "  "}
+                {unmarked(progress.now)}
+              </Text>
+            ) : null}
+          </Text>
         </View>
-        <Text style={{ ...look.body, flex: 1 }}>
-          <Text style={{ color: inkColor(theme, state), fontWeight: "700" }}>{WORDS[state]}</Text>
-          {progress.now && state !== "failed" ? (
-            <Text style={aside ? { color: colors.foregroundMuted } : null}>
-              {aside ? ", and works on " : "  "}
-              {unmarked(progress.now)}
-            </Text>
-          ) : null}
-        </Text>
-      </View>
+      )}
       <HowFar progress={progress} live={runs(agent)} theme={theme} />
     </View>
   );
