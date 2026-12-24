@@ -108,17 +108,17 @@ there after a reload, and on your other devices.
 about each one. The pictures stay above the words, in the same order, and removing one takes its
 name away. Paseo's own app on a phone does not name them.
 
-**Press "Annotate" on a picture that is shown large, then click the place that you want to speak
-of**: a field opens there, and Enter keeps the note. It works on a picture of the chat, of the
-message box, of a file, or of a report. Rest on a number to read its note, and press it to change
-it. "Add to message" puts the picture in the message box, with its numbers on it, and ⌘Enter sends
-it at once. Under your words, the agent gets each note with its x and y in pixels, and the size of
-the picture:
+**Press "Annotate" on a picture that is shown large, then click a place, or drag a box around one**:
+a field opens there, and Enter keeps the note. It works on a picture of the chat, of the message
+box, of a file, or of a report. Rest on a number to read its note, and press it to change it. "Add
+to message" puts the picture in the message box, with its numbers and boxes on it, and ⌘Enter sends
+it at once. Under your words, the agent gets each note with its x and y in pixels, two corners for a
+box, and the size of the picture:
 
 ```
 [Image 1] (1200×760), my notes at x, y:
 1. (412, 230) Show the date in red
-2. (980, 655) Too far away
+2. (640, 90) to (1180, 700) Too wide
 ```
 
 A picture that was in the message box already is replaced. Until the app starts again, you can open

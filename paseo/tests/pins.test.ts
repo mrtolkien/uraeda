@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  areaOf,
   badgeAt,
   cardAt,
   inside,
@@ -24,6 +25,34 @@ test("a note says its number, its place, and how large the picture is", () => {
     text(2, lineOf(pin(412, 230, "Too close\nto the edge ")), lineOf(pin(0, 9, "Here"))),
     "[Image 2] (1000×500), my notes at x, y:\n1. (412, 230) Too close to the edge\n2. (0, 9) Here",
   );
+});
+
+test("a drag marks a box, whichever corner it starts from, and a tap marks a point", () => {
+  const box = { x: 100, y: 50, far: { x: 300, y: 200 } };
+  assert.deepEqual(areaOf({ x: 100, y: 50 }, { x: 300, y: 200 }, size, 8), box);
+  assert.deepEqual(areaOf({ x: 300, y: 50 }, { x: 100, y: 200 }, size, 8), box);
+  assert.deepEqual(areaOf({ x: 100, y: 50 }, { x: 105, y: 53 }, size, 8), { x: 105, y: 53 });
+  // One that leaves the picture ends at its edge.
+  assert.deepEqual(areaOf({ x: 900, y: 50 }, { x: 1400, y: 60 }, size, 8).far, { x: 1000, y: 60 });
+});
+
+test("a note on a box says both corners, and is read back without them", () => {
+  const boxed = { ...pin(100, 50, "Too wide"), far: { x: 300, y: 200 } };
+  assert.equal(lineOf(boxed), "(100, 50) to (300, 200) Too wide");
+  const had = { first: 1, lines: [], pins: [boxed] };
+  const now = notesIn(text(1, "(100, 50) to (300, 200) Too tall"), 1);
+  assert.deepEqual(pinsWith(had, now).pins, [{ ...boxed, words: "Too tall" }]);
+});
+
+test("the number of a box is out of the box", () => {
+  for (const [x, y] of [
+    [500, 250],
+    [500, 0],
+    [0, 250],
+  ] as const) {
+    const badge = badgeAt({ x, y, far: { x: x + 200, y: y + 100 } }, size, 20);
+    assert.ok(badge.x + 20 <= x || badge.y + 20 <= y, `${x}, ${y}`);
+  }
 });
 
 test("a place is in whole pixels, and in the picture", () => {
@@ -64,6 +93,21 @@ test("the card of a note is in the room, and beside its place when it can be", (
   // No side has the width: it is under the place, or over the number when it is low.
   assert.equal(cardAt({ x: 195, y: 100 }, phone, 300, 22).top, 132);
   assert.equal(cardAt({ x: 195, y: 600 }, phone, 300, 22).bottom, 132);
+});
+
+test("the card of a note covers its box only when there is no room beside it", () => {
+  const room = { width: 1000, height: 600 };
+  const box = { x: 100, y: 100, far: { x: 500, y: 300 } };
+  assert.deepEqual(cardAt(box, room, 300, 40), { left: 510, top: 100 });
+  const foot = { x: 100, y: 450, far: { x: 500, y: 550 } };
+  assert.deepEqual(cardAt(foot, room, 300, 40), { left: 510, bottom: 50 });
+  assert.ok(cardAt({ ...box, x: 400, far: { x: 900, y: 300 } }, room, 300, 40).left + 300 < 400);
+  const phone = { width: 390, height: 700 };
+  const wide = (y: number, to: number) =>
+    cardAt({ x: 20, y, far: { x: 370, y: to } }, phone, 300, 22);
+  assert.deepEqual(wide(50, 200), { left: 45, top: 210 });
+  assert.deepEqual(wide(500, 650), { left: 45, bottom: 232 });
+  assert.deepEqual(wide(50, 600), { left: 45, bottom: 8 });
 });
 
 test("the notes go after what was typed", () => {

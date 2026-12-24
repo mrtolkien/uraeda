@@ -124,7 +124,7 @@ the last reply.
   click anywhere else", unless something is written in it.
 - **A remark on a picture has a place.** "I want to be able to write a note _at a location_, with
   X/Y. I don't care about drawing": a press on the picture opens the field there, and there is no
-  tool to choose.
+  tool to choose. "Tapping should put a note at the X/Y location. Dragging should do the box".
 - **The keys are the message box's.** "Enter should comment, CMD + Enter should send. Shift + Enter
   for line jumps like the normal composer."
 - **A question can be answered days later, with nothing else open.** "I want context, pros and cons,
