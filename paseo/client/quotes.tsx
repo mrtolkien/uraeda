@@ -8,15 +8,16 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { type Comment, newId, waiting, writtenFor } from "../shared/comment.ts";
+import { type Comment, isAnswer, newId, waiting, writtenFor } from "../shared/comment.ts";
+import { inOneLine } from "./answers.ts";
 import { plainLines } from "./blocks.ts";
 import { sendWith } from "./choice.ts";
-import { useComments, viewOf } from "./comments.ts";
+import { nounOf, useComments } from "./comments.ts";
 import { commentKeys, Growing, IconButton } from "./controls.tsx";
 import { Docked } from "./docked.tsx";
+import { finderOf } from "./find-card.ts";
 import { accentInk, type Press, size, type Theme, thin, type } from "./look.ts";
 import { Smooth } from "./smooth.tsx";
-import { bringInView } from "./web.ts";
 import { inTray } from "./web-dock.ts";
 
 /** What the list takes of the window at most: the chat stays in sight above it. */
@@ -89,7 +90,8 @@ interface QuoteProps {
 function Quote({ comment, agentId, theme, compact, open, turn }: QuoteProps) {
   const { colors } = theme;
   const { act } = useComments(agentId);
-  const view = open ? viewOf({ agentId, reply: comment.reply, block: comment.block }) : null;
+  const find = open ? finderOf(agentId, comment) : null;
+  const noun = nounOf(comment);
   return (
     <View
       style={{
@@ -103,7 +105,7 @@ function Quote({ comment, agentId, theme, compact, open, turn }: QuoteProps) {
         <Pressable
           accessibilityRole="button"
           aria-expanded={open}
-          accessibilityLabel={`${open ? "Fold" : "Unfold"} your comment: ${comment.text.slice(0, 60)}`}
+          accessibilityLabel={`${open ? "Fold" : "Unfold"} your ${noun}: ${comment.text.slice(0, 60)}`}
           onPress={() => turn(!open)}
           style={({ hovered }: Press) => ({
             flex: 1,
@@ -131,23 +133,23 @@ function Quote({ comment, agentId, theme, compact, open, turn }: QuoteProps) {
                 numberOfLines={1}
                 style={{ color: colors.foreground, fontSize: size(theme).base, lineHeight: 20 }}
               >
-                {comment.text}
+                {isAnswer(comment) ? inOneLine(comment.text) : comment.text}
               </Text>
             )}
           </View>
         </Pressable>
         <View style={{ flexDirection: "row", padding: 4 }}>
-          {view ? (
+          {find ? (
             <IconButton
               icon="LocateFixed"
               label="Show it in the chat"
               theme={theme}
-              onPress={() => void bringInView(view)}
+              onPress={find}
             />
           ) : null}
           <IconButton
             icon="X"
-            label="Delete the comment"
+            label={`Delete the ${noun}`}
             theme={theme}
             onPress={() => act("remove", [comment.id])}
           />
@@ -238,8 +240,8 @@ function Words({
         autoFocus
         theme={theme}
         compact={compact}
-        label="Your comment"
-        placeholder="Write a comment"
+        label={`Your ${nounOf(comment)}`}
+        placeholder={isAnswer(comment) ? "Write an answer" : "Write a comment"}
         least={44}
         words={left?.text ?? comment.text}
         change={(text) =>

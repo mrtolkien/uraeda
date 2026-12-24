@@ -217,6 +217,56 @@ I measured your last three months: you delete about 2 GB a month, and the disk h
   ],
 };
 
+const AWAY = {
+  hoursAgo: 0,
+  question: "Where should the second copy of the photos go?",
+  why: "It decides what is left after a fire or a theft. Changing it later means one more copy of 84 GB.",
+  context: `The backup is on a disk **in the same room** as the server. I looked for a place outside of your home that takes 84 GB, and about 3 GB more each month.
+
+| Place | Cost | The first copy |
+| --- | --- | --- |
+| Your brother's server | nothing | 9 hours |
+| Online storage | €1.20 a month | 9 hours |`,
+  options: [
+    {
+      answer: "On your brother's server",
+      effect: "Each night at 04:00, the new photos go to the box that you both use for films.",
+      pros: ["It costs nothing", "You already have an account there"],
+      cons: ["It is off when your brother is away, for 11 days last year"],
+      recommended: "A copy that misses some nights is enough beside the one at home.",
+    },
+    {
+      answer: "In online storage",
+      effect:
+        "Each night at 04:00, the new photos go to a data centre, and a bill comes each month.",
+      pros: ["It is always on"],
+      cons: ["€14 a year, and more as the photos grow"],
+    },
+  ],
+};
+
+const TOLD = {
+  hoursAgo: 0,
+  question: "Who should hear about a backup that fails?",
+  why: "It decides how long a broken backup goes on without anyone who can mend it. One line changes it later.",
+  context: `A backup that fails writes a line in the log of the server, which nobody reads. Last spring, the old one had stopped for **five weeks** before you saw it.`,
+  options: [
+    {
+      answer: "Your phone, the same morning",
+      effect: "At 08:00, a message says which night failed, and why.",
+      pros: ["You hear of it within a day"],
+      cons: ["A night without power sends one too"],
+      recommended: "Two messages in the last year would have been for nothing.",
+    },
+    {
+      answer: "Your phone, after three nights in a row",
+      effect: "A night without power says nothing, and a full disk does on the third day.",
+      pros: ["Only what does not mend itself reaches you"],
+      cons: ["Up to three days of photos have one copy alone"],
+    },
+  ],
+};
+
 export const SCENES: Scene[] = [
   {
     project: "todo-app",
@@ -616,7 +666,7 @@ The server only passes the changes on. If it is away, both devices keep theirs a
     project: "home-server",
     prompt: "Back up the photos every night",
     replies: [
-      "The backup runs every night at 03:00. The first one took 40 minutes, for 84 GB, and I restored one album from it to check: all 212 photos are the same.\n\nOne choice is yours, and nothing waits for it: until you answer, the backup keeps what you delete.",
+      "The backup runs every night at 03:00. The first one took 40 minutes, for 84 GB, and I restored one album from it to check: all 212 photos are the same.\n\nThree choices are yours, and nothing waits for them: until you answer, the backup keeps what you delete.",
     ],
     inbox: [
       {
@@ -626,6 +676,8 @@ The server only passes the changes on. If it is away, both devices keep theirs a
           "**Lisbon** and **Garden** were never copied to the server, so no backup has them yet. Open the photo app at home once, and tonight's backup takes them.",
       },
       DELETED,
+      AWAY,
+      TOLD,
     ],
     commands: ["restic backup /srv/photos", "restic check --read-data-subset=5%"],
     end: "completed",

@@ -127,7 +127,7 @@ nothing, and that goes by itself when the session works again.
 
 A message is read once the human presses "Mark as read" or archives it, and a question once they
 answer it. Nothing else counts: not being on screen, not being opened, not a time that passes. The
-button stands under the message in the chat, where it is read.
+button stands under the message in the chat, where it is read. An answer counts once it is sent.
 
 > "There should not be a popup here. It should focus it in the chat, that's it. The small list is
 > good."
@@ -184,6 +184,11 @@ the last reply.
 - **What the human adds is part of the message box.** "It should be clear those comments are 'part'
   of the composer." They leave with the normal send, with no button of their own, and stand there
   with the words they are about.
+- **An answer is one of them.** "Answering questions should behave like commenting a line, or
+  commenting an image: it should be put in the composer!" An answer that left at once made
+  "answering multiple questions" start a turn each. It stands in the message box under its question,
+  the chat goes to the next question, and all the answers leave together. Until they do, the
+  question is calm, and the session still needs the human.
 - **A press opens the field itself.** A click on a paragraph, or words dragged over, "should open
   the comment field directly ... I don't think the extra steps adds anything". It closes "if they
   click anywhere else", unless something is written in it.

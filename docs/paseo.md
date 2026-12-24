@@ -184,9 +184,18 @@ cannot show opens in a sheet.
 on screen does not count as read. Once nothing waits in the inbox, a session that works is blue
 again in the sidebar.
 
-Answer whenever you like: the agent goes on with what does not depend on your answer, and gets it in
-the turn that runs. A question still open when the turn ends stands under the last reply, with all
-that it needs to be answered. Press its title to fold it.
+Answer whenever you like: the agent goes on with what does not depend on your answer. A question
+still open when the turn ends stands under the last reply, with all that it needs to be answered.
+Press its title to fold it.
+
+**Your answers wait in the message box, as comments do**, so you can answer several questions and
+send them at once. "Answer", or Enter in its field, puts one there and brings you to the next
+question. They leave with your next message, which can have words and comments of its own. "Send",
+or Cmd+Enter in the field, sends it all at once. Until then, the pencil under the question changes
+the answer, and the cross in the message box takes it out. The session stays orange, with "Answered,
+not sent" once no question is left.
+
+<img src="images/paseo/answers.webp" alt="Two answers in the message box, each under its question, and the next question above them" width="420">
 
 <img src="images/paseo/question.webp" alt="A question with its context, and its answers with what speaks for and against each" width="420">
 
