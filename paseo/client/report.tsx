@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Kind } from "../shared/progress.ts";
+import { readChatPicture } from "../shared/pictures.ts";
 import { readReport, readReportFile, type Report } from "../shared/report.ts";
 import { Heading } from "./heading.tsx";
 import { accentInk, dotColor, inkColor, type Theme, thin, type } from "./look.ts";
@@ -102,11 +103,21 @@ function Words({ text, theme }: { text: string; theme: Theme }) {
   );
 }
 
-export function useFile(agentId: string, name: string, on = true) {
-  const read = useRpc(readReportFile);
+/** How to read a file of a report, or with `chat` a picture of the chat by its path. */
+export function useReader(agentId: string, chat = false) {
+  const report = useRpc(readReportFile);
+  const picture = useRpc(readChatPicture);
+  return (name: string) => (chat ? picture({ agentId, path: name }) : report({ agentId, name }));
+}
+
+/** `version` is new when the file of this name is: without it, a file is read once. */
+export function useFile(agentId: string, name: string, on = true, chat = false, version = "") {
+  const read = useReader(agentId, chat);
   return useQuery({
-    queryKey: ["report-file", agentId, name],
-    queryFn: () => read({ agentId, name }),
+    queryKey: ["file", chat, agentId, name, version],
+    // The one before stays until the new one of the same name is read.
+    placeholderData: (last, before) => (before?.queryKey[3] === name ? last : undefined),
+    queryFn: () => read(name),
     staleTime: Infinity,
     enabled: on,
   }).data;

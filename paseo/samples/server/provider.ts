@@ -312,6 +312,9 @@ async function promptSession(input: Prompted, state: ExampleState): Promise<void
     input: {},
     output: "Shown.",
   });
+  scene?.reads?.forEach((filePath, index) =>
+    call(`read-${name}-${index}`, "Read", { type: "read", filePath }),
+  );
   // A finished session ends with its reply, and a running one goes on after it.
   if (scene?.end === "completed") fillInbox(scene, call);
   // A model takes a moment before its first word.

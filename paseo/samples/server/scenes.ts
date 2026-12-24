@@ -14,6 +14,10 @@ export interface Scene {
   branch?: string;
   prompt: string;
   replies: string[];
+  /** A picture that goes with the prompt, from the project's sample folder. */
+  attached?: string;
+  /** Pictures that the agent reads before it answers. */
+  reads?: string[];
   /** Put in the user's inbox during the turn, each before some commands. */
   inbox?: ({ hoursAgo: number } & (
     | { about: string; message: string }
@@ -504,6 +508,9 @@ export const SCENES: Scene[] = [
     branch: "2027-01-05-sync-two-devices",
     pull: { number: 44, checks: "pending" },
     prompt: "Build the sync between two devices. And what happens when both are offline?",
+    attached:
+      "2027-01-05-sync-two-devices/specs/2027-01-05-sync-two-devices/mockups/who-changed-what.png",
+    reads: ["specs/2027-01-05-sync-two-devices/mockups/first-copy.png"],
     replies: [
       `I read how the list is stored, and I start with the merge. This is what one edit does, from one device to the other:
 
@@ -519,7 +526,13 @@ sequenceDiagram
   P-->>S: up to date
 \`\`\`
 
-The server only passes the changes on. If it is away, both devices keep theirs and send them later, as in [Automerge](https://automerge.org/docs/hello/).`,
+The server only passes the changes on. If it is away, both devices keep theirs and send them later, as in [Automerge](https://automerge.org/docs/hello/).
+
+Two devices already work together, and they catch up after a lost connection:
+
+![Two devices at work](tries/two-devices.png)
+
+![After a lost connection](tries/back-online.png)`,
     ],
     inbox: OFFLINE,
     decisions: SYNC_CHOICES,

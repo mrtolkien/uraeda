@@ -107,6 +107,10 @@ shows the flat colours.
   they open the session. Work that goes on is drawn still, however long it takes.
 - **What the human's own act moves is animated**, briefly: a row that opens, a list that shifts.
   Content never jumps.
+- **What the human reads or writes in stays where it is**, whatever the agent does meanwhile: "I was
+  trying to respond to question ... and the chat jumped a full screen up". When the turn ends and a
+  card moves under the last reply, it takes the same height on screen, with the field, the words,
+  and the cursor. Only their own scroll, or a message that they send, moves it.
 
 ## What is done takes less room
 
@@ -223,4 +227,6 @@ The same views, in the same order, 390 points wide. Text that wraps takes the fu
 counts, and times go on the line of the title. An overview never opens by itself there.
 
 A field, and what a press opens at the end of the chat, open in a sheet: it stays above the
-keyboard, and is read from its top.
+keyboard, and is read from its top. The end of the chat draws it (`paseo/client/chat-sheets.tsx`),
+never the card that opened it: a turn that ends folds that card away, and the sheet would close on
+the words that are typed.

@@ -1,6 +1,7 @@
 import type { PluginClientContext, PluginComposerPillItemProps } from "@getpaseo/plugin/client";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
+import { PressedPicture } from "./chat-pictures.tsx";
 import { bring, chats, type Job, jobOf, keepUnsent, revealWith, takeUnsent } from "./jobs.ts";
 import type { Theme } from "./look.ts";
 import { Editor } from "./notes-view.tsx";
@@ -98,8 +99,9 @@ export function Annotator({ agentId, theme, layout }: PluginComposerPillItemProp
   return (
     <View ref={home} style={{ position: "absolute" }}>
       {over ? (
-        <Editor
+        <PressedPicture
           key={over.job.id}
+          agentId={agentId}
           job={over.job}
           theme={theme}
           compact={layout.compact}

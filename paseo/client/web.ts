@@ -34,6 +34,8 @@ export interface PageNode {
   readonly children: ArrayLike<PageNode>;
   scrollTop: number;
   readonly scrollHeight: number;
+  readonly clientHeight: number;
+  readonly style: Record<string, string>;
   readonly textContent: string | null;
 }
 export interface TextBox extends PageNode {
@@ -50,6 +52,9 @@ export interface PageEvent {
     items: ArrayLike<{ kind: string; type: string }>;
     setData(type: string, words: string): void;
   } | null;
+  readonly type: string;
+  /** The buttons of the mouse that are held. */
+  readonly buttons: number;
   target: PageNode;
   clientX: number;
   clientY: number;
@@ -329,6 +334,7 @@ export function scrollUp(scroller: PageNode, by: number, { Event, WheelEvent }: 
  */
 export function bringInView(view: unknown): boolean {
   if (!page || !view) return false;
+  brought = Date.now();
   const from = page;
   const node = view as PageNode;
   const scroller = scrollerOf(node, from);
@@ -339,12 +345,19 @@ export function bringInView(view: unknown): boolean {
     frames = now === height ? frames + 1 : 0;
     height = now;
     if (frames < STILL && left-- > 0) return requestAnimationFrame(look);
+    brought = Date.now();
     const tall = scroller && height > scroller.getBoundingClientRect().height;
     node.scrollIntoView({ block: tall ? "start" : "center", behavior: "smooth" });
   };
   look();
   return true;
 }
+
+let brought = 0;
+/** How long the chat may take to go to a view, its first looks included. */
+const GOES = 1000;
+/** Whether the chat goes to a view now, which the user asked for. */
+export const isGoing = () => Date.now() - brought < GOES;
 
 /** How many frames a view may take to have its height. */
 const LOOKS = 40;

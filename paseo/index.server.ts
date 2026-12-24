@@ -14,6 +14,7 @@ import {
 } from "./server/inbox.ts";
 import { answerMentions } from "./server/mention.ts";
 import { localNotes } from "./server/notes.ts";
+import { answerPictures } from "./server/pictures.ts";
 import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress.ts";
 import { answerProjects } from "./server/project.ts";
 import { answerReading } from "./server/reading.ts";
@@ -41,6 +42,7 @@ export default function contribute(server: PluginServerContext) {
   answerReading(server);
   answerReports(server);
   answerFiles(server);
+  answerPictures(server);
   answerProjects(server);
   answerWalls(server);
   answerMentions(server);

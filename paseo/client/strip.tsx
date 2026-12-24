@@ -1,11 +1,13 @@
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useRef, useState } from "react";
-import { Image, Pressable, type ScrollView as Scroller, View } from "react-native";
+import { Image, Pressable, type ScrollView as Scroller, Text, View } from "react-native";
+import type { ListedPicture } from "../shared/pictures.ts";
 import { IconButton } from "./controls.tsx";
 import { Gallery } from "./gallery.tsx";
 import { accentInk, type Press, type Theme } from "./look.ts";
 import { shapeOf } from "./picture.ts";
-import { type Props, useFile } from "./report.tsx";
+import { pinsIn } from "./pins.ts";
+import { type Props, useFile, useReader } from "./report.tsx";
 
 /** Every picture has the same height, whatever its shape: a tall one takes no more room. */
 const TALL = 96;
@@ -15,10 +17,26 @@ const GAP = 8;
 
 /**
  * The pictures in one line of small ones, which scrolls. A press shows one large, ready for notes
- * where they can be written.
+ * where they can be written. `listed` says that the names are paths of the chat's pictures, and what
+ * is known of each, and `most` how many of the latest the line has: a tile before them opens the ones
+ * before.
  */
-export function Strip({ names, ...props }: Props & { names: readonly string[] }) {
+export function Strip({
+  names,
+  listed,
+  most = names.length,
+  ...props
+}: Props & {
+  names: readonly string[];
+  listed?: ReadonlyMap<string, ListedPicture>;
+  most?: number;
+}) {
   const { theme, compact } = props;
+  const chat = listed !== undefined;
+  const read = useReader(props.agentId, chat);
+  const useUri = (agentId: string, name: string) =>
+    useFile(agentId, name, true, chat, versionOf(listed?.get(name)));
+  const before = Math.max(0, names.length - most);
   const [at, setAt] = useState<number | null>(null);
   const [room, setRoom] = useState(0);
   const [length, setLength] = useState(0);
@@ -46,17 +64,24 @@ export function Strip({ names, ...props }: Props & { names: readonly string[] })
         scrollEventThrottle={50}
         onScroll={(event) => setFrom(event.nativeEvent.contentOffset.x)}
         onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
-        onContentSizeChange={setLength}
+        onContentSizeChange={(width) => {
+          setLength(width);
+          // A line that has only the latest ones starts at its end, with the latest in sight.
+          if (most < names.length) line.current?.scrollToEnd({ animated: false });
+        }}
         style={{ flex: 1, height: TALL }}
         contentContainerStyle={{ gap: GAP }}
       >
-        {names.map((name, index) => (
+        {before ? <Earlier many={before} theme={theme} press={() => setAt(before - 1)} /> : null}
+        {names.slice(before).map((name, index) => (
           <Thumbnail
             key={name}
             {...props}
             name={name}
-            place={index + 1}
-            press={() => setAt(index)}
+            chat={chat}
+            version={versionOf(listed?.get(name))}
+            place={before + index + 1}
+            press={() => setAt(before + index)}
           />
         ))}
       </ScrollView>
@@ -69,8 +94,41 @@ export function Strip({ names, ...props }: Props & { names: readonly string[] })
           press={() => move(1)}
         />
       ) : null}
-      <Gallery {...props} names={names} at={at} go={setAt} useUri={useFile} />
+      <Gallery
+        {...props}
+        names={names}
+        at={at}
+        go={setAt}
+        read={read}
+        marked={(name) => pinsIn(listed?.get(name)?.name ?? "")}
+        useUri={useUri}
+      />
     </View>
+  );
+}
+
+/** What a picture of the chat is now: a file of its name can be written again. */
+const versionOf = (file: ListedPicture | undefined) => (file ? `${file.at} ${file.size}` : "");
+
+/** The pictures that the line leaves out. */
+function Earlier({ many, theme, press }: { many: number; theme: Theme; press(): void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Show the ${many} pictures before`}
+      onPress={press}
+      style={({ hovered }: Press) => ({
+        width: NARROWEST,
+        height: TALL,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: hovered ? accentInk(theme) : theme.colors.border,
+        alignItems: "center",
+        justifyContent: "center",
+      })}
+    >
+      <Text style={{ color: theme.colors.foregroundMuted }}>{`+${many}`}</Text>
+    </Pressable>
   );
 }
 
@@ -96,10 +154,12 @@ function Thumbnail({
   agentId,
   name,
   theme,
+  chat,
+  version,
   place,
   press,
-}: Props & { name: string; place: number; press(): void }) {
-  const uri = useFile(agentId, name);
+}: Props & { name: string; chat: boolean; version: string; place: number; press(): void }) {
+  const uri = useFile(agentId, name, true, chat, version);
   const [ratio, setRatio] = useState<number | null>(null);
   if (!uri) return null;
   return (

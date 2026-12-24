@@ -9,6 +9,7 @@ import {
   useContext,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -33,9 +34,10 @@ import {
   sendWith,
   useChoice,
 } from "./choice.ts";
-import { InView, keyOf, nounOf, type Place, place, useComments } from "./comments.ts";
+import { atChat, InView, keyOf, nounOf, type Place, place, useComments } from "./comments.ts";
 import { Button, commentKeys, Growing, hideKeyboard, IconButton } from "./controls.tsx";
 import { Diagram } from "./diagram.tsx";
+import { openField } from "./fields.ts";
 import { flush } from "./kept.ts";
 import { accentInk, cardColor, size, steady, type Theme, thin, type } from "./look.ts";
 import { canPeek, Peek } from "./peek.tsx";
@@ -46,6 +48,7 @@ import { Table, Wide } from "./table.tsx";
 import { RunInTerminal } from "./terminal.tsx";
 import { bringInView, followsPage, hasKeyboard, type Named, namedUnder } from "./web.ts";
 import { followEnd, goOn, holdPart, PART, toBox, unmark } from "./web-choice.ts";
+import { holdWriting } from "./web-place.ts";
 
 export const replySchema = z.object({
   text: z.string(),
@@ -252,19 +255,100 @@ export interface Shade {
   bar: string | null;
 }
 
-/** The field of a part: whether it is open in this view, and what opens, fills, and closes it. */
-function useField(props: PartProps, body: RefObject<View | null>) {
-  const { text, agentId, reply, block, theme, compact, kept } = props;
-  const here = useContext(InView);
-  const sheets = useSheets(compact);
+/** What draws the open field of a comment, and what closes it: in its paragraph, or in a sheet. */
+export function useCommentField({
+  agentId,
+  theme,
+  compact,
+  kept,
+  field,
+  view,
+}: Pick<PartProps, "agentId" | "theme" | "compact" | "kept"> & {
+  field: Comment | undefined;
+  /** Its paragraph, while the chat keeps it loaded. */
+  view(): unknown;
+}) {
   const { comments, type, close: end } = kept;
-  const mine = (one: Comment) => one.reply === reply && one.block === block;
-  const field = comments.findLast((one) => mine(one) && one.open === here);
   const old = comments.find(({ id }) => id === field?.changes);
   // The paragraph can leave the screen while its field is open: its words are stored first.
   useEffect(() => () => flush(agentId), [agentId]);
   /** The field that has just closed: its sheet says once more that it closes, before it is drawn again. */
   const closed = useRef<string | null>(null);
+  const isOpen = field !== undefined;
+  useEffect(() => {
+    if (isOpen) closed.current = null;
+  }, [isOpen]);
+  /** The words of the field are a comment: its name. */
+  const keep = (words: string): string | null => {
+    if (!field) return null;
+    const kept = words && words !== old?.text;
+    end({ ...field, text: words }, kept ? "keep" : "drop");
+    unmark();
+    return old?.id ?? (words ? field.id : null);
+  };
+  const close = (how: Closing) => {
+    if (!field || closed.current === field.id) return false;
+    closed.current = field.id;
+    hideKeyboard();
+    if (!compact) holdPart(view());
+    const words = field.text.trim();
+    // Esc hides the field: its words are there when it opens again.
+    if (how === "hide" && words !== (old?.text ?? "")) end({ ...field, text: words }, "hide");
+    else if (how === "drop") end(field, "drop");
+    else {
+      const id = keep(words);
+      if (how === "send" && id) sendWith(agentId, id);
+    }
+    unmark();
+    if (how === "leave" || how === "send" || (compact && !hasKeyboard())) return Boolean(words);
+    // The keys go on: a comment leads to the next part, and any other end to where they were.
+    if (how === "keep") goOn(view());
+    else if (compact) return Boolean(words);
+    else if (cameByKeys()) choosePart(keyOf({ ...field, agentId, here: field.open ?? "" }));
+    else toBox(view());
+    return Boolean(words);
+  };
+  const draw = (look: Pick<FieldProps, "inline" | "above" | "about">) =>
+    field ? (
+      <Field
+        key={field.id}
+        agentId={agentId}
+        theme={theme}
+        compact={compact}
+        words={field.text}
+        off={!field.text.trim() && !old}
+        change={(words) => type({ ...field, text: words })}
+        close={close}
+        {...look}
+      />
+    ) : null;
+  return { close, closed, draw };
+}
+
+/** The field of a part: whether it is open in this view, and what opens, fills, and closes it. */
+function useField(props: PartProps, body: RefObject<View | null>) {
+  const { text, agentId, reply, block, theme, compact, kept } = props;
+  const here = useContext(InView);
+  const sheets = useSheets(compact);
+  const { comments, type } = kept;
+  const mine = (one: Comment) => one.reply === reply && one.block === block;
+  const field = comments.findLast((one) => mine(one) && one.open === here);
+  const writing = useCommentField({
+    agentId,
+    theme,
+    compact,
+    kept,
+    field,
+    view: () => body.current,
+  });
+  const { close, closed } = writing;
+  const isInline = field !== undefined && !sheets;
+  useLayoutEffect(() => (isInline ? holdWriting(body.current) : undefined), [body, isInline]);
+  /** On a phone, the chat draws the sheet: this paragraph can be folded away while it is open. */
+  const inSheet = sheets && atChat(here) ? field?.id : undefined;
+  useEffect(() => {
+    if (inSheet) openField(agentId, { kind: "comment", id: inSheet });
+  }, [agentId, inSheet]);
   /** About a passage, or a comment that waits. Words that were left there come back. */
   const edit = (passage: string | null, first = "", comment?: Comment) => {
     closed.current = null;
@@ -281,56 +365,13 @@ function useField(props: PartProps, body: RefObject<View | null>) {
     };
     type({ ...(again ? left : start), open: here });
   };
-  /** The words of the field are a comment: its name. */
-  const keep = (words: string): string | null => {
-    if (!field) return null;
-    const kept = words && words !== old?.text;
-    end({ ...field, text: words }, kept ? "keep" : "drop");
-    unmark();
-    return old?.id ?? (words ? field.id : null);
-  };
-  const close = (how: Closing) => {
-    if (!field || closed.current === field.id) return false;
-    closed.current = field.id;
-    hideKeyboard();
-    if (!compact) holdPart(body.current);
-    const words = field.text.trim();
-    // Esc hides the field: its words are there when it opens again.
-    if (how === "hide" && words !== (old?.text ?? "")) end({ ...field, text: words }, "hide");
-    else if (how === "drop") end(field, "drop");
-    else {
-      const id = keep(words);
-      if (how === "send" && id) sendWith(agentId, id);
-    }
-    unmark();
-    if (how === "leave" || how === "send" || (compact && !hasKeyboard())) return Boolean(words);
-    // The keys go on: a comment leads to the next part, and any other end to where they were.
-    if (how === "keep") goOn(body.current);
-    else if (compact) return Boolean(words);
-    else if (cameByKeys()) choosePart(keyOf({ agentId, reply, block, here }));
-    else toBox(body.current);
-    return Boolean(words);
-  };
   // A sheet covers the block that it is about: one of the plugin's own comes along, whole.
-  const along = sheets ? props.face?.({ tint: "transparent", bar: null }) : undefined;
+  const above = sheets ? props.face?.({ tint: "transparent", bar: null }) : undefined;
+  const isKnown = field?.passage === text && (!sheets || above);
   const draw = () =>
-    field ? (
-      <Field
-        key={field.id}
-        agentId={agentId}
-        theme={theme}
-        compact={compact}
-        words={field.text}
-        inline={!sheets}
-        above={along}
-        about={field.passage === text && (!sheets || along) ? null : field.passage}
-        off={!field.text.trim() && !old}
-        change={(words) => type({ ...field, text: words })}
-        close={close}
-      />
-    ) : null;
+    writing.draw({ inline: !sheets, above, about: isKnown ? null : (field?.passage ?? null) });
   const shown = comments.filter((one) => mine(one) && !isWritten(one));
-  return { field, shown, sheets, edit, close, draw };
+  return { field, shown, sheets, own: sheets && !atChat(here), edit, close, draw };
 }
 
 /**
@@ -344,7 +385,7 @@ const Part = memo(function Part(props: PartProps) {
   const [over, setOver] = useState(false);
   const [room, setRoom] = useState(0);
   const body = useRef<View>(null);
-  const { field, shown, sheets, edit, close, draw } = useField(props, body);
+  const { field, shown, sheets, own, edit, close, draw } = useField(props, body);
   const key = useSpot(props, body, edit);
   const choice = useChoice(key);
   const whole = choice !== null && choice.words === null;
@@ -427,7 +468,7 @@ const Part = memo(function Part(props: PartProps) {
         )}
         {!sheets && field && !shown.some(({ id }) => id === field.changes) ? draw() : null}
       </Smooth>
-      {sheets ? (
+      {own ? (
         <Sheet title="Your comment" open={Boolean(field)} close={() => close("hide")}>
           {draw()}
         </Sheet>

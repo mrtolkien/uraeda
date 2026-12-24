@@ -6,8 +6,9 @@ import type { Question as Asked } from "../shared/inbox.ts";
 import { draftOf, letter, nextToAnswer, NOTHING, textOf } from "./answers.ts";
 import { unmarked } from "./blocks.ts";
 import { sendWith } from "./choice.ts";
-import { InView } from "./comments.ts";
+import { atChat, InView } from "./comments.ts";
 import { Button, commentKeys, Growing, hideKeyboard } from "./controls.tsx";
+import { openField, useChanging } from "./fields.ts";
 import { findCard } from "./find-card.ts";
 import { type Entry, useAnswer, useInbox } from "./inbox.ts";
 import { Heading } from "./heading.tsx";
@@ -46,14 +47,14 @@ interface QuestionProps {
 /** What is picked and written of an answer, and what puts it in the message box. */
 function useWriting(
   { asked, entry, agentId, compact, ...on }: Omit<QuestionProps, "theme">,
-  body: RefObject<View | null>,
+  /** Closes the sheet of the field. */
+  shut: () => void,
+  body?: RefObject<View | null>,
 ) {
   const id = entry?.item.id ?? "";
   const pick = entry?.draft ?? NOTHING;
   const { draft, place, takeOut } = useAnswer(agentId, { id, question: asked.question });
-  const [changing, setChanging] = useState(false);
-  /** The sheet of the field is open. */
-  const [writing, setWriting] = useState(false);
+  const [changing, setChanging] = useChanging(agentId, id);
   const goOn = useGoOn({ agentId, id, compact });
   const [composer] = useComposers({ agentId });
   // The card can leave the screen while its words are typed: they are stored first.
@@ -62,7 +63,7 @@ function useWriting(
   const text = textOf(asked.options, pick);
   const put = () => {
     hideKeyboard();
-    setWriting(false);
+    shut();
     setChanging(false);
     on.answered?.();
     return place(text);
@@ -72,8 +73,6 @@ function useWriting(
     text,
     placed,
     changing,
-    writing,
-    setWriting,
     takeOut,
     draft(next: typeof pick) {
       on.begun?.();
@@ -82,7 +81,7 @@ function useWriting(
     /** It can have been changed in the message box. */
     edit() {
       if (placed !== null) draft(draftOf(asked.options, placed));
-      holdTop(body.current);
+      holdTop(body?.current);
       setChanging(true);
     },
     cancel: placed === null ? null : () => setChanging(false),
@@ -103,19 +102,80 @@ function useWriting(
 /** What deciding needs, then the answers with what speaks for and against each. */
 export function QuestionBody(props: QuestionProps) {
   const body = useRef<View>(null);
-  const answer = useWriting(props, body);
+  const [writing, setWriting] = useState(false);
+  const here = useContext(InView);
+  const shut = () => setWriting(false);
+  const answer = useWriting(props, shut, body);
+  const { entry, agentId } = props;
+  // In the chat, the turn can end while the sheet is open, and take this card away.
+  const open = () =>
+    entry && atChat(here)
+      ? openField(agentId, { kind: "answer", id: entry.item.id })
+      : setWriting(true);
   return (
     <View ref={body}>
-      <Asking {...props} answer={answer} />
+      <Asking {...props} answer={answer} open={open} />
+      <AnswerSheet {...props} answer={answer} open={writing} close={shut} />
     </View>
   );
 }
 
-function Asking({
-  theme,
+type Answering = QuestionProps & { answer: ReturnType<typeof useWriting> };
+
+function AnswerField({
+  asked,
   answer,
-  ...props
-}: QuestionProps & { answer: ReturnType<typeof useWriting> }) {
+  theme,
+  compact,
+  ...more
+}: Pick<Answering, "asked" | "answer" | "theme" | "compact"> & {
+  autoFocus?: boolean;
+  open?(): void;
+}) {
+  const { pick, text, draft, keep, send, cancel } = answer;
+  const isPicked = pick.option !== null && asked.options[pick.option] !== undefined;
+  return (
+    <AnswerBox
+      theme={theme}
+      compact={compact}
+      words={pick.words}
+      picked={isPicked ? letter(pick.option ?? 0) : null}
+      off={!text}
+      change={(next) => draft({ ...pick, words: next })}
+      keep={keep}
+      send={send}
+      cancel={cancel}
+      {...more}
+    />
+  );
+}
+
+/** On a phone, an answer is written in a sheet: the question again, what is picked, and the field. */
+function AnswerSheet({ open, close, ...props }: Answering & { open: boolean; close(): void }) {
+  const { asked, answer, theme } = props;
+  const look = type(theme);
+  const line = textOf(asked.options, { ...answer.pick, words: "" });
+  return (
+    <Sheet title="Your answer" open={open} close={close}>
+      <Text style={look.h3}>
+        <Marks text={asked.question} theme={theme} />
+      </Text>
+      {line ? (
+        <Text style={look.quiet}>
+          <Marks text={line} theme={theme} />
+        </Text>
+      ) : null}
+      <AnswerField {...props} autoFocus />
+    </Sheet>
+  );
+}
+
+/** The sheet of a question whose card is in the chat, and may leave it: see `ChatSheets`. */
+export function ChatAnswer(props: QuestionProps & { open: boolean; close(): void }) {
+  return <AnswerSheet {...props} answer={useWriting(props, props.close)} />;
+}
+
+function Asking({ theme, answer, open, ...props }: Answering & { open(): void }) {
   const { asked, entry, agentId, compact } = props;
   const { pick, placed, draft } = answer;
   const sheets = useSheets(compact);
@@ -132,21 +192,6 @@ function Asking({
         remove={answer.takeOut}
       />
     );
-  const chosen = pick.option === null ? undefined : asked.options[pick.option];
-  const box = (shut: boolean) => (
-    <AnswerBox
-      theme={theme}
-      compact={compact}
-      words={pick.words}
-      picked={chosen ? letter(pick.option ?? 0) : null}
-      off={!answer.text}
-      change={(next) => draft({ ...pick, words: next })}
-      keep={answer.keep}
-      send={answer.send}
-      cancel={answer.cancel}
-      {...(shut ? { open: () => answer.setWriting(true) } : { autoFocus: sheets })}
-    />
-  );
   return (
     <View style={{ gap: 22 }}>
       <View style={{ gap: 4 }}>
@@ -176,20 +221,13 @@ function Asking({
       {waits ? (
         <View style={{ gap: 8 }}>
           <Heading icon="PenLine" title="Your answer" theme={theme} />
-          {box(sheets)}
-          {sheets ? (
-            <Sheet title="Your answer" open={answer.writing} close={() => answer.setWriting(false)}>
-              <Text style={look.h3}>
-                <Marks text={asked.question} theme={theme} />
-              </Text>
-              {chosen ? (
-                <Text style={look.quiet}>
-                  <Marks text={textOf(asked.options, { ...pick, words: "" })} theme={theme} />
-                </Text>
-              ) : null}
-              {box(false)}
-            </Sheet>
-          ) : null}
+          <AnswerField
+            asked={asked}
+            answer={answer}
+            theme={theme}
+            compact={compact}
+            {...(sheets ? { open } : {})}
+          />
         </View>
       ) : (
         <Text style={look.quiet}>This question is closed.</Text>

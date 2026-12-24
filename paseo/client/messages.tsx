@@ -6,7 +6,14 @@ import type {
 } from "@getpaseo/plugin/client";
 import { useAgent, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { ComposerPill, Icon, ScrollView } from "@getpaseo/plugin/client/ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import type { z } from "zod";
 import type { askInput, messageInput } from "../shared/inbox.ts";
@@ -16,6 +23,7 @@ import { useBreath } from "./breath.ts";
 import { Button, IconButton } from "./controls.tsx";
 import { findCard, useEnd, useFound } from "./find-card.ts";
 import { Heading } from "./heading.tsx";
+import { ChatSheets } from "./chat-sheets.tsx";
 import { InView } from "./comments.ts";
 import { type Entry, useInbox } from "./inbox.ts";
 import {
@@ -35,6 +43,7 @@ import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
 import { age, NOT_SENT } from "./state.ts";
 import { bringInView, followsPage, holdTop } from "./web.ts";
+import { holdCard, isAt, putAt, type Spot, takePlace } from "./web-place.ts";
 
 /** What the agent said to the user while it went on working, where it said it. */
 export function MessageCard({
@@ -801,6 +810,7 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
   const [reading, setReading] = useState<string | null>(null);
   const [found, setFound] = useState<{ id: string } | null>(null);
   const cards = useRef(new Map<string, View>());
+  const room = useRef<View>(null);
   useEnd(agentId, (id) => {
     const entry = inbox.find(({ item }) => item.id === id);
     const there = followsPage && cards.current.has(id) && entry && isOpen(entry);
@@ -811,10 +821,17 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
   useEffect(() => {
     if (found) bringInView(cards.current.get(found.id));
   }, [found]);
+  // The agent can start again by itself: the card that the user reads then stays.
+  const [last, setLast] = useState({ over, kept: "" });
+  if (last.over !== over) {
+    const at = over ? undefined : inbox.find(({ item }) => isAt(agentId, item.id));
+    setLast({ over, kept: at?.item.id ?? "" });
+  }
   const shown = byNeed(
     inbox.filter(
       (entry) =>
         opened.get(entry.item.id) === "card" ||
+        (entry.item.id === last.kept && rankOf(entry) !== "quiet") ||
         (over && !entry.archived && rankOf(entry) !== "quiet"),
     ),
   );
@@ -832,9 +849,13 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
           {shown.map((entry) => {
             const { id } = entry.item;
             return (
-              <View
+              <Standing
                 key={id}
-                ref={(view) => {
+                agentId={agentId}
+                id={id}
+                room={room}
+                open={() => isOpen(entry) || put(id, "row")}
+                hold={(view) => {
                   if (view) cards.current.set(id, view);
                   else cards.current.delete(id);
                 }}
@@ -851,11 +872,15 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
                   view="waiting"
                   {...props}
                 />
-              </View>
+              </Standing>
             );
           })}
+          <View ref={room} />
         </View>
       ) : null}
+      <InView.Provider value={over ? "waiting" : "chat"}>
+        <ChatSheets inbox={inbox} put={(id, as) => over && put(id, as)} {...props} />
+      </InView.Provider>
       {/* It stays open when the next turn starts, since the user may still be reading. */}
       <Reader
         entry={inbox.find((entry) => entry.item.id === reading)}
@@ -866,6 +891,53 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
       />
     </>
   );
+}
+
+/**
+ * Takes the place of the card that stood in the chat: when the turn ends, Paseo folds that one away,
+ * and the user may be reading it, or writing in it. They go on in this one, at the same height.
+ */
+function Standing({
+  agentId,
+  id,
+  room,
+  open,
+  hold,
+  children,
+}: {
+  agentId: string;
+  id: string;
+  /** An empty view under the cards. */
+  room: RefObject<View | null>;
+  /** Shows all of it. */
+  open(): void;
+  hold(view: View | null): void;
+  children: ReactNode;
+}) {
+  const card = useRef<View>(null);
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const show = useRef(open);
+  useLayoutEffect(() => {
+    show.current = open;
+  });
+  useLayoutEffect(() => {
+    hold(card.current);
+    const leave = holdCard(card.current, "end", agentId, id, () => room.current);
+    const take = takePlace(agentId, id, (left) => {
+      show.current();
+      setSpot(left);
+    });
+    return () => {
+      hold(null);
+      take();
+      leave();
+    };
+    // `hold` does the same at each drawing.
+  }, [agentId, id]);
+  useLayoutEffect(() => {
+    if (spot) putAt(card.current, spot, room.current);
+  }, [room, spot]);
+  return <View ref={card}>{children}</View>;
 }
 
 /** One thing of the inbox in a sheet of its own. */
