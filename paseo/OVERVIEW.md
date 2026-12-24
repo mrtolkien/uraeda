@@ -27,6 +27,8 @@ that does not call the tools shows its title and its state alone.
   you is ready. Drag a project by its name to move it. Settle a session with ⌘S.
 - A session that you write and do not send yet has its own row, with its words, project, and model.
   ⌘N starts one.
+- A session's row and its overview show the pull request of its branch, until it is merged or
+  closed, with a red icon for a failed check or a conflict.
 - Double-click a session to open its overview.
 - A project has a page, to set its icon and pull its main branch.
 - ⌘U opens the first unread session, and Ctrl+Tab the next one of the sidebar.
@@ -55,7 +57,9 @@ It sends nothing to any service of its own. It reads files of the session's fold
 `AGENTS.local.md` of its main checkout, the folder of a report that an agent names, and the end of
 Claude Code's own logs, for when a subagent ended. It shows a picture outside the feature's folder
 only when the agent named it. It runs `git` to find the session's branch and, when the pointer rests
-on the link of a GitHub pull request, `gh` to read its title, if you have it.
+on the link of a GitHub pull request, `gh` to read its title, if you have it. The pull request on a
+row and an overview is what Paseo already knows about the workspace: Paseo asks GitHub for it with
+your `gh`, and the plugin makes no request of its own.
 
 It writes one folder in the system's temporary folder, which only your account can open: the command
 for scripts, and what they said. The permission to run its four tools is saved with each session

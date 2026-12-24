@@ -12,9 +12,12 @@ import { allOver, KIND } from "./kinds.ts";
 import { SideButton } from "./lines.tsx";
 import { accentInk, dotColor, glowOf, hushed, inkColor, MONO, size, thin, under } from "./look.ts";
 import { PartLights } from "./parts.tsx";
+import { PullMark } from "./pull-mark.tsx";
+import { type Pull, wordsOfPull } from "./pulls.ts";
 import { Severity } from "./severity.tsx";
 import { Smooth } from "./smooth.tsx";
 import { isShown, type State, WORDS } from "./state.ts";
+import { usePull } from "./use-pull.ts";
 
 type Props = PluginSidebarViewProps;
 
@@ -144,6 +147,7 @@ export function Row({
   const building = total > 0 && done < total;
   const { compact } = view.layout;
   const press = useTwice(onPress, compact ? undefined : overview);
+  const pull = usePull(workspace);
   return (
     <View
       onPointerEnter={() => setOver(true)}
@@ -153,7 +157,7 @@ export function Row({
       <Pressable
         accessibilityRole="button"
         testID={state === "needs" && !active ? "uraeda-row-needs" : undefined}
-        accessibilityLabel={`${title}. ${project?.name ? `${project.name}. ` : ""}${WORDS[state]}${now ? `: ${now}` : ""}`}
+        accessibilityLabel={`${title}. ${project?.name ? `${project.name}. ` : ""}${WORDS[state]}${now ? `: ${now}` : ""}${pull ? `. ${wordsOfPull(pull)}` : ""}`}
         aria-selected={active}
         onPress={press}
         onLongPress={compact ? () => setMenu(!menu) : undefined}
@@ -184,10 +188,9 @@ export function Row({
             severity={severity}
             count={building ? `${done}/${total}` : null}
             bare={room < 200}
+            pull={pull}
           />
-          {parts.length && !allOver(parts) ? (
-            <PartLights parts={parts} theme={words.theme} compact={view.layout.compact} />
-          ) : null}
+          <Lights parts={parts} view={words} />
           <Track done={done} total={total} live={live} view={view} below={project ? 7 : 5} />
         </View>
       </Pressable>
@@ -206,6 +209,12 @@ export function Row({
       />
     </View>
   );
+}
+
+/** The platforms of a release, until all of them are out. */
+function Lights({ parts, view }: { parts: NonNullable<Progress["parts"]>; view: Props }) {
+  if (!parts.length || allOver(parts)) return null;
+  return <PartLights parts={parts} theme={view.theme} compact={view.layout.compact} />;
 }
 
 /** In the column of the logos, level with the title of the row. */
@@ -364,7 +373,7 @@ export function Name({
   );
 }
 
-/** Under the title: where, how bad, what it does now, and how far it is. */
+/** Under the title: where, how bad, what it does now, how far it is, and its pull request. */
 function Facts({
   view,
   state,
@@ -373,12 +382,17 @@ function Facts({
   severity,
   count,
   bare,
+  pull,
 }: Pick<RowProps, "view" | "state" | "now"> &
-  Pick<Progress, "where" | "severity"> & { count: string | null; bare: boolean }) {
+  Pick<Progress, "where" | "severity"> & {
+    count: string | null;
+    bare: boolean;
+    pull: Pull | null;
+  }) {
   const { theme, layout } = view;
   const { line, fact } = small(view);
   const calls = state === "needs" || state === "ready" || state === "failed";
-  if (!now && !where && !severity && !count) return null;
+  if (!now && !where && !severity && !count && !pull) return null;
   return (
     <View style={{ flexDirection: "row", gap: 8, alignItems: "center", height: line.lineHeight }}>
       {where ? (
@@ -394,6 +408,7 @@ function Facts({
         {unmarked(now)}
       </Text>
       {count ? <Text style={fact}>{count}</Text> : null}
+      {pull ? <PullMark pull={pull} theme={theme} style={fact} /> : null}
     </View>
   );
 }

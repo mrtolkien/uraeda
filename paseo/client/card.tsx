@@ -1,14 +1,27 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { type Kind, type Progress, readProgress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { Dot } from "./dot.tsx";
 import { KIND, kindOf, over } from "./kinds.ts";
-import { cardColor, accentInk, dotColor, inkColor, type Theme, thin, type } from "./look.ts";
+import { openAddress } from "./links.ts";
+import {
+  accentInk,
+  cardColor,
+  dotColor,
+  inkColor,
+  type Press,
+  type Theme,
+  thin,
+  type,
+} from "./look.ts";
 import { PartBar } from "./parts.tsx";
+import { PullMark } from "./pull-mark.tsx";
+import { type Pull, wordsOfPull } from "./pulls.ts";
 import { Severity } from "./severity.tsx";
 import { linesOf, runs, stateOf, WORDS } from "./state.ts";
+import { usePull } from "./use-pull.ts";
 
 /** What Paseo says of the workspace that a session runs in. */
 export interface Surroundings {
@@ -24,18 +37,22 @@ export function SessionCard({
   place,
   theme,
   compact,
+  links,
 }: {
   agent: PluginAgentSnapshot;
   asks: boolean;
   place: Surroundings | null;
   theme: Theme;
   compact: boolean;
+  /** Where a link of the card opens. */
+  links: Parameters<typeof openAddress>[1];
 }) {
   const { colors } = theme;
   const look = type(theme);
   const state = stateOf(agent, asks);
   const progress = readProgress(agent.metadata);
   const { where, severity } = progress;
+  const pull = usePull(agent.workspace);
   // It waits for the user, and its work goes on beside that.
   const aside = runs(agent) && state !== "working";
   return (
@@ -49,7 +66,13 @@ export function SessionCard({
         backgroundColor: state === "quiet" ? cardColor(theme) : thin(dotColor(theme, state), 0.08),
       }}
     >
-      <Facts kind={kindOf(agent.metadata)} place={place} theme={theme} />
+      <Facts
+        kind={kindOf(agent.metadata)}
+        place={place}
+        theme={theme}
+        pull={pull}
+        open={(url) => openAddress(url, links)}
+      />
       <Text selectable accessibilityRole="header" style={look.h1}>
         {linesOf(agent, asks).title}
       </Text>
@@ -84,20 +107,32 @@ export function SessionCard({
   );
 }
 
-/** The kind of session, its project, its branch, and what it changed there. */
+/** The kind of session, its project, its branch, what it changed there, and its pull request. */
 function Facts({
   kind,
   place,
   theme,
+  pull,
+  open,
 }: {
   kind: Kind | undefined;
   place: Surroundings | null;
   theme: Theme;
+  pull: Pull | null;
+  open(url: string): void;
 }) {
   const look = type(theme);
   const { project, branch, diff } = place ?? {};
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14 }}>
+    <View
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: 14,
+        rowGap: 6,
+      }}
+    >
       {kind ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Icon name={KIND[kind].icon} size={14} color={accentInk(theme)} />
@@ -117,6 +152,25 @@ function Facts({
           <Text style={{ color: inkColor(theme, "ready") }}>+{diff.additions}</Text>{" "}
           <Text style={{ color: inkColor(theme, "failed") }}>−{diff.deletions}</Text>
         </Text>
+      ) : null}
+      {pull ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${wordsOfPull(pull)}. Opens it`}
+          onPress={() => open(pull.url)}
+          hitSlop={10}
+          // It takes no room from the line, and shows as pressable under the pointer.
+          style={({ hovered }: Press) => ({
+            paddingHorizontal: 6,
+            paddingVertical: 4,
+            marginHorizontal: -6,
+            marginVertical: -4,
+            borderRadius: 6,
+            backgroundColor: hovered ? thin(theme.colors.foreground, 0.09) : "transparent",
+          })}
+        >
+          <PullMark pull={pull} theme={theme} style={look.fact} />
+        </Pressable>
       ) : null}
     </View>
   );

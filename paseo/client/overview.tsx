@@ -107,7 +107,14 @@ export function Overview({
       <View style={{ width: "100%", maxWidth: flat ? 1480 : 720, gap: 30, opacity: width ? 1 : 0 }}>
         <View style={{ flexDirection: beside ? "row" : "column", gap: beside ? 32 : 30 }}>
           <View style={{ ...side, gap: 12 }}>
-            <SessionCard agent={agent} asks={asks} place={place} theme={theme} compact={compact} />
+            <SessionCard
+              agent={agent}
+              asks={asks}
+              place={place}
+              theme={theme}
+              compact={compact}
+              links={{ navigation, workspaceId }}
+            />
             <TasksCard progress={progress} theme={theme} />
           </View>
           {inbox.length ? (
