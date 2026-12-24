@@ -35,6 +35,8 @@ export default function contribute(server: PluginServerContext) {
               })),
             }
           : {}),
+        // Said in the turn, which can start a moment after this.
+        ...(scene.waits ? { waits: ago(-0.01) } : {}),
         since: Object.fromEntries(
           (startedHoursAgo ?? []).map((hours, index) => [progress.stages?.[index], ago(hours)]),
         ),

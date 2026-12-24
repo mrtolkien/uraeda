@@ -27,9 +27,13 @@ export interface Scene {
     stage: string;
     task: string;
     state: "working" | "apart" | "done" | "failed";
+    /** An agent of Paseo's own: the end of the turn is not its end. */
+    own?: boolean;
     /** When it started, and when it ended. */
     minutesAgo: number[];
   }[];
+  /** Its turn ended only to wait for its subagents. */
+  waits?: boolean;
   progress?: Record<string, unknown> & {
     /** When a part started and ended. */
     parts?: { minutesAgo?: number[]; [key: string]: unknown }[];
@@ -558,6 +562,21 @@ The server only passes the changes on. If it is away, both devices keep theirs a
       kind: "change",
       title: "Search recipes by ingredients",
       now: "Ready to try, with 240 recipes",
+    },
+  },
+  {
+    project: "recipes",
+    prompt: "Check that every recipe still opens",
+    replies: ["An agent opens all 240 recipes. I go on when it ends."],
+    end: "completed",
+    waits: true,
+    subagents: [
+      { stage: "", task: "Open 240 recipes", state: "working", own: true, minutesAgo: [4] },
+    ],
+    progress: {
+      kind: "job",
+      title: "Check every recipe",
+      now: "Opens 240 recipes, one by one",
     },
   },
   {

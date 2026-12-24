@@ -28,6 +28,9 @@ what the session is for and what it does now, with its task while it builds.
 
 - **A glow means that you have not looked yet.** It ends when you open the session. The colour stays
   until you answer or the session goes on.
+- **A session that waits for its own job is still at work.** When its turn ends only for a build or
+  tests to finish, it stays blue, and goes on by itself. One that left a preview running for you is
+  done, so it is green. The agent says which it is, and one that says nothing is green.
 - **The counts at the top open the next session** of that state at each press.
 - **A release shows its platforms** until all are out, with the reason under them when one fails.
 - **Reports and jobs that are done fold into one line** per project. One that needs you leaves it.
@@ -39,12 +42,13 @@ stops or needs you. A project whose sessions all work has no place of its own un
 where you put them, on all your devices, whatever starts or ends in them. One that you never moved
 comes at the end, by name.
 
-**Settle a session when you are done with it**: press the check on its row, or ⇧⌘S with the session
-open (Ctrl+Shift+S on Linux and Windows). On a phone, hold the row. Settling stops nothing and
-deletes nothing. A settled session moves to "Settled", the folded line at the bottom of the sidebar,
-and comes back by itself when a turn starts in it. The same shortcut, or the arrow on its line,
-takes it back. With a file or a terminal in front, the shortcut is about every session of that
-workspace. After it settles one, the shortcut opens the next session of the sidebar.
+**Settle a session when you are done with it**: press the check on its row, or ⌘S with the session
+open (Ctrl+Shift+S on Linux and Windows). While you write in a file, ⌘S saves it, and ⇧⌘S settles.
+On a phone, hold the row. Settling stops nothing and deletes nothing. A settled session moves to
+"Settled", the folded line at the bottom of the sidebar, and comes back by itself when a turn starts
+in it. The same shortcut, or the arrow on its line, takes it back. With a file or a terminal in
+front, the shortcut is about every session of that workspace. After it settles one, the shortcut
+opens the next session of the sidebar.
 
 **A session that you write and do not send yet stays in the sidebar**, in its project, with a dashed
 circle. ⌘N (Ctrl+N) starts one in the project that you look at, and the "+" beside a project's name
@@ -178,7 +182,8 @@ on screen does not count as read. Once nothing waits in the inbox, a session tha
 again in the sidebar.
 
 Answer whenever you like: the agent goes on with what does not depend on your answer, and gets it in
-the turn that runs. A question still open when the turn ends stands under the last reply.
+the turn that runs. A question still open when the turn ends stands under the last reply, with all
+that it needs to be answered. Press its title to fold it.
 
 <img src="images/paseo/question.webp" alt="A question with its context, and its answers with what speaks for and against each" width="420">
 

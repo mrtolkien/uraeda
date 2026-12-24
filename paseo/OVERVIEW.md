@@ -23,7 +23,8 @@ that does not call the tools shows its title and its state alone.
 ## What it does
 
 - The sidebar groups sessions by project, with what needs you first, and those that work at the
-  bottom. Drag a project by its name to move it. Settle a session with ⇧⌘S.
+  bottom. One that waits for its own build or tests is at work, and one that left a preview up for
+  you is ready. Drag a project by its name to move it. Settle a session with ⌘S.
 - A session that you write and do not send yet has its own row, with its words, project, and model.
   ⌘N starts one.
 - Double-click a session to open its overview.

@@ -1,4 +1,5 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
+import { readSubagents } from "../shared/flow.ts";
 import { newMessages, openQuestions, readRead } from "../shared/inbox.ts";
 import { readProgress } from "../shared/progress.ts";
 import { readTurn } from "../shared/turn.ts";
@@ -32,14 +33,25 @@ export interface Around {
   since: string | null;
 }
 
+/**
+ * Its turn ended only to wait for a job of its own. Paseo gives the number of commands left running
+ * alone, and a preview's server looks the same as a build there: so the session says which it is.
+ */
+function waitsForJob({ metadata, backgroundWork }: PluginAgentSnapshot): boolean {
+  const { waits, left = 0 } = readTurn(metadata) ?? {};
+  const isOpen = ({ state }: { state: string }) => state === "working" || state === "apart";
+  return Boolean(waits) && (backgroundWork.count > left || readSubagents(metadata).some(isOpen));
+}
+
+/** Its turn runs, or a job of its own does. A command left running for the human does not count. */
 export const runs = (agent: PluginAgentSnapshot) =>
-  agent.status === "running" || agent.status === "initializing" || agent.backgroundWork.count > 0;
+  agent.status === "running" || agent.status === "initializing" || waitsForJob(agent);
 
 /** The plugin saw its question for a permission, and no answer to it. */
 export const asksHere = (agent: PluginAgentSnapshot) =>
   agent.status === "running" && Boolean(readTurn(agent.metadata)?.asks?.length);
 
-/** One rule for every surface; the first that holds wins. A long command is never "needs you". */
+/** One rule for every surface; the first that holds wins. */
 export function stateOf(agent: PluginAgentSnapshot, asks: boolean): State {
   if (asks && agent.status === "running") return "needs";
   if (agent.status === "error" || agent.attentionReason === "error") return "failed";
@@ -57,7 +69,8 @@ const timesOf = (agent: PluginAgentSnapshot, { asks, since }: Around) =>
     ...openQuestions(agent.metadata).map((question) => question.at),
     ...newMessages(agent.metadata).map((message) => message.at),
     // Paseo clears its own mark only when the chat is seen, and a session can open on its overview.
-    ...(asks || agent.requiresAttention
+    // The end of a turn that only waits for a job is not for the user.
+    ...(asks || (agent.requiresAttention && stateOf(agent, asks) !== "working")
       ? [since ?? readTurn(agent.metadata)?.to ?? agent.updatedAt]
       : []),
   ].map((time) => Date.parse(time));

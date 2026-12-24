@@ -343,14 +343,21 @@ interface EntriesProps {
 function Body({
   entry,
   answered,
+  begun,
   view,
   ...rest
-}: EntriesProps & Pick<EntryProps, "entry" | "view"> & { answered?(): void }) {
+}: EntriesProps & Pick<EntryProps, "entry" | "view"> & { answered?(): void; begun?(): void }) {
   const { item } = entry;
   return (
     <InView.Provider value={view}>
       {item.kind === "question" ? (
-        <QuestionBody asked={item} entry={entry} {...rest} {...(answered ? { answered } : {})} />
+        <QuestionBody
+          asked={item}
+          entry={entry}
+          {...rest}
+          {...(answered ? { answered } : {})}
+          {...(begun ? { begun } : {})}
+        />
       ) : (
         <Paragraphs text={item.message} ready {...rest} />
       )}
@@ -358,17 +365,19 @@ function Body({
   );
 }
 
-/** What is open: a card stays one while it is open, though its question was just answered. */
-type Opened = ReadonlyMap<string, "card" | "row">;
+/** What the user opened or began to answer, which stays as it is until they shut it, and what they shut. */
+type Opened = ReadonlyMap<string, "card" | "row" | "shut">;
 
-function useOpened() {
+/** What is pressed opens. In the chat, a question is open from the start while it waits. */
+function useOpened(inChat: boolean) {
   const [opened, setOpened] = useState<Opened>(new Map());
-  const turn = (id: string, as: "card" | "row") => {
-    const next = new Map(opened);
-    if (!next.delete(id)) next.set(id, as);
-    setOpened(next);
-  };
-  return { opened, turn };
+  const isOpen = ({ item, waits }: Entry) =>
+    opened.has(item.id) ? opened.get(item.id) !== "shut" : inChat && waits;
+  const put = (id: string, as: "card" | "row" | "shut") =>
+    setOpened((now) => (now.get(id) === as ? now : new Map(now).set(id, as)));
+  const turn = (entry: Entry, as: "card" | "row") =>
+    put(entry.item.id, isOpen(entry) ? "shut" : as);
+  return { opened, isOpen, put, turn };
 }
 
 /** What waits is a card. What was read is a line, and what was put away is folded under them. */
@@ -383,7 +392,7 @@ export function InboxPart({
 }) {
   const { theme } = props;
   const { inbox, archive, markSeen } = useInbox(props.agentId);
-  const { opened, turn } = useOpened();
+  const { opened, isOpen, put, turn } = useOpened(false);
   const isCard = (entry: Entry) =>
     rankOf(entry) !== "quiet" || opened.get(entry.item.id) === "card";
   const kept = inbox.filter((entry) => !entry.archived);
@@ -394,8 +403,8 @@ export function InboxPart({
     <PastRow
       key={entry.item.id}
       entry={entry}
-      open={opened.has(entry.item.id)}
-      turn={() => (find ? find(entry.item.id) : turn(entry.item.id, "row"))}
+      open={isOpen(entry)}
+      turn={() => (find ? find(entry.item.id) : turn(entry, "row"))}
       archive={() => void archive([entry.item.id], !entry.archived)}
       view="overview"
       {...props}
@@ -419,13 +428,13 @@ export function InboxPart({
             <WaitingCard
               key={entry.item.id}
               entry={entry}
-              open={opened.has(entry.item.id)}
+              open={isOpen(entry)}
               leads={find !== undefined}
-              turn={() => (find ? find(entry.item.id) : turn(entry.item.id, "card"))}
+              turn={() => (find ? find(entry.item.id) : turn(entry, "card"))}
               read={() => {
                 void markSeen([entry.item.id]);
                 // It becomes a line at once.
-                if (opened.has(entry.item.id)) turn(entry.item.id, "card");
+                put(entry.item.id, "shut");
               }}
               archive={() => void archive([entry.item.id], true)}
               view="overview"
@@ -526,10 +535,12 @@ interface EntryProps extends EntriesProps {
 interface WaitingProps extends EntryProps {
   /** A press leads to the chat, and opens nothing here. */
   leads?: boolean;
+  /** Once the user picks or writes something of an answer. */
+  begun?(): void;
   read(): void;
 }
 
-function WaitingCard({ entry, open, turn, read, archive, leads, ...props }: WaitingProps) {
+function WaitingCard({ entry, open, turn, begun, read, archive, leads, ...props }: WaitingProps) {
   const { theme } = props;
   const { colors } = theme;
   const look = type(theme);
@@ -602,7 +613,7 @@ function WaitingCard({ entry, open, turn, read, archive, leads, ...props }: Wait
       <Smooth>
         {open ? (
           <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 14 }}>
-            <Body entry={entry} {...props} />
+            <Body entry={entry} {...props} {...(begun ? { begun } : {})} />
           </View>
         ) : null}
       </Smooth>
@@ -730,14 +741,14 @@ function PastRow({ entry, open, turn, archive, ...props }: EntryProps) {
 function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
   const { agentId } = props;
   const { inbox, archive, markSeen } = useInbox(agentId);
-  const { opened, turn } = useOpened();
+  const { opened, isOpen, put, turn } = useOpened(true);
   const sheets = useSheets(props.compact);
   const [reading, setReading] = useState<string | null>(null);
   const [found, setFound] = useState<{ id: string } | null>(null);
   const cards = useRef(new Map<string, View>());
   useEnd(agentId, (id) => {
     if (sheets) return setReading(id);
-    if (!opened.has(id)) turn(id, "card");
+    put(id, "card");
     setFound({ id });
   });
   useEffect(() => {
@@ -746,14 +757,16 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
   const shown = byNeed(
     inbox.filter(
       (entry) =>
-        opened.has(entry.item.id) || (over && !entry.archived && rankOf(entry) !== "quiet"),
+        opened.get(entry.item.id) === "card" ||
+        (over && !entry.archived && rankOf(entry) !== "quiet"),
     ),
   );
-  const press = ({ item: { id } }: Entry) => (sheets ? setReading(id) : turn(id, "card"));
+  const press = (entry: Entry) =>
+    sheets && !isOpen(entry) ? setReading(entry.item.id) : turn(entry, "card");
   /** It is done with, so it leaves the end of the chat. */
   const leave = (id: string, act: () => void) => {
     act();
-    if (opened.has(id)) turn(id, "card");
+    put(id, "shut");
   };
   return (
     <>
@@ -771,8 +784,9 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
               >
                 <WaitingCard
                   entry={entry}
-                  open={opened.has(id)}
+                  open={isOpen(entry)}
                   turn={() => press(entry)}
+                  begun={() => put(id, "card")}
                   read={() => leave(id, () => void markSeen([id]))}
                   archive={() => leave(id, () => void archive([id], true))}
                   view="waiting"

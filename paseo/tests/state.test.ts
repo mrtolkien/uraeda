@@ -37,6 +37,7 @@ const message = {
 
 test("the state of a session: the first that holds wins", () => {
   const running = { status: "running" } as const;
+  const left = { backgroundWork: { count: 1 } };
   const cases: [string, Partial<PluginAgentSnapshot>, boolean, State][] = [
     ["a permission in a turn", running, true, "needs"],
     [
@@ -54,13 +55,21 @@ test("the state of a session: the first that holds wins", () => {
     ],
     ["a new message in a turn", { ...running, metadata: { [INBOX]: [message] } }, false, "ready"],
     ["a turn", running, false, "working"],
-    [
-      "a command left running",
-      { backgroundWork: { count: 1 }, requiresAttention: true },
-      false,
-      "working",
-    ],
+    ["a turn, with a command beside it", { ...running, ...left }, false, "working"],
     ["a turn that ended", { requiresAttention: true }, false, "ready"],
+    [
+      "a turn that ended, with a server left running",
+      { ...left, requiresAttention: true },
+      false,
+      "ready",
+    ],
+    [
+      "a question, with a server left running",
+      { ...left, requiresAttention: true, metadata: { [INBOX]: [question] } },
+      false,
+      "needs",
+    ],
+    ["a server left running, once the chat was seen", left, false, "quiet"],
     ["nothing", {}, false, "quiet"],
   ];
   for (const [name, over, asks, state] of cases)
@@ -88,6 +97,42 @@ test("a session glows until it is opened, and again with a later question", () =
   assert.equal(unchecked(opened("2026-12-01T12:00:00Z", question), around), false);
   const later = { ...question, id: "later", at: "2026-12-01T13:00:00Z" };
   assert.equal(unchecked(opened("2026-12-01T12:00:00Z", question, later), around), true);
+});
+
+test("a session that ended its turn glows with a server left running, until it is opened", () => {
+  const ended = (metadata: object) =>
+    session({ backgroundWork: { count: 1 }, requiresAttention: true, metadata } as never);
+  const around = { asks: false, since: "2026-12-01T11:00:00Z" };
+  const read = { seen: [], answers: {}, checked: "2026-12-01T12:00:00Z" };
+  assert.equal(unchecked(ended({}), around), true);
+  assert.equal(unchecked(ended({ [READ]: read }), around), false);
+});
+
+test("a session that waits for its own job works, until nothing of it runs or it has a question", () => {
+  const at = "2026-12-01T10:05:00Z";
+  const over = (count: number, turn: object, metadata: object = {}) =>
+    session({
+      backgroundWork: { count },
+      requiresAttention: true,
+      metadata: { "uraeda.turn": { from: at, to: at, ...turn }, ...metadata },
+    } as never);
+  const subagent = (state: string) => ({
+    "uraeda.subagents": [{ id: "s", task: "Review", state, at }],
+  });
+  const cases: [string, PluginAgentSnapshot, State][] = [
+    ["a job", over(1, { waits: true }), "working"],
+    ["a job beside a preview", over(2, { waits: true, left: 1 }), "working"],
+    ["the preview alone, once the job is over", over(1, { waits: true, left: 1 }), "ready"],
+    ["nothing runs any more", over(0, { waits: true }), "ready"],
+    ["a question", over(1, { waits: true }, { [INBOX]: [question] }), "needs"],
+    ["a subagent", over(0, { waits: true }, subagent("apart")), "working"],
+    ["a subagent that is done", over(0, { waits: true }, subagent("done")), "ready"],
+  ];
+  const around = { asks: false, since: "2026-12-01T11:00:00Z" };
+  for (const [name, agent, state] of cases) {
+    assert.equal(stateOf(agent, false), state, name);
+    assert.equal(unchecked(agent, around), state !== "working", name);
+  }
 });
 
 test("what needs the human is above the rest, with its question", () => {

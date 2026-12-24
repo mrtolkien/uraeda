@@ -42,6 +42,18 @@ steps of the work do not: the sidebar and the overview show those.
 | Working                     | blue   | nothing                   |
 | Quiet                       | grey   | nothing                   |
 
+Active sessions are "only … the ones asking for my attention". A turn can end with something still
+running, and that is two different things, with "a clear distinction of both":
+
+- **It waits for its own job**, such as tests or a release, and goes on by itself: it is working.
+- **It left something up for the human**, such as a preview, and is done: it is ready. "Your
+  background task shows you as "working" in my views, I never saw you wanted me."
+
+Paseo gives the same facts for both, and a command's words do not tell them apart: so the session
+says that it waits, and is asked about it when it did not. Its word holds while the job runs, and
+ends with the next thing it says, or once it answered the human. Without a word it is ready: a look
+too many costs less than a session that is hidden.
+
 On a theme that is not the plugin's, the state colours are Catppuccin's.
 
 ## The themes are glass over a wallpaper
@@ -183,6 +195,9 @@ the last reply.
 - **A question can be answered days later, with nothing else open.** "I want context, pros and cons,
   ... Like uraeda's clarifications." It shows what exists, an example with real names, and what
   speaks for and against each answer.
+- **A question starts unfolded in the chat.** "It should start unfolded in the chat, not in the
+  inbox/overview": while it waits, all of it is open under the last reply, on a phone too, and a
+  press on its title folds it. The inbox's list and the overview keep it short.
 - **The views know no project.** "Should be pretty agnostic to the project": the names of platforms,
   steps, and parts are the agent's words, never a list in the plugin.
 
@@ -191,5 +206,5 @@ the last reply.
 The same views, in the same order, 390 points wide. Text that wraps takes the full width, and icons,
 counts, and times go on the line of the title. An overview never opens by itself there.
 
-A field, and what is opened at the end of the chat, open in a sheet: it stays above the keyboard,
-and is read from its top.
+A field, and what a press opens at the end of the chat, open in a sheet: it stays above the
+keyboard, and is read from its top.

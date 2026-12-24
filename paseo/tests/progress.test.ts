@@ -24,6 +24,13 @@ test("parts keep their place and their times", () => {
   assert.deepEqual(parts[1], { name: "Mac", state: "waiting" });
 });
 
+test("a session waits for its own job until it says something else", () => {
+  const waiting = withSaid({}, { now: "The tests run", waits: true }, minute(1)).progress;
+  assert.equal(waiting.waits, minute(1));
+  assert.equal(readProgress({ [PROGRESS]: waiting }).waits, minute(1));
+  assert.equal("waits" in withSaid(waiting, { now: "Look at it" }, minute(2)).progress, false);
+});
+
 test("a step missing from the list goes after the current one", () => {
   const before = { stages: ["Spec", "Build", "Review"], stage: "Spec" };
   const { progress, added } = withSaid(before, { stage: "Plan" }, minute(0));

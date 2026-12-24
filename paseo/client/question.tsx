@@ -33,12 +33,14 @@ interface QuestionProps {
   theme: Theme;
   agentId: string;
   compact: boolean;
+  /** Once something of an answer is picked or written. */
+  begun?(): void;
   /** Once the answer is sent. */
   answered?(): void;
 }
 
 /** What deciding needs, then the answers with what speaks for and against each. */
-export function QuestionBody({ asked, entry, theme, agentId, compact, answered }: QuestionProps) {
+export function QuestionBody({ asked, entry, theme, agentId, compact, ...on }: QuestionProps) {
   const pick = entry?.draft ?? { option: null, words: "" };
   const answer = useAnswer(agentId, entry?.item.id ?? "");
   const [sending, setSending] = useState(false);
@@ -53,13 +55,17 @@ export function QuestionBody({ asked, entry, theme, agentId, compact, answered }
   const chosen = pick.option === null ? undefined : asked.options[pick.option];
   const words = pick.words.trim();
   const line = chosen ? `${letter(pick.option ?? 0)}. ${unmarked(chosen.answer)}` : "";
+  const draft = (next: typeof pick) => {
+    on.begun?.();
+    answer.draft(next);
+  };
   const send = async () => {
     hideKeyboard();
     setSending(true);
     setFailed(null);
     try {
       await answer.send(asked.question, [line, words].filter(Boolean).join("\n\n"));
-      answered?.();
+      on.answered?.();
     } catch (error) {
       setFailed(error instanceof Error ? error.message : String(error));
     } finally {
@@ -74,7 +80,7 @@ export function QuestionBody({ asked, entry, theme, agentId, compact, answered }
       picked={chosen ? letter(pick.option ?? 0) : null}
       off={sending || (!chosen && !words)}
       failed={failed}
-      change={(next) => answer.draft({ ...pick, words: next })}
+      change={(next) => draft({ ...pick, words: next })}
       send={() => void send()}
       {...(shut ? { open: () => setWriting(true) } : { autoFocus: sheets })}
     />
@@ -101,7 +107,7 @@ export function QuestionBody({ asked, entry, theme, agentId, compact, answered }
             on={pick.option === index}
             off={!waits}
             theme={theme}
-            press={() => answer.draft({ ...pick, option: pick.option === index ? null : index })}
+            press={() => draft({ ...pick, option: pick.option === index ? null : index })}
           />
         ))}
       </View>
