@@ -66,7 +66,7 @@ export function inkColor(theme: Theme, state: State): string {
   return from ? `rgb(${from.map((part) => Math.round(part * 0.66)).join(", ")})` : color;
 }
 
-/** The words of a part that failed. They are small, and can lie on a card: on a dark theme they are paler. */
+/** The words of a part that failed. They are small, and the row can be open: on a dark theme they are paler. */
 export function failedInk(theme: Theme): string {
   const from = isDark(theme) && channels(dotColor(theme, "failed"));
   if (!from) return inkColor(theme, "failed");

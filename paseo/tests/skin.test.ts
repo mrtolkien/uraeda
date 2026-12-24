@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { BLURS } from "../client/blurs.ts";
 import { channels, type Channels, contrast, over } from "../client/color.ts";
 import { FONTS } from "../client/fonts.ts";
-import { FAINT, PALER, PILLS, SESSION, sheenOf, tintOf, tooFaint } from "../client/glass.ts";
+import { FAINT, LIFT, PALER, PILLS, sheenOf, tintOf, tooFaint } from "../client/glass.ts";
 import { PALETTES } from "../client/palettes.ts";
 import { answerWalls } from "../server/wallpaper.ts";
 import type { Paseo } from "../server/store.ts";
@@ -35,7 +35,7 @@ for (const palette of PALETTES) {
     }
   });
 
-  test(`${palette.name}: a session that works can be read on its card`, () => {
+  test(`${palette.name}: a session that works can be read, also under the pointer and open`, () => {
     const { appearance, colors, lit, status } = palette;
     const at = (color: string) => channels(color) as Channels;
     const dark = appearance === "dark";
@@ -49,13 +49,12 @@ for (const palette of PALETTES) {
       pane,
       over([255, 255, 255], sheenOf(palette), pane),
     ])) {
-      const rest = over(at(colors.foreground), SESSION.rest, glass);
-      const second = over(at(colors.mutedForeground), dark ? FAINT : 1, rest);
-      ok(contrast(second, rest) >= 4.5, `its second line: ${contrast(second, rest)}`);
-      for (const more of [0, SESSION.over, SESSION.open]) {
-        const card = over(at(colors.foreground), more, rest);
+      const second = over(at(colors.mutedForeground), dark ? FAINT : 1, glass);
+      ok(contrast(second, glass) >= 4.5, `its second line: ${contrast(second, glass)}`);
+      for (const more of [0, LIFT.over, LIFT.open]) {
+        const row = over(at(colors.foreground), more, glass);
         for (const words of [at(colors.mutedForeground), failed])
-          ok(contrast(words, card) >= 4.5, `${words} at ${more}: ${contrast(words, card)}`);
+          ok(contrast(words, row) >= 4.5, `${words} at ${more}: ${contrast(words, row)}`);
       }
     }
   });
