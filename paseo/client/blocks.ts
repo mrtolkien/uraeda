@@ -86,10 +86,19 @@ export function shortColumns(longest: readonly number[], room: number): number[]
 /** An agent's short line, where Markdown is not drawn. */
 export const unmarked = (line: string) => line.replace(/`|\*\*/g, "");
 
+const ROW = /^\s*\|(.*)\|\s*$/;
+/** The cells of a table's row, apart from each other where no line stands between them. */
+const cellsApart = (line: string) =>
+  ROW.exec(line)?.[1]
+    ?.split(/(?<!\\)\|/)
+    .map((cell) => cell.trim())
+    .filter(Boolean)
+    .join(" · ") ?? line;
+
 /** The first words of a passage, without its marks, to name it in one line. */
 export function plain(passage: string): string {
   const first = passage.split("\n").find((line) => line.trim() && !FENCE.test(line)) ?? "";
-  return first
+  return cellsApart(first)
     .replace(/^\s*(?:#+|>|\d+[.)]|[-*+])\s+/, "")
     .replace(/!?\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/[`|]|\*\*/g, "")
@@ -101,5 +110,5 @@ export const plainLines = (passage: string) =>
   passage
     .split("\n")
     .map(plain)
-    .filter((line) => /[^\s:-]/.test(line))
+    .filter((line) => /[^\s:·-]/.test(line))
     .join("\n");

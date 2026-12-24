@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isTable, longestCells, shortColumns } from "../client/blocks.ts";
+import { isTable, longestCells, shortColumns, plain, plainLines } from "../client/blocks.ts";
 import { draw } from "../server/reading.ts";
 import { LEAST } from "../shared/reading.ts";
 
@@ -55,4 +55,11 @@ test("a table with many columns gives its words the room", () => {
   assert.deepEqual(shortColumns([15, 6, 82, 74], 43), []);
   assert.deepEqual(shortColumns([7, 7, 105], 43), [1, 2]);
   assert.deepEqual(shortColumns([7, 7, 7], 43), [1, 2, 3]);
+});
+
+test("a quoted table keeps its cells apart, and a line with a bar is no table", () => {
+  const table = "| Service | Size |\n| --- | :--- |\n| `Photos` | 38 GB |\n| | none |";
+  assert.equal(plain(table), "Service · Size");
+  assert.equal(plainLines(table), "Service · Size\nPhotos · 38 GB\nnone");
+  assert.equal(plain("Run `a | b` first"), "Run a  b first");
 });
