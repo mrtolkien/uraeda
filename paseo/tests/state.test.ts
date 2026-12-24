@@ -108,6 +108,33 @@ test("a session that ended its turn glows with a server left running, until it i
   assert.equal(unchecked(ended({ [READ]: read }), around), false);
 });
 
+test("a session that waits for its own job works, until nothing of it runs or it has a question", () => {
+  const at = "2026-12-01T10:05:00Z";
+  const over = (count: number, turn: object, metadata: object = {}) =>
+    session({
+      backgroundWork: { count },
+      requiresAttention: true,
+      metadata: { "uraeda.turn": { from: at, to: at, ...turn }, ...metadata },
+    } as never);
+  const subagent = (state: string) => ({
+    "uraeda.subagents": [{ id: "s", task: "Review", state, at }],
+  });
+  const cases: [string, PluginAgentSnapshot, State][] = [
+    ["a job", over(1, { waits: true }), "working"],
+    ["a job beside a preview", over(2, { waits: true, left: 1 }), "working"],
+    ["the preview alone, once the job is over", over(1, { waits: true, left: 1 }), "ready"],
+    ["nothing runs any more", over(0, { waits: true }), "ready"],
+    ["a question", over(1, { waits: true }, { [INBOX]: [question] }), "needs"],
+    ["a subagent", over(0, { waits: true }, subagent("apart")), "working"],
+    ["a subagent that is done", over(0, { waits: true }, subagent("done")), "ready"],
+  ];
+  const around = { asks: false, since: "2026-12-01T11:00:00Z" };
+  for (const [name, agent, state] of cases) {
+    assert.equal(stateOf(agent, false), state, name);
+    assert.equal(unchecked(agent, around), state !== "working", name);
+  }
+});
+
 test("what needs the human is above the rest, with its question", () => {
   const states = ["quiet", "working", "ready", "failed", "needs"] as const;
   const ranked = [...states].sort((a, b) => rankOf(a) - rankOf(b));

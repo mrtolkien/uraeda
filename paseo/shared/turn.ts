@@ -12,6 +12,10 @@ const turnSchema = z.object({
   to: z.string().optional(),
   /** The permissions that it waits for, by their requests. */
   asks: z.array(z.string()).optional(),
+  /** It ended only to wait for a job of its own. */
+  waits: z.boolean().optional(),
+  /** How many commands it had left running for the human, such as a preview: none of them is the job. */
+  left: z.number().optional(),
 });
 export type Turn = z.output<typeof turnSchema>;
 
@@ -19,9 +23,40 @@ export const readTurn = (metadata: Metadata): Turn | null =>
   turnSchema.safeParse(metadata[TURN]).data ?? null;
 
 /** An end with no start is a turn that failed to start: it is a turn too. */
-export const withEnd = (last: Turn | null, at: string): Turn => ({
-  from: last && !last.to ? last.from : at,
-  to: at,
+export function withEnd(last: Turn | null, at: string, work: Work = { running: 0 }): Turn {
+  const from = startOf(last, at);
+  return { from, to: at, ...waitOf(work, from, last?.left ?? 0) };
+}
+
+const startOf = (last: Turn | null, at: string) => (last && !last.to ? last.from : at);
+
+/** What goes on after a turn. */
+export interface Work {
+  /** Paseo gives the number of the commands alone. */
+  running: number;
+  /** When the session last said that it waits for a job, unless it said something else since. */
+  said?: string;
+  /** The human wrote in the turn, so it ends with their answer. */
+  asked?: boolean;
+}
+
+export const saidIn = (from: string, said: string | undefined) =>
+  said !== undefined && Date.parse(said) >= Date.parse(from);
+
+/** A job that ends wakes the session, which often goes back to its wait without a word. */
+function waitOf({ running, said, asked }: Work, from: string, left: number) {
+  const now = saidIn(from, said);
+  if (!now && (!said || asked)) return running ? { left: running } : {};
+  // It waits for a command, so with none but those it had left, one of them is the job.
+  const others = now && running <= left ? 0 : left;
+  return { waits: true, ...(others ? { left: others } : {}) };
+}
+
+/** A new turn. It keeps what the last one left, which its own end compares with. */
+export const withStart = (last: Turn | null, from: string): Turn => ({
+  from,
+  ...(last?.waits ? { waits: true } : {}),
+  ...(last?.left ? { left: last.left } : {}),
 });
 
 /** The turn waits for a permission, or no longer does. */

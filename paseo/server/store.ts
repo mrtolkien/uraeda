@@ -54,7 +54,7 @@ async function inherited(paseo: Paseo, agentId: string, metadata: Metadata): Pro
     )
     .sort((a, b) => lastTurn(b.metadata).localeCompare(lastTurn(a.metadata)))[0]?.metadata;
   if (!last) return metadata;
-  const { ask: _, ...progress } = readProgress(last);
+  const { ask: _, waits: __, ...progress } = readProgress(last);
   const subagents = [...readSubagents(last), ...readSubagents(metadata)].slice(-KEPT);
   return { ...metadata, [PROGRESS]: progress, [SUBAGENTS]: subagents };
 }

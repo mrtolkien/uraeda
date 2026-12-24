@@ -21,17 +21,19 @@ export interface Scene {
   ))[];
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
-  /** Something of it still runs after its turn, as a preview's server does. */
-  leftRunning?: boolean;
   /** The human was done with it so many hours ago. */
   settledHoursAgo?: number;
   subagents?: {
     stage: string;
     task: string;
     state: "working" | "apart" | "done" | "failed";
+    /** An agent of Paseo's own: the end of the turn is not its end. */
+    own?: boolean;
     /** When it started, and when it ended. */
     minutesAgo: number[];
   }[];
+  /** Its turn ended only to wait for its subagents. */
+  waits?: boolean;
   progress?: Record<string, unknown> & {
     /** When a part started and ended. */
     parts?: { minutesAgo?: number[]; [key: string]: unknown }[];
@@ -564,19 +566,17 @@ The server only passes the changes on. If it is away, both devices keep theirs a
   },
   {
     project: "recipes",
-    prompt: "Make a shopping list from the recipes of the week",
-    replies: [
-      "The list works, and a preview runs at http://127.0.0.1:5173 until you have looked. **Tell me if I merge it**, or what to change first.",
-    ],
-    commands: ["just run --port 5173"],
+    prompt: "Check that every recipe still opens",
+    replies: ["An agent opens all 240 recipes. I go on when it ends."],
     end: "completed",
-    leftRunning: true,
+    waits: true,
+    subagents: [
+      { stage: "", task: "Open 240 recipes", state: "working", own: true, minutesAgo: [4] },
+    ],
     progress: {
-      kind: "change",
-      title: "Make a shopping list",
-      now: "Look at it in the preview",
-      tasks: ["Add up the ingredients", "Draw the list", "Merge it"],
-      done: 2,
+      kind: "job",
+      title: "Check every recipe",
+      now: "Opens 240 recipes, one by one",
     },
   },
   {

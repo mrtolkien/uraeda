@@ -42,11 +42,17 @@ steps of the work do not: the sidebar and the overview show those.
 | Working                     | blue   | nothing                   |
 | Quiet                       | grey   | nothing                   |
 
-Only a turn that runs is work. A session that ended its turn is ready, or needs an answer, whatever
-it left running: "your background task shows you as "working" in my views, I never saw you wanted
-me". Paseo gives only the number of those commands, so a preview's server, which never ends, looks
-the same as a build that the session waits for. Both are shown: a look too many costs less than a
-session that is hidden.
+Active sessions are "only … the ones asking for my attention". A turn can end with something still
+running, and that is two different things, with "a clear distinction of both":
+
+- **It waits for its own job**, such as tests or a release, and goes on by itself: it is working.
+- **It left something up for the human**, such as a preview, and is done: it is ready. "Your
+  background task shows you as "working" in my views, I never saw you wanted me."
+
+Paseo gives the same facts for both, and a command's words do not tell them apart: so the session
+says that it waits, and is asked about it when it did not. Its word holds while the job runs, and
+ends with the next thing it says, or once it answered the human. Without a word it is ready: a look
+too many costs less than a session that is hidden.
 
 On a theme that is not the plugin's, the state colours are Catppuccin's.
 

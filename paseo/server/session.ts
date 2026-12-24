@@ -7,6 +7,8 @@ import { paseoHome } from "./home.ts";
 export interface Session {
   cwd: string;
   metadata: Metadata;
+  /** The commands that it left running, counted as Paseo does for a view: without its schedules. */
+  running: number;
 }
 
 /** What Paseo keeps of a session on the disk. It is written before Paseo answers a change. */
@@ -17,7 +19,7 @@ async function storedSession(agentId: string): Promise<Session | null> {
     const text = await readFile(join(agents, folder, `${agentId}.json`), "utf8").catch(() => null);
     if (text === null) continue;
     const { cwd, metadata } = JSON.parse(text) as Partial<Session>;
-    return { cwd: cwd ?? "/", metadata: metadata ?? {} };
+    return { cwd: cwd ?? "/", metadata: metadata ?? {}, running: 0 };
   }
   return null;
 }
@@ -63,7 +65,11 @@ export async function sessionOf(
 ): Promise<Session> {
   const agent = (await paseo.agents.ref(agentId).refresh())?.agent;
   const session = agent
-    ? { cwd: agent.cwd, metadata: agent.metadata ?? {} }
+    ? {
+        cwd: agent.cwd,
+        metadata: agent.metadata ?? {},
+        running: agent.backgroundWork?.runningCount ?? agent.backgroundWork?.count ?? 0,
+      }
     : await storedSession(agentId);
   // Never an empty one in its place: the next change would write over all that it has.
   if (!session) throw new Error(`Paseo has no session ${agentId}.`);

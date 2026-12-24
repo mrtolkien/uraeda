@@ -129,6 +129,12 @@ export const progressInput = z.object({
     .optional()
     .describe("The titles of the tasks of this stage, in order. Only when they change"),
   done: z.number().int().optional().describe("How many of the tasks are finished"),
+  waits: z
+    .boolean()
+    .optional()
+    .describe(
+      "true when your turn ends only to wait for a job of yours that wakes you again: a build, tests, a CI run, a subagent. The user then sees you as working, and is not called. Never for a server or a preview that stays up for them, and never when they have something to read, try, or decide. A call without it says that you no longer wait",
+    ),
 });
 
 const partSchema = partInput.extend({
@@ -147,6 +153,8 @@ const artifactSchema = artifactInput.extend({
 export type Artifact = z.output<typeof artifactSchema>;
 
 const progressSchema = progressInput.extend({
+  /** When it said that it waits for its own job, written by the plugin. */
+  waits: z.string().optional(),
   parts: listOf(partSchema).optional(),
   artifacts: listOf(artifactSchema).optional(),
   notes: listOf(noteInput).optional(),
@@ -165,7 +173,7 @@ export const readProgress = (metadata: Metadata): Progress =>
 type Input = z.output<typeof progressInput>;
 
 /** The current stage is always one of the list, whatever the agent wrote: the overview goes by it. */
-function withStage(before: Progress, input: Omit<Input, "parts" | "artifacts">) {
+function withStage(before: Progress, input: Omit<Input, "parts" | "artifacts" | "waits">) {
   const { stage } = input;
   const stages = input.stages ?? before.stages ?? [];
   if (!stage || !stages.length || stages.includes(stage)) return { input };
@@ -178,7 +186,7 @@ function withStage(before: Progress, input: Omit<Input, "parts" | "artifacts">) 
 /** The progress with what the agent just said, and the stage that its list lacked. */
 export function withSaid(
   before: Progress,
-  { parts, artifacts, ...said }: Input,
+  { parts, artifacts, waits, ...said }: Input,
   at: string,
 ): { progress: Progress; added?: string } {
   const { input, added } = withStage(before, said);
@@ -190,8 +198,11 @@ export function withSaid(
   const made = artifacts?.map((one) => ({ ...one, ...(stage ? { stage } : {}) })) ?? [];
   const again = new Set(made.map(({ target }) => target));
   const others = (before.artifacts ?? []).filter(({ target }) => !again.has(target));
+  // It never outlives the next word: a session that is ready would be hidden.
+  const { waits: _, ...kept } = before;
   const progress = {
-    ...before,
+    ...kept,
+    ...(waits ? { waits: at } : {}),
     ...(moved ? { tasks: [], done: 0 } : {}),
     ...input,
     ...(parts ? { parts: mergeParts(before.parts ?? [], parts, at) } : {}),
