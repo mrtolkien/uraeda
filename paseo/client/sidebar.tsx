@@ -103,7 +103,11 @@ export function Sessions(view: Props) {
       <Counts view={view} asks={asks} />
       <View
         ref={arrange.box}
-        onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
+        onLayout={(event) => {
+          setRoom(event.nativeEvent.layout.height);
+          // Paseo can put a notice under the list as a session opens, which would hide its row.
+          if (Date.now() - sight.at < SETTLES) keepInSight(sight.row);
+        }}
         style={{ flex: 1, overflow: "hidden" }}
       >
         <Animated.View style={{ flex: 1, opacity: arrange.rest }}>
@@ -191,11 +195,13 @@ function useWalk(view: Props, groups: readonly Group[], drafts: Drafts): Walk {
 }
 
 /** The open session that the list was last scrolled to. */
-type Sight = { key: string };
+type Sight = { key: string; row: View | null; at: number };
+/** How long the sidebar can still change its height after a session is opened. */
+const SETTLES = 1000;
 
 /** A session that starts or ends its work changes place while it is open: the list does not follow it. */
 function useSight({ active }: Props): Sight {
-  const [sight] = useState<Sight>(() => ({ key: "" }));
+  const [sight] = useState<Sight>(() => ({ key: "", row: null, at: 0 }));
   const key = active.agent?.key ?? active.workspace?.key ?? "";
   useEffect(() => {
     sight.key = key;
@@ -789,7 +795,10 @@ function FilledRow({ agent, view, sight, apart }: SessionProps & { agent: Plugin
   // The keyboard can open a session that is out of sight.
   useEffect(() => {
     const key = view.active.agent?.key ?? view.active.workspace?.key ?? "";
-    if (active && sight.key !== key) keepInSight(row.current);
+    if (!active || sight.key === key) return;
+    sight.row = row.current;
+    sight.at = Date.now();
+    keepInSight(row.current);
   }, [active]);
   useEffect(() => {
     until.current = checkedAt(agent, around, Date.now());
