@@ -149,9 +149,10 @@ the last reply.
   one line at the bottom, folded, and always in reach. Nothing of it shows before the press, not
   even a count.
 - Sessions are "grouped by project". In a project, the order is "based on when they were ready (and
-  came back to the top part of the sidebar)", the last one first, whatever its state: "I don't like
-  that sessions move in the sidebar when I read them". So reading one never moves it, nor folds it
-  away, and the dot alone says what needs the human. Drafts are under the sessions.
+  came back to the top part of the sidebar)", "oldest at the top. So they don't move", whatever its
+  state: "I don't like that sessions move in the sidebar when I read them". So reading one never
+  moves it, nor folds it away, and the dot alone says what needs the human. Drafts are under the
+  sessions.
 - "Working sessions that don't need me are too visible": all the blue ones are "grouped at the
   bottom of the sidebar, with the logo of their project", in the order of the projects, "but without
   the huge padding and bar". They are drawn muted, and lower than the others. Icons there "are

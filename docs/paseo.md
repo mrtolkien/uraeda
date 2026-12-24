@@ -13,9 +13,10 @@ install it. Its views are a first version, and will change.
 
 ## The sidebar
 
-Sessions are grouped by project, those without one together, and the last one that came back to you
-is first: its turn ended, or it asked or told you something. Reading one never moves its row. Those
-that work are at the bottom, out of the way, in "Working", one card for each, with the logo of their
+Sessions are grouped by project, those without one together, and the one that waits for you the
+longest is first. One that comes back to you, as its turn ended, or as it asked or told you
+something, goes under the others, so no row moves down, and reading one never moves it. Those that
+work are at the bottom, out of the way, in "Working", one card for each, with the logo of their
 project beside its first one: press that line, which has their number, to fold them. Each row says
 what the session is for and what it does now, with its task while it builds.
 

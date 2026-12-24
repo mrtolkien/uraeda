@@ -83,7 +83,7 @@ const isWorking = (asks: Asks) => (agent: PluginAgentSnapshot) =>
 export const SIDEBAR = "sidebar";
 /** Paseo's own icon for them, which it gives to no plugin by name. */
 const DOTTED_FOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6h3a2 2 0 0 1 2 2v2"/><path d="M22 14v4a2 2 0 0 1-2 2h-3"/><path d="M13 20h-2"/><path d="M7 20H4a2 2 0 0 1-2-2v-4"/><path d="M2 10V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.67.9l.81 1.2a2 2 0 0 0 1.69.9H13"/></svg>`;
-/** Sessions under their project. In a project, the last one that came back is at the top. */
+/** Sessions under their project. In a project, one that comes back goes under the others. */
 export function Sessions(view: Props) {
   useWall(view.theme);
   const placed = useOrder();
@@ -310,7 +310,8 @@ function Project(props: ProjectProps) {
   const entered = useEntered();
   const keys = useMemo(() => new Set(workspaces.map((workspace) => workspace.key)), [workspaces]);
   const [heights] = useState<Heights>(() => new Map());
-  // The time that each came back, and never its state: reading one moves nothing.
+  // The time that each came back, and never its state: reading one moves nothing,
+  // and one that comes back goes under those that wait already.
   const cameBack = (agent: PluginAgentSnapshot) =>
     Date.parse(
       backAt(agent, { asks: asks(agent), since: entered.get(agent.workspace.key) || null }),
@@ -318,7 +319,7 @@ function Project(props: ProjectProps) {
   const agents = useAgents({
     where: (agent) => shown(agent) && keys.has(agent.workspace.key) && !isWorking(asks)(agent),
     orderBy: (a, b) =>
-      cameBack(b) - cameBack(a) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
+      cameBack(a) - cameBack(b) || Date.parse(a.createdAt) - Date.parse(b.createdAt),
   });
   const rows: Target[] = [...agents, ...written.map(targetOf)];
   useStops({ id, view, walk, asks }, entered, rows, drafts.open);
