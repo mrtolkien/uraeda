@@ -18,10 +18,12 @@ const UNKNOWN: Opening = { running: false, unread: null, unnoted: false, last: n
 const keptUp = new Set<string>();
 
 /**
- * Opens the chat of a session at the first line of its reply, while that one is unread. Paseo opens
- * a chat at its end, and gives no plugin a way to move it: the page is moved as `scrollUp` does,
- * which Paseo takes for the user's own scroll. A Paseo that draws its chat another way leaves this
- * with nothing to find, and the chat opens at its end.
+ * Opens the chat of a session at the first line of its reply, while that one is unread.
+ *
+ * WORKAROUND: Paseo opens a chat at its end, and gives no plugin a way to move it, so the page is
+ * moved as `scrollUp` does, which Paseo takes for the user's own scroll. A Paseo that draws its chat
+ * another way leaves this with nothing to find, and the chat opens at its end. Replace it once a
+ * plugin can scroll a chat.
  */
 export function OpenAtReply({ agentId }: PluginChatFooterItemProps) {
   const read = useAgent(agentId, openingOf) ?? UNKNOWN;
