@@ -33,11 +33,19 @@ export function dock(home: unknown, body: unknown, place: (box: PageNode) => Pag
   };
 }
 
-/** Sends the message box that has the keys. Its last button is the one that sends, once it holds something. */
-export function pressSend() {
+/** How long Paseo takes at most to draw what was just attached, and between two looks. */
+const DRAWN = 2000;
+const LOOK = 30;
+/**
+ * Sends the message box that has the keys, with its last button. While the agent works, that button
+ * stops it as long as the box is empty: it is pressed only once the box shows what is attached.
+ */
+export function pressSend(until = Date.now() + DRAWN) {
   const box = page?.document.activeElement?.closest(COMPOSER);
-  const buttons = Array.from(box?.querySelectorAll("button") ?? []);
-  buttons.at(-1)?.click();
+  if (!box) return;
+  if (box.querySelectorAll(`${TRAY} ${LINE}`)[0])
+    return Array.from(box.querySelectorAll("button")).at(-1)?.click();
+  if (Date.now() < until) setTimeout(() => pressSend(until), LOOK);
 }
 
 /** Is in the words of a comment's chip, and in its name. Nobody sees it, and it tells it from any other. */

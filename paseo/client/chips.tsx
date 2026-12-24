@@ -186,7 +186,7 @@ function goAlong(
   if (!takeSend(agentId, inBox)) return;
   composer
     .focus()
-    .then(pressSend)
+    .then(() => pressSend())
     .catch((error) => console.error("The message was not sent", error));
 }
 
