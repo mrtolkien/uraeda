@@ -13,6 +13,8 @@ interface Agent {
   settled?: boolean;
   /** What it left running, by id. */
   left?: string[];
+  /** `none`: no process of it said what runs, so Paseo refuses the list. `lost`: the host does not answer. */
+  inventory?: "none" | "lost";
 }
 const PARENT = "paseo.parent-agent-id";
 const settled = { [READ]: { settled: { at: "2026-12-01T10:00:00Z", turn: "" } } };
@@ -29,6 +31,7 @@ function host(agents: Agent[], terminals: Record<string, string[]> = {}, stuck: 
   const seen = agents.map(({ parent, settled: done, workspaceId = "w", ...agent }) => ({
     status: "idle",
     ...agent,
+    ...(agent.inventory ? {} : { backgroundWork: { count: agent.left?.length ?? 0 } }),
     workspaceId,
     labels: parent ? { [PARENT]: parent } : {},
     metadata: done ? settled : {},
@@ -41,15 +44,22 @@ function host(agents: Agent[], terminals: Record<string, string[]> = {}, stuck: 
           .map((agent) => ({ agent })),
       }),
       ref: (id: string) => ({
-        refresh: async () => ({ agent: seen.find((agent) => agent.id === id) }),
+        refresh: async () => {
+          const agent = seen.find((one) => one.id === id);
+          if (agent?.inventory === "lost") throw new Error("Timeout");
+          return { agent };
+        },
         backgroundWork: {
-          list: async () =>
-            items.get(id)!.map((one) => ({
+          list: async () => {
+            if (seen.find((one) => one.id === id)?.inventory)
+              throw new Error("Background work inventory is unavailable");
+            return items.get(id)!.map((one) => ({
               id: one,
               kind: "shell",
               description: `Runs ${one}`,
               command: `./${one}`,
-            })),
+            }));
+          },
           stop: async (item: { id: string }) => end(item.id, items.get(id)!),
         },
       }),
@@ -113,6 +123,20 @@ test("what a subagent left counts, unless its turn still runs", async () => {
     { id: "works", parent: "a", status: "running", left: ["three"] },
   ]);
   assert.deepEqual(idsOf(await leftBy(paseo, [own("a")])), ["one", "two"]);
+});
+
+test("a session whose process never said what runs left nothing, and its terminals still count", async () => {
+  const agents: Agent[] = [
+    { id: "a", inventory: "none" },
+    { id: "under", parent: "a", status: "closed", inventory: "none" },
+  ];
+  assert.deepEqual(await leftBy(host(agents).paseo, [own("a")]), []);
+  assert.deepEqual(idsOf(await leftBy(host(agents, { w: ["t"] }).paseo, [own("a")])), ["t"]);
+});
+
+test("a host that does not answer is not taken for a session that left nothing", async () => {
+  const { paseo } = host([{ id: "a", inventory: "lost" }]);
+  await assert.rejects(leftBy(paseo, [own("a")]), /inventory is unavailable/);
 });
 
 test("only what was shown is stopped, and what does not stop is given back", async () => {

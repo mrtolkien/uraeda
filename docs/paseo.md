@@ -13,7 +13,8 @@ install it. Its views are a first version, and will change.
 
 ## The sidebar
 
-Sessions are grouped by project, those without one together, and what needs you comes first. Those
+Sessions are grouped by project, those without one together, and the last one that came back to you
+is first: its turn ended, or it asked or told you something. Reading one never moves its row. Those
 that work are at the bottom, out of the way, in "Working", one card for each, with the logo of their
 project beside its first one: press that line, which has their number, to fold them. Each row says
 what the session is for and what it does now, with its task while it builds.
@@ -36,7 +37,6 @@ what the session is for and what it does now, with its task while it builds.
 - **A row ends with the pull request of its branch**, such as `#136`, until it is merged or closed.
   Its icon changes, and turns red, when a check failed or when it conflicts with its base branch.
   Paseo asks GitHub with your `gh`: the mark changes when its own "View PR" does.
-- **Reports and jobs that are done fold into one line** per project. One that needs you leaves it.
 
 **A session moves by itself** to the bottom when it starts to work, and back to its project when it
 stops or needs you. A project whose sessions all work has no place of its own until then.

@@ -1,7 +1,7 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { readSubagents } from "../shared/flow.ts";
 import { keptComments, waiting } from "../shared/comment.ts";
-import { newMessages, openQuestions, readRead } from "../shared/inbox.ts";
+import { newMessages, openQuestions, readItems, readRead } from "../shared/inbox.ts";
 import { readProgress } from "../shared/progress.ts";
 import { readTurn } from "../shared/turn.ts";
 
@@ -75,6 +75,21 @@ const timesOf = (agent: PluginAgentSnapshot, { asks, since }: Around) =>
       ? [since ?? readTurn(agent.metadata)?.to ?? agent.updatedAt]
       : []),
   ].map((time) => Date.parse(time));
+
+/**
+ * When it last came back to the user: the end of its turn, or what it sent or asked in a later one.
+ * What they read or answered counts too, so that no act of theirs changes it.
+ */
+export function backAt(agent: PluginAgentSnapshot, { asks, since }: Around): string {
+  const turn = readTurn(agent.metadata);
+  const times = [
+    // Paseo's own times also move when the plugin writes on the session, as a read does.
+    turn?.to ?? turn?.from ?? agent.createdAt,
+    ...readItems(agent.metadata).map(({ at }) => at),
+    ...(asks && since ? [since] : []),
+  ];
+  return times.reduce((last, time) => (Date.parse(time) > Date.parse(last) ? time : last));
+}
 
 /** Something waits for the user, and they did not open the session since. */
 export function unchecked(agent: PluginAgentSnapshot, around: Around): boolean {

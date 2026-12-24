@@ -24,8 +24,20 @@ const PARENT = "paseo.parent-agent-id";
 /** What Paseo keeps for a session, such as a schedule: no process runs for it. */
 const KEPT_BY_PASEO = /^(heartbeat|daemon):/;
 
-const commandsOf = async (paseo: Paseo, id: string) =>
-  (await paseo.agents.ref(id).backgroundWork.list()).filter((one) => !KEPT_BY_PASEO.test(one.id));
+/**
+ * Paseo refuses the list, and leaves the count out, of a session whose process has not said yet what
+ * it runs: one opened again after its process ended, and with it all that it ran. That is nothing.
+ */
+async function commandsOf(paseo: Paseo, id: string) {
+  const agent = paseo.agents.ref(id);
+  try {
+    return (await agent.backgroundWork.list()).filter((one) => !KEPT_BY_PASEO.test(one.id));
+  } catch (error) {
+    const now = (await agent.refresh().catch(() => null))?.agent;
+    if (now && !now.backgroundWork) return [];
+    throw error;
+  }
+}
 const terminalsOf = async (paseo: Paseo, workspaceId: string) =>
   (await paseo.terminals.list({ workspaceId })).entries;
 
