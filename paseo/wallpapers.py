@@ -451,7 +451,7 @@ def pack(folder):
         image = bpy.data.images.load(f"{folder}/{name}.png")
         image.scale(WIDE, TALL)
         walls.append(
-            f'  {name}:\n    "{webp(image, f"{folder}/{name}.webp", 82 if name in ("riso", "sakura") else 90)}",'
+            f'  {name}:\n    "{webp(image, f"{folder}/{name}.webp", 82 if name == "riso" else 90)}",'
         )
         image.scale(160, 100)
         points = np.empty(160 * 100 * 4, dtype=np.float32)

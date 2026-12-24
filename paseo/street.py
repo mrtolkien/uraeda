@@ -259,9 +259,9 @@ def sakura():
     and the trunk passes behind it. The two sides differ: low huts and the one warm stall on the left,
     and an old tank and tall houses on the right. The lane turns, so that no line leads to the middle.
     """
-    scene = start(("#4a3268", 1.15), 140)
+    scene = start(("#4a3268", 1.15), 360)
     scene.cycles.max_bounces, scene.cycles.volume_bounces = 6, 1
-    scene.cycles.sample_clamp_indirect = 6
+    scene.cycles.sample_clamp_indirect = 3
     town = Town(scene, 11)
     roll = town.roll
 
@@ -384,5 +384,6 @@ def sakura():
     )
     mist(scene, (-160, -40, -1), (160, 230, 130), "#c8b0f4", 0.0085)
     mist(scene, (-60, 12, -1), (60, 200, 3.2), "#c8b4ff", 0.02)
-    camera(scene, (-0.6, -6.5, 4.4), (-0.6, 60, 12.6), 23)
+    # The tree is far for a lens this wide: only a very large opening blurs what is before and behind it.
+    camera(scene, (-0.6, -6.5, 4.4), (-0.6, 60, 12.6), 23, 37.5, 0.115)
     return scene

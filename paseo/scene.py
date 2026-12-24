@@ -12,7 +12,7 @@ WIDE, TALL = 5120, 3200
 PART = int(os.environ.get("PART", "100"))
 
 # How much the grain of the film moves a colour
-GRAIN = 0.04
+GRAIN = 0.015
 
 
 def noise(x, y, seed):
@@ -169,13 +169,13 @@ def film(path):
     over = lambda under, light: 1 - (1 - under) * (1 - np.clip(light, 0, 1))
     bright = np.clip(colors - 0.4, 0, 1) * 1.7
     # the air: all that is lit gives a veil, near it and far from it
-    veiled = colors * 0.8 + spread(colors, (0.004, 0.1), (0.03, 0.1))
+    veiled = colors * 0.9 + spread(colors, (0.03, 0.1))
     veiled = over(veiled, spread(bright, (0.005, 0.24), (0.022, 0.34), (0.08, 0.5), (0.2, 0.35)))
     # the film: light that passes through it comes back from behind, red
     hot = np.clip(colors.max(-1, keepdims=True) - 0.62, 0, 1) * np.array([1.0, 0.24, 0.12])
     veiled = over(veiled, spread(hot, (0.0045, 1.1), (0.012, 0.6)))
-    # the grain: clumps of silver, most of it in what is neither black nor white
-    roll, size = np.random.default_rng(3), 3.0 / 3200
+    # the grain: fine clumps of silver, as wide as two pixels of a 5K screen, most of it in the middle tones
+    roll, size = np.random.default_rng(3), 1.8 / 3200
     clumps = np.exp(-2 * (np.pi * size * 0.42 * tall) ** 2 * far) * (1 - 0.8 * np.exp(-far * (tall * size * 6) ** 2))
 
     def grain():
