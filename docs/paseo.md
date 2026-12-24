@@ -46,6 +46,18 @@ and comes back by itself when a turn starts in it. The same shortcut, or the arr
 takes it back. With a file or a terminal in front, the shortcut is about every session of that
 workspace. After it settles one, the shortcut opens the next session of the sidebar.
 
+**A session that you write and do not send yet stays in the sidebar**, in its project, with a dashed
+circle. ⌘N (Ctrl+N) starts one in the project that you look at, and the "+" beside a project's name
+starts one there. Each keeps its own words and pictures, its project, its model, and its worktree
+and branch, so you can write several and go from one to the other. The row becomes the session once
+you send it. To throw one away, press the ✕ on its row, or on a phone hold the row. One that you
+leave empty goes by itself.
+
+- They stay on the device where you write them. In Paseo's own app on a phone, there are none.
+- The model that a draft puts back is also the one that Paseo proposes for your next session.
+- In a narrow window, a draft opens with the last model that you used, not its own.
+- "Existing worktree", or a branch to check out, is to be chosen again when you come back.
+
 **Go from one session to another with the keys**, while the sidebar is open. You can change them in
 the shortcuts of Paseo's settings:
 
@@ -54,9 +66,10 @@ the shortcuts of Paseo's settings:
 | ⌘U (Ctrl+U)    | the first session that you have not looked at |
 | Ctrl+Tab       | the next session, in the sidebar's order      |
 | Ctrl+Shift+Tab | the one before                                |
+| ⌘N (Ctrl+N)    | a new session, not sent yet                   |
 
 In Paseo's app, Ctrl+Tab then takes the place of its list of recent workspaces. A browser keeps
-Ctrl+Tab for its own tabs.
+Ctrl+Tab for its own tabs, and ⌘N for its own windows.
 
 "Archive" is behind the row's "…". It is Paseo's own archive, which stops the session's terminals
 and frees its worktree. It takes every session of the workspace.
@@ -95,17 +108,17 @@ there after a reload, and on your other devices.
 about each one. The pictures stay above the words, in the same order, and removing one takes its
 name away. Paseo's own app on a phone does not name them.
 
-**Press "Annotate" on a picture that is shown large, then click the place that you want to speak
-of**: a field opens there, and Enter keeps the note. It works on a picture of the chat, of the
-message box, of a file, or of a report. Rest on a number to read its note, and press it to change
-it. "Add to message" puts the picture in the message box, with its numbers on it, and ⌘Enter sends
-it at once. Under your words, the agent gets each note with its x and y in pixels, and the size of
-the picture:
+**Press "Annotate" on a picture that is shown large, then click a place, or drag a box around one**:
+a field opens there, and Enter keeps the note. It works on a picture of the chat, of the message
+box, of a file, or of a report. Rest on a number to read its note, and press it to change it. "Add
+to message" puts the picture in the message box, with its numbers and boxes on it, and ⌘Enter sends
+it at once. Under your words, the agent gets each note with its x and y in pixels, two corners for a
+box, and the size of the picture:
 
 ```
 [Image 1] (1200×760), my notes at x, y:
 1. (412, 230) Show the date in red
-2. (980, 655) Too far away
+2. (640, 90) to (1180, 700) Too wide
 ```
 
 A picture that was in the message box already is replaced. Until the app starts again, you can open
@@ -230,6 +243,7 @@ shows it. The plugin reads, up to 500 files and four levels deep:
 ## What it keeps
 
 All that the plugin keeps is on Paseo's own sessions, on your machine: progress, messages, answers,
-and comments. It goes with its session, and nothing is sent anywhere else. What a script says goes
-through a folder of the system's temporary folder, which only your account can open. What decides
-something is still written in the feature's files, in git, by the agent.
+and comments. It goes with its session, and nothing is sent anywhere else. The drafts of sessions
+that you did not send are the one exception: they are in Paseo's app, on the device. What a script
+says goes through a folder of the system's temporary folder, which only your account can open. What
+decides something is still written in the feature's files, in git, by the agent.

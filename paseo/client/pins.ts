@@ -8,8 +8,13 @@ export interface Size {
   width: number;
   height: number;
 }
-/** A note at a place of a picture, in the picture's own pixels. Its number is its place in the list. */
-export interface Pin extends Point {
+/** A place of a picture, in the picture's own pixels: a point, or a box from its top left corner. */
+export interface Area extends Point {
+  /** The opposite corner of a box. */
+  far?: Point;
+}
+/** A note at a place of a picture. Its number is its place in the list. */
+export interface Pin extends Area {
   id: number;
   words: string;
 }
@@ -29,6 +34,17 @@ export const inside = ({ x, y }: Point, { width, height }: Size): Point => ({
   y: Math.round(Math.min(Math.max(y, 0), height)),
 });
 
+/** What a drag marks: a box, or the point where it ended when it went less than `least`. */
+export function areaOf(from: Point, to: Point, size: Size, least: number): Area {
+  const [a, b] = [inside(from, size), inside(to, size)];
+  if (Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) < least) return b;
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    far: { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) },
+  };
+}
+
 /** How large a number is: the same to the eye on a small picture and a large one, or a long one. */
 export const radiusFor = ({ width, height }: Size) =>
   Math.max(9, Math.min(Math.max(width, height) / 64, Math.min(width, height) / 24));
@@ -37,13 +53,18 @@ export interface Badge extends Point {
   /** The way from its middle to the place, which its corner points at. */
   to: Point;
 }
-/** The number stands beside its place and covers none of it: over it, or under it at the top. */
-export function badgeAt({ x, y }: Point, { width }: Size, radius: number): Badge {
-  const to = { x: x + 2 * radius > width ? 1 : -1, y: y < 2 * radius ? -1 : 1 };
+/**
+ * The number stands beside its place and covers none of it: over it, or under it at the top. That
+ * would be in a box, so there it goes to the left of one when it can.
+ */
+export function badgeAt({ x, y, far }: Area, { width }: Size, radius: number): Badge {
+  const high = y < 2 * radius;
+  const left = x + 2 * radius > width || (high && far !== undefined && x >= 2 * radius);
+  const to = { x: left ? 1 : -1, y: high ? -1 : 1 };
   return { x: x - to.x * radius, y: y - to.y * radius, to };
 }
 
-/** The pin whose number, or whose place, is under a point: the last one is over the others. */
+/** The pin whose number is under a point: the last one is over the others. */
 export const pinAt = (pins: readonly Pin[], point: Point, size: Size, radius: number) =>
   pins.findLast((pin) => {
     const badge = badgeAt(pin, size, radius);
@@ -53,6 +74,8 @@ export const pinAt = (pins: readonly Pin[], point: Point, size: Size, radius: nu
 /** The space between a place and the card of its note, and around the card. */
 const GAP = 10;
 const EDGE = 8;
+/** The height that a card of a few lines takes, with its button. */
+const TALL = 220;
 export interface Spot {
   left: number;
   top?: number;
@@ -60,22 +83,41 @@ export interface Spot {
 }
 /**
  * Where the card of a note goes in the room: beside its place, and over or under it when no side has
- * the width. It grows away from the closest edge. `badge` is how wide a number is there.
+ * the width. It grows away from the closest edge, and covers a part of a box that leaves no room.
+ * `badge` is how wide a number is there.
  */
-export function cardAt({ x, y }: Point, room: Size, width: number, badge: number): Spot {
-  const low = y > room.height / 2;
-  const right = x + badge + GAP;
+export function cardAt(area: Area, room: Size, width: number, badge: number): Spot {
+  const { x, y } = area;
+  const far = area.far ?? area;
+  const low = y > room.height - far.y;
+  const right = Math.max(x + badge, far.x) + GAP;
   const left = x - badge - GAP - width;
   const beside = right + width <= room.width - EDGE ? right : left >= EDGE ? left : null;
-  const off = beside === null ? -(badge + GAP) : badge;
-  return {
-    left: beside ?? Math.max(EDGE, Math.min(x - width / 2, room.width - width - EDGE)),
-    ...(low ? { bottom: Math.max(EDGE, room.height - y - off) } : { top: Math.max(EDGE, y - off) }),
-  };
+  if (beside !== null) {
+    // Level with the top of a box, or with its foot. A number stands over its point.
+    const [over, up] = area.far ? [0, y + TALL > room.height] : [badge, low];
+    return up
+      ? { left: beside, bottom: Math.max(EDGE, room.height - far.y - over) }
+      : { left: beside, top: Math.max(EDGE, y - over) };
+  }
+  const middle = (x + far.x - width) / 2;
+  const across = Math.max(EDGE, Math.min(middle, room.width - width - EDGE));
+  if (low) {
+    const bottom = room.height - y + badge + GAP;
+    return bottom + TALL > room.height ? { left: across, top: EDGE } : { left: across, bottom };
+  }
+  const top = far.y + GAP + (area.far ? 0 : badge);
+  return top + TALL > room.height ? { left: across, bottom: EDGE } : { left: across, top };
 }
 
-const PLACE = /^\(\d+, \d+\) /;
-export const lineOf = ({ x, y, words }: Pin) => `(${x}, ${y}) ${words.replace(/\s+/g, " ").trim()}`;
+const PLACE = /^\(\d+, \d+\)(?: to \(\d+, \d+\))? /;
+const pointText = ({ x, y }: Point) => `(${x}, ${y})`;
+export const lineOf = ({ words, ...area }: Pin) =>
+  [
+    pointText(area),
+    ...(area.far ? ["to", pointText(area.far)] : []),
+    words.replace(/\s+/g, " ").trim(),
+  ].join(" ");
 
 /**
  * What the agent reads: each note with its number, which is on the picture, and its place. The size

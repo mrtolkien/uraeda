@@ -51,7 +51,9 @@ export const MOCHA: Palette = {
     font: "slab",
   },
   colors: {
-    background: "#1e1e2e",
+    // Catppuccin's own is #1e1e2e. The sheet of styles knows a theme by this colour, and another plugin
+    // may bring the same Catppuccin: one shade apart, theirs stays as they made it.
+    background: "#1e1e2f",
     foreground: "#cdd6f4",
     raised: "#282839",
     control: "#313244",
@@ -81,7 +83,7 @@ export const LATTE: Palette = {
     font: "slab",
   },
   colors: {
-    background: "#eff1f5",
+    background: "#eff1f6",
     foreground: "#34374f",
     raised: "#f8f9fb",
     control: "#dce0e8",

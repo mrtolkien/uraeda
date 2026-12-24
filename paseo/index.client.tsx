@@ -2,12 +2,13 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Annotator, startAnnotating } from "./client/annotate.tsx";
 import { CommentChips } from "./client/chips.tsx";
 import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
+import { DraftPlace, DraftWords } from "./client/draft-items.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
 import { addMentions } from "./client/mentions.tsx";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
 import { Overview, ProgressPill } from "./client/overview.tsx";
 import { PALETTES } from "./client/palettes.ts";
-import { holdPages, PROJECT } from "./client/pages.ts";
+import { holdPages, PROJECT, SIDEBAR_VIEW } from "./client/pages.ts";
 import { ProjectPage } from "./client/project.tsx";
 import { Reply, replySchema } from "./client/reply.tsx";
 import { SentComments } from "./client/sent.tsx";
@@ -18,6 +19,7 @@ import { addSheet, nameImages } from "./client/web.ts";
 import { hangWallpaper } from "./client/wallpaper.tsx";
 import { chooseOrComment, watchChoice } from "./client/web-choice.ts";
 import { hideChips } from "./client/web-dock.ts";
+import { keepDrafts, keepsDrafts } from "./client/web-drafts.ts";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
@@ -25,7 +27,7 @@ import { TOOL } from "./shared/progress.ts";
 
 export default function contribute(client: PluginClientContext) {
   client.rpc(hello, {}).catch((error) => console.error("The plugin was not greeted", error));
-  client.addSidebarView({ id: "sessions", title: "Uraeda", Component: Sessions });
+  client.addSidebarView({ id: SIDEBAR_VIEW, title: "Uraeda", Component: Sessions });
   holdPages(client);
   client.addScreen({
     id: PROJECT,
@@ -75,6 +77,17 @@ export default function contribute(client: PluginClientContext) {
   });
   client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
   addWalk(client);
+  if (keepsDrafts) {
+    client.addAction({
+      id: "draft",
+      title: "Write a new session",
+      icon: "SquarePen",
+      context: "global",
+    });
+    client.addKeybinding({ action: "draft", combo: "Mod+N", when: { scope: SIDEBAR } });
+    client.addComposerItem({ id: "draft", Component: DraftWords });
+    client.addNewWorkspaceItem({ id: "draft", Component: DraftPlace });
+  }
   client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
   client.addComposerPillItem({ id: "annotate", title: "Annotate", Component: Annotator });
   const stops = [
@@ -85,6 +98,7 @@ export default function contribute(client: PluginClientContext) {
     startAnnotating(client),
     unhang,
     undress,
+    keepDrafts(client),
   ];
   return () => stops.forEach((stop) => stop());
 }
