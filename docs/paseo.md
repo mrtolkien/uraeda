@@ -84,6 +84,13 @@ answer, a finding, or a question with its context, its options, and what speaks 
 each. You get a notification, unless you are looking at that session. Paseo limits how many it sends
 in a short time: what it holds back is in the inbox all the same.
 
+**A press in the inbox's list brings you to the message in the chat.** On a phone, one that the chat
+cannot show opens in a sheet.
+
+**A message stays new until you say otherwise**: press "Mark as read" under it, or archive it. Being
+on screen does not count as read. Once nothing waits in the inbox, a session that works is blue
+again in the sidebar.
+
 Answer whenever you like: the agent goes on with what does not depend on your answer, and gets it in
 the turn that runs. A question still open when the turn ends stands under the last reply.
 

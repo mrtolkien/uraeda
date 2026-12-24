@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { asksHere, linesOf, rankOf, type State, stateOf, unchecked } from "../client/state.ts";
 import { recordTurns } from "../server/turn.ts";
-import { INBOX, READ } from "../shared/inbox.ts";
+import { INBOX, READ, withArchived, withChecked, withSeen } from "../shared/inbox.ts";
 import { fakePaseo } from "./paseo.ts";
 import { fakeServer } from "./server.ts";
 
@@ -65,6 +65,19 @@ test("the state of a session: the first that holds wins", () => {
   ];
   for (const [name, over, asks, state] of cases)
     assert.equal(stateOf(session(over), asks), state, name);
+});
+
+test("a session that works is blue again once its messages are marked as read or archived", () => {
+  const nothing = { seen: [], answers: {} };
+  const working = (read: object) =>
+    stateOf(
+      session({ status: "running", metadata: { [INBOX]: [message], [READ]: read } as never }),
+      false,
+    );
+  // The session was opened, which reads nothing.
+  assert.equal(working(withChecked(nothing, "2026-12-01T12:00:00Z")), "ready");
+  assert.equal(working(withSeen(nothing, ["m"])), "working");
+  assert.equal(working(withArchived(nothing, ["m"], true)), "working");
 });
 
 test("a session glows until it is opened, and again with a later question", () => {

@@ -27,7 +27,8 @@ that does not call the tools shows its title and its state alone.
 - ⌘U opens the first unread session, and Ctrl+Tab the next one of the sidebar.
 - A picture that you paste is named in your message, as `[Image 1]`.
 - A comment on a paragraph, or on selected words with ⇧⌘L, leaves with your next message.
-- The inbox holds messages and questions, with a notification for each.
+- The inbox holds messages and questions, with a notification for each. A message stays new until
+  you mark it as read.
 - The overview shows a feature step by step, with its files, pictures, and subagents. Features come
   from a [Uraeda](https://github.com/mrtolkien/uraeda) `specs/` folder, or from what the agent says.
 - Mermaid blocks are drawn as diagrams.

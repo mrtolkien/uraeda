@@ -7,46 +7,24 @@ import type {
 import { useAgent, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { ComposerPill, Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Animated, AppState, Dimensions, Pressable, Text, View } from "react-native";
+import { Animated, Pressable, Text, View } from "react-native";
 import type { z } from "zod";
 import type { askInput, messageInput } from "../shared/inbox.ts";
 import { plain } from "./blocks.ts";
 import { useBreath } from "./breath.ts";
 import { Button, IconButton } from "./controls.tsx";
+import { findCard, useEnd, useFound } from "./find-card.ts";
 import { Heading } from "./heading.tsx";
 import { InView } from "./comments.ts";
 import { type Entry, useInbox } from "./inbox.ts";
-import { dotColor, inkColor, type Press, thin, type Theme, type } from "./look.ts";
+import { accentInk, dotColor, inkColor, type Press, thin, type Theme, type } from "./look.ts";
 import { Marks } from "./marks.tsx";
 import { Card, QuestionBody } from "./question.tsx";
 import { Paragraphs } from "./reply.tsx";
-import { InSheet, Sheet, useSheets } from "./sheet.tsx";
+import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
 import { age } from "./state.ts";
-import { holdTop } from "./web.ts";
-
-/** How long something is on screen before it counts as seen. */
-const READ_AFTER = 1500;
-/** The message box covers this much of the window's bottom. */
-const COVERED = 160;
-
-/** Marks it seen once it was on screen for a while, with the app in front. */
-function useSeen(entry: Entry | undefined, markSeen: (ids: readonly string[]) => Promise<void>) {
-  const card = useRef<View>(null);
-  const id = entry && !entry.seen ? entry.item.id : null;
-  useEffect(() => {
-    if (!id) return;
-    const timer = setInterval(() => {
-      card.current?.measureInWindow((_x, top, _width, height) => {
-        const shown =
-          height > 0 && top + height > 0 && top < Dimensions.get("window").height - COVERED;
-        if (shown && AppState.currentState === "active") void markSeen([id]);
-      });
-    }, READ_AFTER);
-    return () => clearInterval(timer);
-  }, [id, markSeen]);
-  return card;
-}
+import { bringInView, holdTop } from "./web.ts";
 
 /** What the agent said to the user while it went on working, where it said it. */
 export function MessageCard({
@@ -59,7 +37,7 @@ export function MessageCard({
   const { about, message } = item.data;
   const { inbox, markSeen } = useInbox(agentId);
   const entry = inbox.find((one) => one.item.kind === "message" && one.item.message === message);
-  const card = useSeen(entry, markSeen);
+  const { card, ring } = useFound(agentId, entry?.item.id ?? null);
   return (
     <View ref={card} style={{ marginVertical: 8 }}>
       <Card state={entry && !entry.seen ? "ready" : "quiet"} theme={theme}>
@@ -79,8 +57,18 @@ export function MessageCard({
             agentId={agentId}
             compact={layout.compact}
           />
+          {entry && !entry.seen ? (
+            <Foot>
+              <ReadButton
+                theme={theme}
+                compact={layout.compact}
+                press={() => void markSeen([entry.item.id])}
+              />
+            </Foot>
+          ) : null}
         </View>
       </Card>
+      <Ring light={ring} theme={theme} />
     </View>
   );
 }
@@ -93,12 +81,12 @@ export function QuestionCard({
   layout,
   timestamp,
 }: PluginTimelineItemProps<z.output<typeof askInput>>) {
-  const { inbox, markSeen } = useInbox(agentId);
+  const { inbox } = useInbox(agentId);
   const entry = inbox.findLast(
     (one) => one.item.kind === "question" && one.item.question === item.data.question,
   );
-  const card = useSeen(entry, markSeen);
   const atTheEnd = useTurnOver(agentId) && entry?.waits;
+  const { card, ring } = useFound(agentId, atTheEnd ? null : (entry?.item.id ?? null));
   return (
     <View ref={card} style={{ marginVertical: 8 }}>
       <Card state={entry?.waits ? "needs" : "quiet"} theme={theme}>
@@ -128,7 +116,42 @@ export function QuestionCard({
           )}
         </View>
       </Card>
+      <Ring light={ring} theme={theme} />
     </View>
+  );
+}
+
+/** Around the card that a press in the inbox looked for, for a moment. */
+function Ring({ light, theme }: { light: Animated.Value; theme: Theme }) {
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: -3,
+        right: -3,
+        top: -3,
+        bottom: -3,
+        borderRadius: 13,
+        borderWidth: 2,
+        borderColor: accentInk(theme),
+        opacity: light,
+      }}
+    />
+  );
+}
+
+/** What can be done with a card, under it. */
+function Foot({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>{children}</View>
+  );
+}
+
+/** Only the user says that something is read: being on screen, or open, does not. */
+function ReadButton({ theme, compact, press }: { theme: Theme; compact: boolean; press(): void }) {
+  return (
+    <Button strong icon="Check" label="Mark as read" theme={theme} tall={compact} onPress={press} />
   );
 }
 
@@ -197,10 +220,10 @@ export function Head({
 /** The session's inbox, above the message box: lit while something in it waits. */
 export function InboxPill({ agentId, theme, openPopover }: PluginComposerPillItemProps) {
   const { inbox } = useInbox(agentId);
-  const light = useBreath(inbox.some((entry) => !entry.seen));
+  const waiting = inbox.filter((entry) => rankOf(entry) === "needs").length;
+  const fresh = inbox.filter((entry) => rankOf(entry) === "ready").length;
+  const light = useBreath(waiting + fresh > 0);
   if (!inbox.length) return null;
-  const waiting = inbox.filter((entry) => entry.waits).length;
-  const fresh = inbox.filter((entry) => entry.item.kind === "message" && !entry.seen).length;
   const color = waiting ? dotColor(theme, "needs") : fresh ? dotColor(theme, "ready") : null;
   const label = waiting
     ? `${waiting} question${waiting > 1 ? "s" : ""}${fresh ? `, ${fresh} new` : ""}`
@@ -252,36 +275,43 @@ export function InboxPill({ agentId, theme, openPopover }: PluginComposerPillIte
 }
 const LIT = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>`;
 
+/** The list alone: what is pressed in it is read in the chat. */
 function Inbox({ agentId, workspaceId, theme, layout, close }: PluginComposerPillPopoverProps) {
   const layoutOf = useWorkspaceLayout(workspaceId);
+  const { compact } = layout;
+  const find = (id: string) => {
+    close();
+    // On a phone, the list is a sheet, which leaves before the chat can move or open another.
+    if (compact) setTimeout(() => findCard(agentId, id), SHEET_LEAVES);
+    else findCard(agentId, id);
+  };
   return (
-    <InSheet.Provider value={layout.compact}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 12, paddingTop: 8 }}
-      >
-        <InboxPart agentId={agentId} theme={theme} compact={layout.compact} alone>
-          {/* On a phone, the pill beside this one opens the overview. */}
-          {layout.compact ? null : (
-            <IconButton
-              icon="PanelRightOpen"
-              label="Open the overview beside the chat"
-              theme={theme}
-              onPress={() => {
-                layoutOf.open(
-                  { panelId: "overview", params: { agentId } },
-                  { placement: { type: "beside" } },
-                );
-                close();
-              }}
-            />
-          )}
-        </InboxPart>
-      </ScrollView>
-    </InSheet.Provider>
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      style={{ flex: 1 }}
+      contentContainerStyle={{ padding: 12, paddingTop: 8 }}
+    >
+      <InboxPart agentId={agentId} theme={theme} compact={compact} find={find}>
+        {/* On a phone, the pill beside this one opens the overview. */}
+        {compact ? null : (
+          <IconButton
+            icon="PanelRightOpen"
+            label="Open the overview beside the chat"
+            theme={theme}
+            onPress={() => {
+              layoutOf.open(
+                { panelId: "overview", params: { agentId } },
+                { placement: { type: "beside" } },
+              );
+              close();
+            }}
+          />
+        )}
+      </InboxPart>
+    </ScrollView>
   );
 }
+const SHEET_LEAVES = 350;
 
 const rankOf = (entry: Entry): Rank =>
   entry.waits ? "needs" : entry.seen || entry.item.kind === "question" ? "quiet" : "ready";
@@ -319,11 +349,11 @@ function Body({
   );
 }
 
-/** What is open: a card stays one while it is open, though reading it means that it no longer waits. */
+/** What is open: a card stays one while it is open, though its question was just answered. */
 type Opened = ReadonlyMap<string, "card" | "row">;
 
-function useOpened(start: () => Opened) {
-  const [opened, setOpened] = useState(start);
+function useOpened() {
+  const [opened, setOpened] = useState<Opened>(new Map());
   const turn = (id: string, as: "card" | "row") => {
     const next = new Map(opened);
     if (!next.delete(id)) next.set(id, as);
@@ -334,30 +364,17 @@ function useOpened(start: () => Opened) {
 
 /** What waits is a card. What was read is a line, and what was put away is folded under them. */
 export function InboxPart({
-  alone = false,
+  find,
   children,
   ...props
 }: EntriesProps & {
-  /** In the popover, one thing that waits is open from the start. */
-  alone?: boolean;
+  /** In the popover, a press goes to the chat. Without it, what is pressed opens here. */
+  find?(id: string): void;
   children?: ReactNode;
 }) {
   const { theme } = props;
-  const view = alone ? "inbox" : "overview";
   const { inbox, archive, markSeen } = useInbox(props.agentId);
-  const first = inbox.filter((entry) => rankOf(entry) !== "quiet");
-  const { opened, turn } = useOpened(() =>
-    alone && first.length === 1 ? new Map([[first[0]!.item.id, "card"]]) : new Map(),
-  );
-  const only = alone && first.length === 1 && !first[0]!.seen ? first[0]!.item.id : null;
-  useEffect(() => {
-    if (!only || !opened.has(only)) return;
-    // It stays lit for a moment, so that the eye finds what is new.
-    const timer = setTimeout(() => {
-      if (AppState.currentState === "active") void markSeen([only]);
-    }, READ_AFTER);
-    return () => clearTimeout(timer);
-  }, [markSeen, only, opened]);
+  const { opened, turn } = useOpened();
   const isCard = (entry: Entry) =>
     rankOf(entry) !== "quiet" || opened.get(entry.item.id) === "card";
   const kept = inbox.filter((entry) => !entry.archived);
@@ -369,14 +386,14 @@ export function InboxPart({
       key={entry.item.id}
       entry={entry}
       open={opened.has(entry.item.id)}
-      turn={() => turn(entry.item.id, "row")}
+      turn={() => (find ? find(entry.item.id) : turn(entry.item.id, "row"))}
       archive={() => void archive([entry.item.id], !entry.archived)}
-      view={view}
+      view="overview"
       {...props}
     />
   );
   // On a phone, the sheet that holds the popover has its own title.
-  const titled = !(alone && props.compact);
+  const titled = !(find && props.compact);
   const archiveRead =
     past.length > 1 ? <ArchiveRead past={past} archive={archive} theme={theme} /> : null;
   return (
@@ -394,12 +411,15 @@ export function InboxPart({
               key={entry.item.id}
               entry={entry}
               open={opened.has(entry.item.id)}
-              turn={() => {
-                if (!opened.has(entry.item.id) && !entry.seen) void markSeen([entry.item.id]);
-                turn(entry.item.id, "card");
+              leads={find !== undefined}
+              turn={() => (find ? find(entry.item.id) : turn(entry.item.id, "card"))}
+              read={() => {
+                void markSeen([entry.item.id]);
+                // It becomes a line at once.
+                if (opened.has(entry.item.id)) turn(entry.item.id, "card");
               }}
               archive={() => void archive([entry.item.id], true)}
-              view={view}
+              view="overview"
               {...props}
             />
           ))}
@@ -488,19 +508,26 @@ function PutAway({ rows, theme, compact }: EntriesProps & { rows: readonly React
 interface EntryProps extends EntriesProps {
   entry: Entry;
   /** Which view it is in: a field opens in that one alone. */
-  view: "inbox" | "overview" | "waiting";
+  view: "overview" | "waiting";
   open: boolean;
   turn(): void;
   archive(): void;
 }
 
-function WaitingCard({ entry, open, turn, archive, ...props }: EntryProps) {
+interface WaitingProps extends EntryProps {
+  /** A press leads to the chat, and opens nothing here. */
+  leads?: boolean;
+  read(): void;
+}
+
+function WaitingCard({ entry, open, turn, read, archive, leads, ...props }: WaitingProps) {
   const { theme } = props;
   const { colors } = theme;
   const look = type(theme);
   const state = rankOf(entry);
   const { item } = entry;
   const card = useRef<View>(null);
+  const quick = !open && !entry.waits;
   return (
     <View
       ref={card}
@@ -514,10 +541,10 @@ function WaitingCard({ entry, open, turn, archive, ...props }: EntryProps) {
     >
       <Pressable
         accessibilityRole="button"
-        aria-expanded={open}
+        aria-expanded={leads ? undefined : open}
         accessibilityLabel={`${kindOf(entry)}: ${titleOf(entry)}`}
         onPress={() => {
-          if (!open) holdTop(card.current);
+          if (!open && !leads) holdTop(card.current);
           turn();
         }}
         style={({ hovered }: Press) => ({
@@ -534,11 +561,15 @@ function WaitingCard({ entry, open, turn, archive, ...props }: EntryProps) {
             state={state}
             at={item.at}
           />
-          <Icon
-            name={open ? "ChevronDown" : "ChevronRight"}
-            size={15}
-            color={colors.foregroundMuted}
-          />
+          {/* The room of the two buttons, which stand above the press of the card. */}
+          {quick ? <View style={{ width: props.compact ? 68 : 58 }} /> : null}
+          {leads ? null : (
+            <Icon
+              name={open ? "ChevronDown" : "ChevronRight"}
+              size={15}
+              color={colors.foregroundMuted}
+            />
+          )}
         </View>
         <Text style={open ? look.title : look.h3}>
           <Marks text={titleOf(entry)} theme={theme} />
@@ -549,6 +580,16 @@ function WaitingCard({ entry, open, turn, archive, ...props }: EntryProps) {
           </Text>
         )}
       </Pressable>
+      {quick ? (
+        <QuickActs
+          title={titleOf(entry)}
+          right={leads ? 10 : 33}
+          theme={theme}
+          compact={props.compact}
+          read={read}
+          archive={archive}
+        />
+      ) : null}
       <Smooth>
         {open ? (
           <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 14 }}>
@@ -556,19 +597,52 @@ function WaitingCard({ entry, open, turn, archive, ...props }: EntryProps) {
           </View>
         ) : null}
       </Smooth>
-      {open && !entry.waits ? (
-        <View
-          style={{ flexDirection: "row", justifyContent: "flex-end", padding: 8, paddingTop: 0 }}
-        >
-          <Button
-            icon="Archive"
-            label="Archive"
-            theme={theme}
-            tall={props.compact}
-            onPress={archive}
-          />
+      {open && !entry.waits && !entry.archived ? (
+        <View style={{ padding: 8, paddingTop: 0 }}>
+          <Foot>
+            <Button
+              icon="Archive"
+              label="Archive"
+              theme={theme}
+              tall={props.compact}
+              onPress={archive}
+            />
+            {state === "ready" ? (
+              <ReadButton theme={theme} compact={props.compact} press={read} />
+            ) : null}
+          </Foot>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** What a closed card can be done with, above its press. */
+function QuickActs({
+  title,
+  right,
+  theme,
+  compact,
+  read,
+  archive,
+}: Pick<EntriesProps, "theme" | "compact"> & {
+  title: string;
+  right: number;
+  read(): void;
+  archive(): void;
+}) {
+  return (
+    <View
+      style={{
+        position: "absolute",
+        top: 9,
+        right,
+        flexDirection: "row",
+        gap: compact ? 12 : 2,
+      }}
+    >
+      <IconButton icon="Check" label={`Mark as read: ${title}`} theme={theme} onPress={read} />
+      <IconButton icon="Archive" label={`Archive ${title}`} theme={theme} onPress={archive} />
     </View>
   );
 }
@@ -640,43 +714,71 @@ function PastRow({ entry, open, turn, archive, ...props }: EntryProps) {
   );
 }
 
-/** Under the last reply of a turn: only what still waits. */
+/**
+ * Under the last reply of a turn: only what still waits. What the inbox's list looks for stands
+ * there too when it has no card in the chat, until it is closed.
+ */
 function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
-  const { inbox, archive, markSeen } = useInbox(props.agentId);
-  const { opened, turn } = useOpened(() => new Map());
+  const { agentId } = props;
+  const { inbox, archive, markSeen } = useInbox(agentId);
+  const { opened, turn } = useOpened();
   const sheets = useSheets(props.compact);
   const [reading, setReading] = useState<string | null>(null);
+  const [found, setFound] = useState<{ id: string } | null>(null);
+  const cards = useRef(new Map<string, View>());
+  useEnd(agentId, (id) => {
+    if (sheets) return setReading(id);
+    if (!opened.has(id)) turn(id, "card");
+    setFound({ id });
+  });
+  useEffect(() => {
+    if (found) bringInView(cards.current.get(found.id));
+  }, [found]);
   const shown = byNeed(
     inbox.filter(
-      (entry) => !entry.archived && (rankOf(entry) !== "quiet" || opened.has(entry.item.id)),
+      (entry) =>
+        opened.has(entry.item.id) || (over && !entry.archived && rankOf(entry) !== "quiet"),
     ),
   );
-  const press = ({ item: { id }, seen }: Entry) => {
-    if (!opened.has(id) && !seen) void markSeen([id]);
-    if (sheets) setReading(id);
-    else turn(id, "card");
+  const press = ({ item: { id } }: Entry) => (sheets ? setReading(id) : turn(id, "card"));
+  /** It is done with, so it leaves the end of the chat. */
+  const leave = (id: string, act: () => void) => {
+    act();
+    if (opened.has(id)) turn(id, "card");
   };
   return (
     <>
-      {over && shown.length ? (
+      {shown.length ? (
         <View style={{ gap: 8, paddingTop: 16, paddingHorizontal: 8 }}>
-          {shown.map((entry) => (
-            <WaitingCard
-              key={entry.item.id}
-              entry={entry}
-              open={opened.has(entry.item.id)}
-              turn={() => press(entry)}
-              archive={() => void archive([entry.item.id], true)}
-              view="waiting"
-              {...props}
-            />
-          ))}
+          {shown.map((entry) => {
+            const { id } = entry.item;
+            return (
+              <View
+                key={id}
+                ref={(view) => {
+                  if (view) cards.current.set(id, view);
+                  else cards.current.delete(id);
+                }}
+              >
+                <WaitingCard
+                  entry={entry}
+                  open={opened.has(id)}
+                  turn={() => press(entry)}
+                  read={() => leave(id, () => void markSeen([id]))}
+                  archive={() => leave(id, () => void archive([id], true))}
+                  view="waiting"
+                  {...props}
+                />
+              </View>
+            );
+          })}
         </View>
       ) : null}
       {/* It stays open when the next turn starts, since the user may still be reading. */}
       <Reader
         entry={inbox.find((entry) => entry.item.id === reading)}
         close={() => setReading(null)}
+        read={(id) => void markSeen([id])}
         archive={(id) => void archive([id], true)}
         {...props}
       />
@@ -688,14 +790,20 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
 function Reader({
   entry,
   close,
+  read,
   archive,
   ...props
 }: EntriesProps & {
   entry: Entry | undefined;
   close(): void;
+  read(id: string): void;
   archive(id: string): void;
 }) {
   const { theme } = props;
+  const then = (act: (id: string) => void) => () => {
+    if (entry) act(entry.item.id);
+    close();
+  };
   return (
     <Sheet title={entry ? kindOf(entry) : ""} open={entry !== undefined} close={close}>
       {entry ? (
@@ -705,18 +813,14 @@ function Reader({
           </Text>
           <Body entry={entry} answered={close} view="waiting" {...props} />
           {entry.waits ? null : (
-            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-              <Button
-                icon="Archive"
-                label="Archive"
-                theme={theme}
-                tall
-                onPress={() => {
-                  archive(entry.item.id);
-                  close();
-                }}
-              />
-            </View>
+            <Foot>
+              {entry.archived ? null : (
+                <Button icon="Archive" label="Archive" theme={theme} tall onPress={then(archive)} />
+              )}
+              {rankOf(entry) === "ready" ? (
+                <ReadButton theme={theme} compact press={then(read)} />
+              ) : null}
+            </Foot>
           )}
         </>
       ) : null}

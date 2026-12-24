@@ -3,7 +3,7 @@ import { createContext, type ReactNode, useContext, useEffect, useRef, useState 
 import { hideKeyboard } from "./controls.tsx";
 
 /** True in what is already a sheet, like the inbox on a phone: nothing opens a second one there. */
-export const InSheet = createContext(false);
+const InSheet = createContext(false);
 
 /**
  * On a phone, the keyboard covers a field of the overview, and moves the chat away from one of its

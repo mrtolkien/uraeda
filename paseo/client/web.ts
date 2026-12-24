@@ -8,6 +8,7 @@ interface Box {
   top: number;
   bottom: number;
   width: number;
+  height: number;
 }
 interface PageNode {
   closest(selector: string): PageNode | null;
@@ -249,15 +250,31 @@ function scrollUp(scroller: PageNode, by: number, { Event, WheelEvent }: Page) {
   scroller.dispatchEvent(new Event("scroll"));
 }
 
+/**
+ * Moves the chat to a view, once what opens in it has its height. What is taller than the chat is
+ * read from its start. False where nothing can move it.
+ */
 export function bringInView(view: unknown): boolean {
   if (!page || !view) return false;
+  const from = page;
   const node = view as PageNode;
-  const scroller = scrollerOf(node, page);
-  if (scroller) scrollUp(scroller, 2, page);
-  node.scrollIntoView({ block: "center", behavior: "smooth" });
+  const scroller = scrollerOf(node, from);
+  if (scroller) scrollUp(scroller, 2, from);
+  let [height, frames, left] = [0, 0, LOOKS];
+  const look = () => {
+    const now = node.getBoundingClientRect().height;
+    frames = now === height ? frames + 1 : 0;
+    height = now;
+    if (frames < STILL && left-- > 0) return requestAnimationFrame(look);
+    const tall = scroller && height > scroller.getBoundingClientRect().height;
+    node.scrollIntoView({ block: tall ? "start" : "center", behavior: "smooth" });
+  };
+  look();
   return true;
 }
 
+/** How many frames a view may take to have its height. */
+const LOOKS = 40;
 const STILL = 5;
 
 /** Moves the pane as little as it takes to see all of a view, once the room of that view is open. */

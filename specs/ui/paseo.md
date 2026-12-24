@@ -64,6 +64,21 @@ Nothing is thrown away without a place to find it again, folded at the foot of i
 that is done with is _settled_, "something lighter, smoother" than an archive: a mark that stops
 nothing, and that goes by itself when the session works again.
 
+## Only the human marks as read
+
+> "What marks a message as read? Imo it should just be human action."
+
+A message is read once the human presses "Mark as read" or archives it, and a question once they
+answer it. Nothing else counts: not being on screen, not being opened, not a time that passes. The
+button stands under the message in the chat, where it is read.
+
+> "There should not be a popup here. It should focus it in the chat, that's it. The small list is
+> good."
+
+The inbox above the message box is a small list. It never shows a whole message: a press brings the
+chat to it, with a ring around it for a moment. What is in the fold of a finished turn opens under
+the last reply.
+
 ## Lists and flows
 
 - "The top of sidebar is _ONLY IMPORTANT INFORMATION_." What is done with is "easy to _go and see_":
