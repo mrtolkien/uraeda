@@ -9,6 +9,8 @@ const HEIGHT = 32;
 const GAP = 6;
 /** About how wide it is, with some space on both sides. */
 const WIDE = 150;
+/** A page leaves no width to what stands in the margin, and breaks words anywhere to fit in it. */
+const WHOLE = { flexShrink: 0 } as const;
 
 /**
  * Stands at the words that are selected, or in the margin beside the part that is chosen, where it
@@ -66,12 +68,28 @@ export function Bubble({
           borderColor: hovered ? colors.foregroundMuted : colors.border,
         })}
       >
-        <Icon name="MessageSquarePlus" size={15} color={colors.foreground} />
-        <Text style={{ color: colors.foreground, fontSize: size(theme).base, fontWeight: "500" }}>
+        <View style={WHOLE}>
+          <Icon name="MessageSquarePlus" size={15} color={colors.foreground} />
+        </View>
+        <Text
+          numberOfLines={1}
+          style={{
+            color: colors.foreground,
+            fontSize: size(theme).base,
+            fontWeight: "500",
+            ...WHOLE,
+          }}
+        >
           Comment
         </Text>
         <Text
-          style={{ color: colors.foregroundMuted, fontSize: size(theme).small, fontFamily: MONO }}
+          numberOfLines={1}
+          style={{
+            color: colors.foregroundMuted,
+            fontSize: size(theme).small,
+            fontFamily: MONO,
+            ...WHOLE,
+          }}
         >
           ↵
         </Text>
