@@ -12,6 +12,11 @@ const InSheet = createContext(false);
  */
 export const useSheets = (compact: boolean) => !useContext(InSheet) && compact;
 
+/** What is drawn in a sheet that is not the plugin's own, like a popover of Paseo's on a phone. */
+export const InASheet = ({ children }: { children: ReactNode }) => (
+  <InSheet.Provider value>{children}</InSheet.Provider>
+);
+
 /** A sheet that costs nothing until it is opened. While it closes, it keeps what it showed. */
 export function Sheet({
   title,

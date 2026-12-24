@@ -2,8 +2,8 @@
 
 [Paseo](https://paseo.sh) is an app that runs coding agents, on your computer and from your phone.
 Uraeda's plugin adds to it what you need to follow many sessions: comments inside a reply, an inbox
-to read and answer during a turn, a sidebar that says what each session needs, and an overview of
-where a feature stands.
+to read and answer during a turn, a list of the choices an agent made without asking you, a sidebar
+that says what each session needs, and an overview of where a feature stands.
 
 It works with every session, with or without a `specs/` folder, and shares nothing with
 [`ura`](cli.md): use either, or both. [INSTALL.md](../INSTALL.md#the-paseo-plugin) says how to
@@ -196,6 +196,29 @@ not sent" once no question is left.
 
 <img src="images/paseo/question.webp" alt="A question with its context, and its answers with what speaks for and against each" width="420">
 
+## Decided for you
+
+An agent that works for hours takes choices alone. It records the ones that you could reasonably
+want otherwise, such as a default, a name that will stay, a new dependency, or something that it
+left out. Each one says what was chosen, why, and what else was possible.
+
+**Comment on a choice as on a paragraph of a reply**: click it, or drag over some of its words, and
+write. The comment waits in the message box with the choice that it is about, and leaves with your
+next message. The keys are the same, ⇧⌘L and the arrows too. On a phone, tap a choice, then
+"Comment". Say nothing, and the choice stands.
+
+A choice is found in three places:
+
+- **In the chat**, where the agent recorded it. Once the turn ends, Paseo folds it with the other
+  steps of the turn.
+- **Over the message box**, behind "3 decided". Press it for the whole list, the newest first.
+- **In the overview**, under "Decided for you": the four newest and the ones with a comment that you
+  have not sent. The others are behind "Earlier".
+
+It calls for nothing: no notification, no dot, no colour, and the session's state does not change.
+An agent that changes a choice puts the new one in the place of the old one, and your comments stay
+under it. A session keeps its last 100.
+
 ## The overview
 
 **Double-click a session in the sidebar to open its overview**, also after you closed it. "Overview"
@@ -231,7 +254,7 @@ In Paseo's app on a phone, a theme is its colours alone. In a browser on the pho
 
 ## What agents are told
 
-The plugin gives four tools to every agent that Paseo starts, with a few lines on when to use them.
+The plugin gives five tools to every agent that Paseo starts, with a few lines on when to use them.
 They write only what you see in these views, and run without asking you:
 
 | Tool                     | What it does                                                     |
@@ -240,6 +263,7 @@ They write only what you see in these views, and run without asking you:
 | `send_user_message`      | puts an answer, a finding, or a checkpoint in the inbox          |
 | `ask_user_question`      | asks a question without stopping the turn                        |
 | `close_user_question`    | takes back a question that was answered elsewhere                |
+| `record_decision`        | lists a choice made without asking you, with why                 |
 
 It was tried with Claude Code. An agent that never calls them still has a row, with Paseo's title
 and its state.
@@ -279,7 +303,7 @@ shows it. The plugin reads, up to 500 files and four levels deep:
 ## What it keeps
 
 All that the plugin keeps is on Paseo's own sessions, on your machine: progress, messages, answers,
-and comments. It goes with its session, and nothing is sent anywhere else. The drafts of sessions
-that you did not send are the one exception: they are in Paseo's app, on the device. What a script
-says goes through a folder of the system's temporary folder, which only your account can open. What
-decides something is still written in the feature's files, in git, by the agent.
+choices, and comments. It goes with its session, and nothing is sent anywhere else. The drafts of
+sessions that you did not send are the one exception: they are in Paseo's app, on the device. What a
+script says goes through a folder of the system's temporary folder, which only your account can
+open. What decides something is still written in the feature's files, in git, by the agent.

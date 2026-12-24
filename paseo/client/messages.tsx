@@ -181,7 +181,7 @@ export function StillWaits({ agentId, theme, layout }: PluginChatFooterItemProps
 type Rank = "needs" | "ready" | "quiet";
 
 /** What it is, in the colour of what it asks, and since when. */
-function Eyebrow({
+export function Eyebrow({
   theme,
   kind,
   icon,
@@ -488,8 +488,22 @@ function ArchiveRead({
   );
 }
 
-/** The inbox's archive, folded under what is kept. */
-function PutAway({ rows, theme, compact }: EntriesProps & { rows: readonly ReactNode[] }) {
+/** What is kept but not looked at, folded under a list: the inbox's archive, and earlier decisions. */
+export function PutAway({
+  rows,
+  theme,
+  compact,
+  icon = "Archive",
+  title = "Archived",
+  inset = 22,
+  gap = 0,
+}: Pick<EntriesProps, "theme" | "compact"> & {
+  rows: readonly ReactNode[];
+  icon?: string;
+  title?: string;
+  inset?: number;
+  gap?: number;
+}) {
   const [open, setOpen] = useState(false);
   const { colors } = theme;
   return (
@@ -508,8 +522,8 @@ function PutAway({ rows, theme, compact }: EntriesProps & { rows: readonly React
           backgroundColor: hovered ? thin(colors.foreground, 0.05) : "transparent",
         })}
       >
-        <Icon name="Archive" size={14} color={colors.foregroundMuted} />
-        <Text style={{ ...type(theme).meta, flex: 1 }}>Archived</Text>
+        <Icon name={icon} size={14} color={colors.foregroundMuted} />
+        <Text style={{ ...type(theme).meta, flex: 1 }}>{title}</Text>
         <Text style={type(theme).fact}>{rows.length}</Text>
         <Icon
           name={open ? "ChevronDown" : "ChevronRight"}
@@ -517,7 +531,7 @@ function PutAway({ rows, theme, compact }: EntriesProps & { rows: readonly React
           color={colors.foregroundMuted}
         />
       </Pressable>
-      <Smooth>{open ? <View style={{ paddingLeft: 22 }}>{rows}</View> : null}</Smooth>
+      <Smooth>{open ? <View style={{ paddingLeft: inset, gap }}>{rows}</View> : null}</Smooth>
     </View>
   );
 }

@@ -19,6 +19,13 @@ export interface Scene {
     | { about: string; message: string }
     | { question: string; why: string; context: string; options: Option[] }
   ))[];
+  /** What it chose without asking, each recorded during the turn. */
+  decisions?: {
+    hoursAgo: number;
+    decision: string;
+    why: string;
+    instead: string[];
+  }[];
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
   /** The human was done with it so many hours ago. */
@@ -176,6 +183,60 @@ The rule is one function, \`crates/sync/src/merge.rs\`.`,
     message: `You can try it: \`just two-devices\` opens two lists side by side, and an edit takes under a second to cross.
 
 The history view is not there yet: I build it next.`,
+  },
+];
+
+const DUE_CHOICES = [
+  {
+    hoursAgo: 2,
+    decision: "Read a date with no year as the next one that comes.",
+    why: "“3 March” typed in December almost always means next year.",
+    instead: ["Always this year", "Ask for the year"],
+  },
+  {
+    hoursAgo: 1,
+    decision: "Made an empty date mean **no date**, and no longer an error.",
+    why: "Emptying the field is how you take a date away on the phone.",
+    instead: ["Refuse it, as before"],
+  },
+];
+
+const SYNC_CHOICES = [
+  {
+    hoursAgo: 49,
+    decision: "Merged two edits field by field, not task by task.",
+    why: "You often change the name of a task on the Mac and its date on the phone, and both should stay.",
+    instead: ["Keep the later task whole", "Ask you at each conflict"],
+  },
+  {
+    hoursAgo: 30,
+    decision: "Named the setting “Home server”, not “Sync server”.",
+    why: "It is the word that your own notes use.",
+    instead: ["Sync server", "Hub"],
+  },
+  {
+    hoursAgo: 26,
+    decision: "Kept a deleted task for 30 days, out of sight.",
+    why: "A phone that was off for a week would otherwise send the task back.",
+    instead: ["Delete it at once", "Keep it for good"],
+  },
+  {
+    hoursAgo: 20,
+    decision: "Added `zstd` to shrink the first copy.",
+    why: "It takes your 12,000 tasks from 9 MB to 1.2 MB, and the copy from 40 seconds to 6.",
+    instead: ["Send it as it is", "gzip, which the server has already"],
+  },
+  {
+    hoursAgo: 5,
+    decision: "Left the history view out of the phone for now.",
+    why: "It needs a screen of its own, which the spec does not draw.",
+    instead: ["A short list under each task"],
+  },
+  {
+    hoursAgo: 0,
+    decision: "Stopped trying to reach the server after ten minutes without it.",
+    why: "Trying for longer drains the battery of a phone that is away from home.",
+    instead: ["Try for as long as the app is open", "Try once a minute for good"],
   },
 ];
 
@@ -375,6 +436,7 @@ export const SCENES: Scene[] = [
     project: "todo-app",
     prompt: "Read due dates the same way everywhere",
     replies: [DUE],
+    decisions: DUE_CHOICES,
     end: "completed",
     progress: {
       kind: "change",
@@ -453,6 +515,7 @@ sequenceDiagram
 The server only passes the changes on. If it is away, both devices keep theirs and send them later, as in [Automerge](https://automerge.org/docs/hello/).`,
     ],
     inbox: OFFLINE,
+    decisions: SYNC_CHOICES,
     commands: [
       "cargo nextest run -p sync",
       'rg -n "fn merge" crates',

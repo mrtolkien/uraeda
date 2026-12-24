@@ -3,6 +3,7 @@ import { useAgent, useComposers } from "@getpaseo/plugin/client";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import {
   memo,
+  type ReactNode,
   type RefObject,
   useCallback,
   useContext,
@@ -43,7 +44,7 @@ import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
 import { Table, Wide } from "./table.tsx";
 import { RunInTerminal } from "./terminal.tsx";
-import { followsPage, hasKeyboard, type Named, namedUnder } from "./web.ts";
+import { bringInView, followsPage, hasKeyboard, type Named, namedUnder } from "./web.ts";
 import { followEnd, goOn, holdPart, PART, toBox, unmark } from "./web-choice.ts";
 
 export const replySchema = z.object({
@@ -241,6 +242,14 @@ interface PartProps extends Place {
   compact: boolean;
   wide: boolean;
   kept: ReturnType<typeof useComments>;
+  /** Draws a block of the plugin's own in place of the words, with what a paragraph has behind it. */
+  face?: ((shade: Shade) => ReactNode) | undefined;
+}
+
+/** What lies behind a part: its tint, and the bar of one that is chosen or has its field open. */
+export interface Shade {
+  tint: string;
+  bar: string | null;
 }
 
 /** The field of a part: whether it is open in this view, and what opens, fills, and closes it. */
@@ -302,6 +311,8 @@ function useField(props: PartProps, body: RefObject<View | null>) {
     else toBox(body.current);
     return Boolean(words);
   };
+  // A sheet covers the block that it is about: one of the plugin's own comes along, whole.
+  const along = sheets ? props.face?.({ tint: "transparent", bar: null }) : undefined;
   const draw = () =>
     field ? (
       <Field
@@ -310,7 +321,9 @@ function useField(props: PartProps, body: RefObject<View | null>) {
         theme={theme}
         compact={compact}
         words={field.text}
-        about={field.passage === text && !sheets ? null : field.passage}
+        inline={!sheets}
+        above={along}
+        about={field.passage === text && (!sheets || along) ? null : field.passage}
         off={!field.text.trim() && !old}
         change={(words) => type({ ...field, text: words })}
         close={close}
@@ -347,6 +360,7 @@ const Part = memo(function Part(props: PartProps) {
           ? thin(colors.foreground, 0.035)
           : "transparent";
   const above = over || choice ? 1 : 0;
+  const bar = field || whole ? accentInk(theme) : null;
   return (
     <View
       testID={PART}
@@ -360,22 +374,35 @@ const Part = memo(function Part(props: PartProps) {
           style={{ zIndex: above }}
           onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
         >
-          <Behind color={tint} bar={field || whole ? accentInk(theme) : null} />
-          <Written
-            text={text}
-            agentId={agentId}
-            workspaceId={workspaceId}
-            theme={theme}
-            compact={compact}
-            ready={ready}
-            press={() => choosePart(key)}
-          />
+          {props.face ? (
+            <Own press={() => choosePart(key)}>{props.face({ tint, bar })}</Own>
+          ) : (
+            <>
+              <Behind color={tint} bar={bar} />
+              <Written
+                text={text}
+                agentId={agentId}
+                workspaceId={workspaceId}
+                theme={theme}
+                compact={compact}
+                ready={ready}
+                press={() => choosePart(key)}
+              />
+            </>
+          )}
           {choice && !field && !(whole && compact) ? (
-            <Bubble at={choice.at} part={body} room={room} theme={theme} onPress={comment} />
+            <Bubble
+              at={choice.at}
+              part={body}
+              room={room}
+              framed={Boolean(props.face)}
+              theme={theme}
+              onPress={comment}
+            />
           ) : null}
         </View>
       </Wide>
-      {ready ? (
+      {ready && !props.face ? (
         <RunInTerminal text={text} theme={theme} workspaceId={workspaceId} compact={compact} />
       ) : null}
       <Smooth>
@@ -409,6 +436,52 @@ const Part = memo(function Part(props: PartProps) {
   );
 });
 
+/** A block of the plugin's own, on screen. In a phone's app, a press on it chooses it, as on words. */
+function Own({ children, press }: { children: ReactNode; press(): void }) {
+  if (followsPage) return children;
+  return (
+    <Pressable accessibilityHint="Shows the comment button" onPress={press}>
+      {children}
+    </Pressable>
+  );
+}
+
+/** A block of the plugin's own that takes comments as a paragraph of a reply does. */
+export function Commentable({
+  agentId,
+  reply,
+  passage,
+  theme,
+  compact,
+  face,
+}: {
+  agentId: string;
+  /** What its comments call it, as they call a reply by its name. */
+  reply: string;
+  /** What a comment on all of it is about. */
+  passage: string;
+  theme: Theme;
+  compact: boolean;
+  face(shade: Shade): ReactNode;
+}) {
+  const kept = useComments(agentId);
+  return (
+    <Part
+      text={passage}
+      gap={0}
+      block={0}
+      reply={reply}
+      agentId={agentId}
+      workspaceId=""
+      theme={steady(theme)}
+      compact={compact}
+      wide={false}
+      kept={kept}
+      face={face}
+    />
+  );
+}
+
 const REST = 350;
 
 /** A pointer that rests on a file or a pull request shows some of it, beside the word. */
@@ -419,7 +492,7 @@ function Peeking({
 }: {
   agentId: string;
   theme: Theme;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const view = useRef<View>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -554,6 +627,10 @@ interface FieldProps {
   theme: Theme;
   compact: boolean;
   words: string;
+  /** Under its part, and not in a sheet of its own. */
+  inline: boolean;
+  /** What it is about, drawn whole: a press on it leaves the field as it is. */
+  above?: ReactNode;
   about: string | null;
   off: boolean;
   change(words: string): void;
@@ -561,7 +638,8 @@ interface FieldProps {
   close(how: Closing): boolean;
 }
 
-function Field({ agentId, theme, compact, words, about, off, change, close }: FieldProps) {
+function Field(props: FieldProps) {
+  const { agentId, theme, compact, words, inline, above, about, off, change, close } = props;
   const [composer] = useComposers({ agentId });
   const view = useRef<View>(null);
   const last = useRef(close);
@@ -569,7 +647,12 @@ function Field({ agentId, theme, compact, words, about, off, change, close }: Fi
     last.current = close;
   });
   useEffect(() => holdField({ view: view.current, leave: () => last.current("leave") }), []);
-  useEffect(() => (compact ? undefined : followEnd(view.current)), [compact]);
+  useEffect(() => {
+    if (!compact) return followEnd(view.current);
+    // In a popover on a phone, the field can open under the bottom of its sheet.
+    if (inline) bringInView(view.current);
+    return undefined;
+  }, [compact, inline]);
   const send = () => {
     if (off) return;
     close("send");
@@ -578,7 +661,8 @@ function Field({ agentId, theme, compact, words, about, off, change, close }: Fi
   };
   const byKeys = !compact && hasKeyboard();
   return (
-    <View ref={view} style={{ paddingTop: 8 }}>
+    <View ref={view} style={{ paddingTop: 8, gap: 12 }}>
+      {above}
       <View
         testID="uraeda-field"
         style={{
