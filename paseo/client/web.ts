@@ -34,6 +34,8 @@ export interface PageNode {
   readonly children: ArrayLike<PageNode>;
   scrollTop: number;
   readonly scrollHeight: number;
+  readonly clientHeight: number;
+  readonly style: Record<string, string>;
   readonly textContent: string | null;
 }
 export interface TextBox extends PageNode {
@@ -50,6 +52,9 @@ export interface PageEvent {
     items: ArrayLike<{ kind: string; type: string }>;
     setData(type: string, words: string): void;
   } | null;
+  readonly type: string;
+  /** The buttons of the mouse that are held. */
+  readonly buttons: number;
   target: PageNode;
   clientX: number;
   clientY: number;

@@ -19,6 +19,7 @@ import { addSheet, nameImages } from "./client/web.ts";
 import { hangWallpaper } from "./client/wallpaper.tsx";
 import { placeLights } from "./client/web-lights.ts";
 import { chooseOrComment, watchChoice } from "./client/web-choice.ts";
+import { watchHands } from "./client/web-place.ts";
 import { hideChips } from "./client/web-dock.ts";
 import { keepDrafts, keepsDrafts } from "./client/web-drafts.ts";
 import { outsideFiles } from "./client/web-editor.ts";
@@ -101,6 +102,7 @@ export default function contribute(client: PluginClientContext) {
     addMentions(client),
     nameImages(),
     watchChoice(),
+    watchHands(),
     hideChips(),
     startAnnotating(client),
     dim,

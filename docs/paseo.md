@@ -183,7 +183,8 @@ again in the sidebar.
 
 Answer whenever you like: the agent goes on with what does not depend on your answer, and gets it in
 the turn that runs. A question still open when the turn ends stands under the last reply, with all
-that it needs to be answered. Press its title to fold it.
+that it needs to be answered. Press its title to fold it. When the turn ends while you read or
+answer it, it stays where it is on your screen, with your words and your cursor.
 
 <img src="images/paseo/question.webp" alt="A question with its context, and its answers with what speaks for and against each" width="420">
 

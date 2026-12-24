@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, type View } from "react-native";
 import { nativeDriver } from "./look.ts";
 import { bringInView } from "./web.ts";
+import { holdCard } from "./web-place.ts";
 
 /** Where each thing of the inbox stands in the chat, while the chat keeps it loaded. */
 const cards = new Map<string, () => boolean>();
@@ -37,6 +38,10 @@ export function useFound(agentId: string, id: string | null) {
       if (cards.get(at) === show) cards.delete(at);
     };
   }, [agentId, id, ring]);
+  useLayoutEffect(
+    () => (id ? holdCard(card.current, "chat", agentId, id) : undefined),
+    [agentId, id],
+  );
   return { card, ring };
 }
 

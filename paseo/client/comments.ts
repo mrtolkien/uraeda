@@ -35,6 +35,8 @@ export function useComments(agentId: string) {
 
 /** The view a text is in: its own name, since the chat loads a paragraph again and again. */
 export const InView = createContext("chat");
+/** Whether a view is in the chat or under its last reply, where the chat draws its sheets. */
+export const atChat = (here: string) => here === "chat" || here === "waiting";
 export interface Place extends Pick<Comment, "reply" | "block"> {
   agentId: string;
 }

@@ -1,11 +1,13 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Question as Asked } from "../shared/inbox.ts";
 import { unmarked } from "./blocks.ts";
+import { atChat, InView } from "./comments.ts";
 import { Button, Growing, hideKeyboard } from "./controls.tsx";
 import { type Entry, useAnswer } from "./inbox.ts";
 import { Heading } from "./heading.tsx";
+import { openField } from "./fields.ts";
 import { flush } from "./kept.ts";
 import {
   cardColor,
@@ -39,20 +41,23 @@ interface QuestionProps {
   answered?(): void;
 }
 
-/** What deciding needs, then the answers with what speaks for and against each. */
-export function QuestionBody({ asked, entry, theme, agentId, compact, ...on }: QuestionProps) {
+type Answering = Pick<
+  QuestionProps,
+  "entry" | "theme" | "agentId" | "compact" | "begun" | "answered"
+> & {
+  question: string;
+  options: Asked["options"];
+};
+
+/** The answer that is picked and written, and what draws its field: in the card, or in a sheet. */
+function useAnswering({ question, options, entry, theme, agentId, compact, ...on }: Answering) {
   const pick = entry?.draft ?? { option: null, words: "" };
   const answer = useAnswer(agentId, entry?.item.id ?? "");
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [writing, setWriting] = useState(false);
-  const sheets = useSheets(compact);
   // The card can leave the screen while its words are typed: they are stored first.
   useEffect(() => () => flush(agentId), [agentId]);
-  const look = type(theme);
-  const waits = entry?.waits ?? false;
-  if (entry?.answer) return <Answered words={entry.answer} theme={theme} />;
-  const chosen = pick.option === null ? undefined : asked.options[pick.option];
+  const chosen = pick.option === null ? undefined : options[pick.option];
   const words = pick.words.trim();
   const line = chosen ? `${letter(pick.option ?? 0)}. ${unmarked(chosen.answer)}` : "";
   const draft = (next: typeof pick) => {
@@ -64,7 +69,7 @@ export function QuestionBody({ asked, entry, theme, agentId, compact, ...on }: Q
     setSending(true);
     setFailed(null);
     try {
-      await answer.send(asked.question, [line, words].filter(Boolean).join("\n\n"));
+      await answer.send(question, [line, words].filter(Boolean).join("\n\n"));
       on.answered?.();
     } catch (error) {
       setFailed(error instanceof Error ? error.message : String(error));
@@ -72,7 +77,7 @@ export function QuestionBody({ asked, entry, theme, agentId, compact, ...on }: Q
       setSending(false);
     }
   };
-  const box = (shut: boolean) => (
+  const box = (more: { open?(): void; autoFocus?: boolean }) => (
     <AnswerBox
       theme={theme}
       compact={compact}
@@ -82,9 +87,47 @@ export function QuestionBody({ asked, entry, theme, agentId, compact, ...on }: Q
       failed={failed}
       change={(next) => draft({ ...pick, words: next })}
       send={() => void send()}
-      {...(shut ? { open: () => setWriting(true) } : { autoFocus: sheets })}
+      {...more}
     />
   );
+  return { pick, line, draft, box };
+}
+
+/** What a sheet holds to write an answer: the question again, what is picked, and the field. */
+export function AnswerForm(props: Answering) {
+  const { question, theme } = props;
+  const { line, box } = useAnswering(props);
+  const look = type(theme);
+  return (
+    <>
+      <Text style={look.h3}>
+        <Marks text={question} theme={theme} />
+      </Text>
+      {line ? (
+        <Text style={look.quiet}>
+          <Marks text={line} theme={theme} />
+        </Text>
+      ) : null}
+      {box({ autoFocus: true })}
+    </>
+  );
+}
+
+/** What deciding needs, then the answers with what speaks for and against each. */
+export function QuestionBody({ asked, ...props }: QuestionProps) {
+  const { entry, theme, agentId, compact } = props;
+  const { question, options } = asked;
+  const { pick, draft, box } = useAnswering({ question, options, ...props });
+  const [writing, setWriting] = useState(false);
+  const sheets = useSheets(compact);
+  const here = useContext(InView);
+  const look = type(theme);
+  const waits = entry?.waits ?? false;
+  if (entry?.answer) return <Answered words={entry.answer} theme={theme} />;
+  const write = () =>
+    entry && atChat(here)
+      ? openField(agentId, { kind: "answer", id: entry.item.id })
+      : setWriting(true);
   return (
     <View style={{ gap: 22 }}>
       <View style={{ gap: 4 }}>
@@ -99,7 +142,7 @@ export function QuestionBody({ asked, entry, theme, agentId, compact, ...on }: Q
       </View>
       <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
         <Heading icon="Split" title={waits ? "Your options" : "The options"} theme={theme} />
-        {asked.options.map((option, index) => (
+        {options.map((option, index) => (
           <Option
             key={option.answer}
             name={letter(index)}
@@ -114,18 +157,10 @@ export function QuestionBody({ asked, entry, theme, agentId, compact, ...on }: Q
       {waits ? (
         <View style={{ gap: 8 }}>
           <Heading icon="PenLine" title="Your answer" theme={theme} />
-          {box(sheets)}
-          {sheets ? (
+          {box(sheets ? { open: write } : {})}
+          {sheets && !atChat(here) ? (
             <Sheet title="Your answer" open={writing} close={() => setWriting(false)}>
-              <Text style={look.h3}>
-                <Marks text={asked.question} theme={theme} />
-              </Text>
-              {chosen ? (
-                <Text style={look.quiet}>
-                  <Marks text={line} theme={theme} />
-                </Text>
-              ) : null}
-              {box(false)}
+              <AnswerForm question={question} options={options} {...props} />
             </Sheet>
           ) : null}
         </View>
