@@ -19,7 +19,8 @@ const VIDEOS: Record<string, string> = {
   ".webm": "video/webm",
 };
 const MOST = 2000;
-const LARGEST = 30_000_000;
+/** How large a file can be and still be sent to the app. */
+export const LARGEST = 30_000_000;
 const typeOf = (file: string) => {
   const ending = extname(file).toLowerCase();
   return PICTURES[ending] ?? VIDEOS[ending];

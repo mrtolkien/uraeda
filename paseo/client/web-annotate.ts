@@ -12,7 +12,7 @@ import {
   wordsWith,
 } from "./pins.ts";
 import { COMPOSER, FOLDED, type PageNode, page } from "./web.ts";
-import { boxIn, focusBox, select, wordsOf, write } from "./web-box.ts";
+import { boxIn, focusBox, pasteOf, select, wordsOf, write } from "./web-box.ts";
 import { onlyComments, pressSend } from "./web-dock.ts";
 
 /** What this file uses of the page beside what `web.ts` does. */
@@ -73,6 +73,11 @@ interface Page {
     addEventListener(name: string, listener: (event: never) => void, capture: boolean): void;
     removeEventListener(name: string, listener: (event: never) => void, capture: boolean): void;
   };
+  addEventListener(name: "focus", listener: (event: Stoppable) => void, capture: true): void;
+  removeEventListener(name: "focus", listener: (event: Stoppable) => void, capture: true): void;
+}
+interface Stoppable {
+  stopPropagation(): void;
 }
 const web = page as unknown as Page | null;
 
@@ -287,6 +292,20 @@ export async function sameBytes(one: Blob, other: Blob): Promise<boolean> {
     [one, other].map(async (blob) => new Uint8Array(await blob.arrayBuffer())),
   );
   return a!.every((byte, at) => byte === b![at]);
+}
+
+/** The place in a chat's pictures of the one on the screen: the sizes tell which to compare. */
+export async function findPicture(
+  shown: Blob,
+  all: readonly { size: number }[],
+  read: (at: number) => Promise<string | null>,
+): Promise<number | null> {
+  for (const [at, { size }] of all.entries()) {
+    if (size !== shown.size) continue;
+    const uri = await read(at);
+    if (uri && (await sameBytes(shown, await (await fetch(uri)).blob()))) return at;
+  }
+  return null;
 }
 
 /** One colour for every number, with a white edge: it is seen on a dark picture and on a light one. */
@@ -504,14 +523,19 @@ export async function putInBox(
   { size, first, lines }: { size: Size; first: number; lines: readonly string[] },
   had: number | null,
 ): Promise<void> {
-  const { File, DataTransfer, ClipboardEvent } = web!;
+  const { File, DataTransfer } = web!;
   const box = boxIn(composer);
   if (!box) throw new Error("The message box is not on the page.");
   const words = wordsOf(box);
   const writeAll = (text: string) => {
+    // The dialog over a narrow page takes the focus back as soon as it hears that the box has it:
+    // the words would then go in beside the old ones, at the caret. So it does not hear.
+    const unheard = (event: Stoppable) => event.stopPropagation();
+    web!.addEventListener("focus", unheard, true);
     focusBox(box);
     select(box, 0, wordsOf(box).length);
     write(box, text);
+    web!.removeEventListener("focus", unheard, true);
   };
   await unfold(composer);
   let place = picturesOf(composer).length + 1;
@@ -520,9 +544,7 @@ export async function putInBox(
   focusBox(box);
   const files = new DataTransfer();
   files.items.add(new File([blob], nameOf(first + lines.length - 1), { type: "image/png" }));
-  box.dispatchEvent(
-    new ClipboardEvent("paste", { clipboardData: files, bubbles: true, cancelable: true }),
-  );
+  box.dispatchEvent(pasteOf(web!, "paste", files));
   if (!(await changes())) {
     fold();
     writeAll(words);

@@ -12,6 +12,7 @@ import { type Progress, readProgress } from "../shared/progress.ts";
 import { useAsks } from "./asks.ts";
 import { SessionCard } from "./card.tsx";
 import { Canvas, fitsFlat } from "./canvas.tsx";
+import { ChatPictures } from "./chat-pictures.tsx";
 import { Heading } from "./heading.tsx";
 import { useInbox } from "./inbox.ts";
 import { DecisionsPart } from "./decisions.tsx";
@@ -138,6 +139,9 @@ export function Overview({
         {report ? <MinutePart agentId={agentId} source={report} theme={theme} /> : null}
         {first || parts.length ? null : way}
         <DecisionsPart {...props} />
+        <View style={{ maxWidth: 720 }}>
+          <ChatPictures {...props} />
+        </View>
         <View style={{ maxWidth: 720 }}>
           <Library {...props} workspaceId={workspaceId} navigation={navigation} />
         </View>

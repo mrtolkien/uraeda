@@ -1,8 +1,8 @@
-import { type PluginAgentPanelProps, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { type PluginAgentPanelProps, useRpc, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useRef, useState } from "react";
 import { Animated, type ImageLoadEvent, Pressable, Text, View } from "react-native";
-import type { Subagent } from "../shared/flow.ts";
+import { readPicture, type Subagent } from "../shared/flow.ts";
 import type { Progress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { lasted } from "./kinds.ts";
@@ -73,6 +73,7 @@ export function Canvas({
   const [opened, setOpened] = useState<string | null>(null);
   const [shown, setShown] = useState<{ names: string[]; at: number | null }>(NONE);
   const layout = useWorkspaceLayout(workspaceId);
+  const picture = useRpc(readPicture);
   const beside = { placement: { type: "beside" } } as const;
   const openFile = (path: string) =>
     layout.open({ panelId: "paseo/file", params: { path } }, beside);
@@ -116,6 +117,7 @@ export function Canvas({
         {...shown}
         go={(at) => setShown({ ...shown, at })}
         useUri={usePicture}
+        read={(path) => picture({ agentId: rest.agentId, path })}
         otherwise={openFile}
       />
     </View>

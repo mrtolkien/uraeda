@@ -2,11 +2,10 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Image, PixelRatio, useWindowDimensions, View } from "react-native";
 import { IconButton } from "./controls.tsx";
-import { type Job, jobOf } from "./jobs.ts";
-import { Editor } from "./notes-view.tsx";
 import { sizeOf } from "./picture.ts";
 import type { Props } from "./report.tsx";
 import { Sheet } from "./sheet.tsx";
+import { Walk } from "./walking.tsx";
 import { annotates } from "./web-annotate.ts";
 
 interface Several extends Props {
@@ -16,6 +15,10 @@ interface Several extends Props {
   go(at: number | null): void;
   /** A hook that reads one of them: nothing while it is read, and null when it cannot be shown. */
   useUri(agentId: string, name: string): string | null | undefined;
+  /** Reads one of them as the arrows reach it, where notes can be written. */
+  read(name: string): Promise<string | null>;
+  /** How many numbers one has in it already, when it was sent with notes. */
+  marked?(name: string): number;
   /** What to do with one that cannot be shown here, in place of saying so. */
   otherwise?(name: string): void;
 }
@@ -51,31 +54,26 @@ function useFailed({ names, at, go, otherwise }: Shown, uri: string | null | und
   return failed;
 }
 
-/** One picture over the page, with its notes. The one before stays until the next is read. */
-function Marked(props: Shown) {
-  const { agentId, theme, compact, names, at, go, useUri } = props;
-  const uri = useUri(agentId, names[at]!);
-  const [shown, setShown] = useState<{ job: Job; at: number } | null>(null);
-  const failed = useFailed(props, uri);
-  useEffect(() => {
-    if (!uri) return undefined;
-    let left = false;
-    jobOf(uri, () => agentId).then(
-      (job) => left || setShown({ job, at }),
-      () => left || failed.current(),
-    );
-    return () => void (left = true);
-  }, [agentId, at, failed, uri]);
-  if (!shown) return null;
-  const many = names.length;
+/** One picture over the page, with its notes, and the arrows to the others. */
+function Marked({ agentId, theme, compact, names, at, go, read, marked, otherwise }: Shown) {
+  // The line can get more pictures meanwhile: these are the ones it had.
+  const [pictures] = useState(() => {
+    const had = [...names];
+    return {
+      at,
+      many: had.length,
+      read: (place: number) => read(had[place]!),
+      marked: (place: number) => marked?.(had[place]!) ?? 0,
+    };
+  });
   return (
-    <Editor
-      key={shown.job.id}
-      job={shown.job}
+    <Walk
+      agentId={agentId}
+      pictures={pictures}
       theme={theme}
       compact={compact}
-      others={{ at: shown.at, many, go: (by) => go((shown.at + many + by) % many) }}
       leave={() => go(null)}
+      otherwise={otherwise && (() => otherwise(names[at]!))}
     />
   );
 }
