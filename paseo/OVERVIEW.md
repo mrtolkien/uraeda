@@ -33,6 +33,8 @@ that does not call the tools shows its title and its state alone.
 - Double-click a session to open its overview.
 - A project has a page, to set its icon and pull its main branch.
 - ⌘U opens the first unread session, and Ctrl+Tab the next one of the sidebar.
+- ⌘1 to ⌘9 open the 1st to 9th session of the sidebar, and the rows show their number while you hold
+  ⌘.
 - A session with a reply that you have not read opens at the first line of that reply, not at its
   end.
 - A picture that you paste is named in your message, as `[Image 1]`.

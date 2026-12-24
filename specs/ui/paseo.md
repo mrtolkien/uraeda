@@ -164,6 +164,8 @@ the last reply.
   on a dark theme fainter. Its platform, its severity, its parts, and its bar stay: "I like stuff
   like this".
 - No row of the sidebar says how long ago something happened: "it's clutter".
+- A row shows its number only while the modifier of the number keys is held. The number is drawn as
+  a key at the end of the title's line, in the small code font, and no row moves or grows for it.
 - The pull request of a session's branch is "a small mark on the row and in the overview": an icon
   and `#136`, in the small code font, at the end of the row's second line. A failed check or a
   conflict with the base branch changes the icon, in the red of a failure. No word repeats the icon,

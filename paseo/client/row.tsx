@@ -14,6 +14,7 @@ import { accentInk, dotColor, glowOf, hushed, inkColor, MONO, size, thin, under 
 import { PartLights } from "./parts.tsx";
 import { PullMark } from "./pull-mark.tsx";
 import { type Pull, wordsOfPull } from "./pulls.ts";
+import { NumberKey } from "./row-numbers.tsx";
 import { Severity } from "./severity.tsx";
 import { Smooth } from "./smooth.tsx";
 import { isShown, type State, WORDS } from "./state.ts";
@@ -338,7 +339,7 @@ function Menu({
   );
 }
 
-/** The title. It makes room for the buttons of the pointer. */
+/** The title. It makes room for the buttons of the pointer, and for the number of the row. */
 export function Name({
   view,
   title,
@@ -368,6 +369,7 @@ export function Name({
       >
         {title}
       </Text>
+      <NumberKey theme={theme} />
       {buttons ? <View style={{ width: buttons * 24 - 4 }} /> : null}
     </View>
   );

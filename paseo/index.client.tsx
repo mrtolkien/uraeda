@@ -7,6 +7,7 @@ import { DraftPlace, DraftWords } from "./client/draft-items.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
 import { addMentions } from "./client/mentions.tsx";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
+import { ANY_NUMBER, NUMBERS } from "./client/numbers.ts";
 import { OpenAtReply } from "./client/open-at-reply.tsx";
 import { Overview, ProgressPill } from "./client/overview.tsx";
 import { PALETTES } from "./client/palettes.ts";
@@ -19,6 +20,7 @@ import { DRESSED, HEAD_LINE, sheet } from "./client/skin.ts";
 import { Sessions, SIDEBAR } from "./client/sidebar.tsx";
 import { StopFirstInChat } from "./client/stop-first.tsx";
 import { addSheet, nameImages } from "./client/web.ts";
+import { numberKeys, otherSigns } from "./client/web-numbers.ts";
 import { hangWallpaper } from "./client/wallpaper.tsx";
 import { placeLights } from "./client/web-lights.ts";
 import { chooseOrComment, watchChoice } from "./client/web-choice.ts";
@@ -130,6 +132,7 @@ export default function contribute(client: PluginClientContext) {
 
 /** From one session to another with the keys: the sidebar knows their order, and handles them. */
 function addWalk(client: PluginClientContext) {
+  const modifier = numberKeys();
   const keys = [
     { id: "unread", title: "Open the first unread session", icon: "Mail", combo: "Mod+U" },
     { id: "next", title: "Open the next session", icon: "ArrowDown", combo: "Ctrl+Tab" },
@@ -144,6 +147,20 @@ function addWalk(client: PluginClientContext) {
     client.addAction({ ...action, context: "global" });
     client.addKeybinding({ action: action.id, combo, when: { scope: SIDEBAR } });
   }
+  // One action each: a single one for all digits would not be told which digit was pressed.
+  for (const number of NUMBERS) {
+    const id = `open.${number}`;
+    client.addAction({ id, title: `Open session ${number}`, icon: "Hash", context: "global" });
+    client.addKeybinding({ action: id, combo: `${modifier}+${number}`, when: { scope: SIDEBAR } });
+  }
+  // A French keyboard, for one: ⌘ or Ctrl with a digit matches none of the nine.
+  void otherSigns.then((other) => {
+    if (!other) return;
+    const title = "Open a session by its number";
+    client.addAction({ id: ANY_NUMBER, title, icon: "Hash", context: "global" });
+    const when = { scope: SIDEBAR };
+    client.addKeybinding({ action: ANY_NUMBER, combo: `${modifier}+Digit`, when });
+  });
 }
 
 /** The rows of the chat that the plugin draws in place of Paseo's. */

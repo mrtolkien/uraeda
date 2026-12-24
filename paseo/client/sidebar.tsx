@@ -14,7 +14,7 @@ import {
 } from "@getpaseo/plugin/client";
 import { Icon, ProjectIcon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, AppState, Pressable, Text, View } from "react-native";
 import { doAct } from "../shared/acts.ts";
 import { type Kind, readProgress } from "../shared/progress.ts";
@@ -29,9 +29,11 @@ import { hasFailed, kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
 import { Fold, SideButton } from "./lines.tsx";
 import { dotColor, type Press, size, thin, titleFont } from "./look.ts";
+import { createRowNumbers } from "./numbers.ts";
 import { openProject } from "./pages.ts";
 import { openOverview } from "./overview-tab.ts";
 import { Row } from "./row.tsx";
+import { Numbered, NumberKeysOfSidebar, Numbers } from "./row-numbers.tsx";
 import { onSettled, settle, useAct } from "./settle.ts";
 import { Settled } from "./settled.tsx";
 import { type Heights, Leaves, Slide } from "./slide.tsx";
@@ -93,7 +95,7 @@ export function Sessions(view: Props) {
   const some = useAgents({ where: shown }).length > 0 || bare.size > 0 || drafts.all.length > 0;
   const [height, setHeight] = useState(600);
   const [room, setRoom] = useState(600);
-  const walk = useWalk(view, groups, drafts);
+  const { walk, numbers, scope, open } = useWalk(view, groups, drafts);
   const sight = useSight(view);
   const keys = groups.map(({ key }) => key);
   const arrange = useArrange(keys, placed, room, view.layout.compact ? 48 : 36);
@@ -101,8 +103,9 @@ export function Sessions(view: Props) {
     const group = groups.find(({ key }) => key === id);
     return group ? <GroupHead group={group} view={view} /> : null;
   };
-  return (
+  const list = (
     <View style={{ flex: 1 }} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+      <NumberKeysOfSidebar scope={scope} open={open} />
       <Counts view={view} asks={asks} />
       <TabPictures first theme={view.theme} />
       <View
@@ -153,6 +156,7 @@ export function Sessions(view: Props) {
       />
     </View>
   );
+  return <Numbers.Provider value={numbers}>{list}</Numbers.Provider>;
 }
 
 /** What the keyboard goes to. */
@@ -170,18 +174,25 @@ const useDraftKey = keepsDrafts
   : () => {};
 
 /** The shortcuts that go from one session to another, while the sidebar is there. */
-function useWalk(view: Props, groups: readonly Group[], drafts: Drafts): Walk {
+function useWalk(view: Props, groups: readonly Group[], drafts: Drafts) {
   const [walk] = useState<Walk>(() => new Map());
-  // Paseo has its own Ctrl+Tab, and gives the keys to a scope before it.
+  // Paseo has its own keys for this, and gives them to a scope before it.
   const scope = useActionScope(SIDEBAR);
-  const go = (find: (stops: readonly Stop<Target>[]) => Target | undefined) => () => {
-    const next = find(
-      [...groups.map(({ key }) => key), WORKING].flatMap((id) => walk.get(id) ?? []),
-    );
+  const order = useRef<string[]>([]);
+  /** Every row that a key can go to, from the top. */
+  const all = () => order.current.flatMap((id) => walk.get(id) ?? []);
+  const [numbers] = useState(() => createRowNumbers(() => all().map(({ ref }) => ref.key)));
+  useEffect(() => {
+    order.current = [...groups.map(({ key }) => key), WORKING];
+    numbers.changed();
+  });
+  const show = (next: Target | undefined) => {
     if (!next) return;
     if ("draft" in next) drafts.show(next.draft);
     else view.navigation.openAgent(next);
   };
+  const go = (find: (stops: readonly Stop<Target>[]) => Target | undefined) => () =>
+    show(find(all()));
   // After a session that is done with comes another session, never a page to write on.
   useEffect(() =>
     onSettled((gone) =>
@@ -205,7 +216,7 @@ function useWalk(view: Props, groups: readonly Group[], drafts: Drafts): Walk {
     go((stops) => besideOpen(stops, -1)),
     { scope },
   );
-  return walk;
+  return { walk, numbers, scope, open: (number: number) => show(all()[number - 1]?.ref) };
 }
 
 /** The open session that the list was last scrolled to. */
@@ -230,6 +241,7 @@ function useStops(
   rows: readonly Target[],
   opened: string | null = null,
 ) {
+  const numbers = useContext(Numbers);
   const open = useAgents({ where: (agent) => shown(agent) && isOpen(view, agent) });
   const unread = useAgents({
     where: (agent) =>
@@ -246,6 +258,7 @@ function useStops(
         unread: has(unread, ref),
       })),
     );
+    numbers.changed();
   });
   useEffect(() => () => void walk.delete(id), [id, walk]);
 }
@@ -362,19 +375,21 @@ function Project(props: ProjectProps) {
   const order = [...rows, ...(folds ? [{ key: FOLD }] : []), ...inside].map(({ key }) => key);
   const row = (ref: Target) => (
     <Slide key={ref.key} id={ref.key} order={order} heights={heights}>
-      {"draft" in ref ? (
-        <DraftRow
-          draft={ref.draft}
-          view={view}
-          active={drafts.open === ref.draft.id}
-          onPress={() => drafts.show(ref.draft)}
-          discard={() => discard(ref.draft, id, props)}
-        />
-      ) : (
-        <View style={{ paddingLeft: inside.includes(ref) ? 12 : 0 }}>
-          <SessionRow agent={ref} view={view} sight={sight} />
-        </View>
-      )}
+      <Numbered id={ref.key}>
+        {"draft" in ref ? (
+          <DraftRow
+            draft={ref.draft}
+            view={view}
+            active={drafts.open === ref.draft.id}
+            onPress={() => drafts.show(ref.draft)}
+            discard={() => discard(ref.draft, id, props)}
+          />
+        ) : (
+          <View style={{ paddingLeft: inside.includes(ref) ? 12 : 0 }}>
+            <SessionRow agent={ref} view={view} sight={sight} />
+          </View>
+        )}
+      </Numbered>
     </Slide>
   );
   const many = (kind: Kind) => calm.find(({ key }) => key === kind)?.items.length ?? 0;
@@ -472,14 +487,16 @@ function Working({
           <Smooth>
             {agents.map((agent, index) => (
               <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
-                <View style={{ paddingTop: index && firsts.has(agent.key) ? 8 : 0 }}>
-                  <SessionRow
-                    agent={agent}
-                    view={view}
-                    sight={sight}
-                    apart={firsts.has(agent.key) ? "first" : "under"}
-                  />
-                </View>
+                <Numbered id={agent.key}>
+                  <View style={{ paddingTop: index && firsts.has(agent.key) ? 8 : 0 }}>
+                    <SessionRow
+                      agent={agent}
+                      view={view}
+                      sight={sight}
+                      apart={firsts.has(agent.key) ? "first" : "under"}
+                    />
+                  </View>
+                </Numbered>
               </Slide>
             ))}
           </Smooth>

@@ -87,9 +87,20 @@ the shortcuts of Paseo's settings:
 | Ctrl+Tab       | the next session, in the sidebar's order      |
 | Ctrl+Shift+Tab | the one before                                |
 | ⌘N (Ctrl+N)    | a new session, not sent yet                   |
+| ⌘1 to ⌘9       | the 1st to 9th session of the sidebar         |
 
 In Paseo's app, Ctrl+Tab then takes the place of its list of recent workspaces. A browser keeps
 Ctrl+Tab for its own tabs, and ⌘N for its own windows.
+
+**⌘3 opens the third session that you see.** Hold ⌘ and each of the first nine rows shows its
+number. They are counted from the top of the list, where the sessions that work come last. The rows
+of a closed fold are not counted, nor is a workspace with no session. A number with no row does
+nothing.
+
+- On Linux and Windows, the keys are Ctrl+1 to Ctrl+9. In a terminal, they stay the terminal's.
+- In a browser, they are Alt+1 to Alt+9 (⌥ on a Mac).
+- They take the place of Paseo's own numbers, which count the rows of its sidebar.
+- In Paseo's app on a phone or a tablet, no row shows its number.
 
 **A reply that you have not read opens at its first line.** When you go to a session that finished
 with a long reply, its chat stands at the start of that reply, and you read down. Nothing is marked
