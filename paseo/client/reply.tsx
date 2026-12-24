@@ -44,7 +44,7 @@ import { Smooth } from "./smooth.tsx";
 import { Table, Wide } from "./table.tsx";
 import { RunInTerminal } from "./terminal.tsx";
 import { followsPage, hasKeyboard, type Named, namedUnder } from "./web.ts";
-import { followEnd, holdPart, PART, toBox, unmark } from "./web-choice.ts";
+import { followEnd, goOn, holdPart, PART, toBox, unmark } from "./web-choice.ts";
 
 export const replySchema = z.object({
   text: z.string(),
@@ -294,9 +294,11 @@ function useField(props: PartProps, body: RefObject<View | null>) {
       if (how === "send" && id) sendWith(agentId, id);
     }
     unmark();
-    // The keys go on from the part that they were at.
-    if (how === "leave" || how === "send" || compact) return Boolean(words);
-    if (cameByKeys()) choosePart(keyOf({ agentId, reply, block, here }));
+    if (how === "leave" || how === "send" || (compact && !hasKeyboard())) return Boolean(words);
+    // The keys go on: a comment leads to the next part, and any other end to where they were.
+    if (how === "keep") goOn(body.current);
+    else if (compact) return Boolean(words);
+    else if (cameByKeys()) choosePart(keyOf({ agentId, reply, block, here }));
     else toBox(body.current);
     return Boolean(words);
   };

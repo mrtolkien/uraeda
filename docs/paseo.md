@@ -98,10 +98,14 @@ anywhere else closes a field with nothing in it. ⌘C still copies the words tha
 
 | Keys        | In the field of a comment                                     |
 | ----------- | ------------------------------------------------------------- |
-| Enter       | keeps the comment for your next message                       |
+| Enter       | keeps the comment, and goes to the next paragraph             |
 | ⌘Enter      | sends it now, with everything that waits in the message box   |
 | Shift+Enter | starts a new line                                             |
 | Esc         | closes the field, and what you wrote is still there next time |
+
+After Enter, start to write to comment on that next paragraph, press ↑ or ↓ to choose another, or
+Esc to go back to the message box. After the last paragraph, Enter goes to the message box by
+itself.
 
 **Without the mouse**, press ⇧⌘L, move from one paragraph to the next with ↑ and ↓, and start to
 write, or press Enter. On a phone, tap a paragraph, then "Comment".

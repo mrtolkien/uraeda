@@ -202,6 +202,35 @@ function move(by: 1 | -1, tries = TRIES) {
   setTimeout(() => move(by, tries - 1), 60);
 }
 
+/** How many frames a part takes at most to have its place, and how many it then rests. */
+const LOOKS = 40;
+const STILL = 3;
+/** Shows a part that is chosen, once what opens or closes over it has its height. */
+function showSettled(part: Part, from: NonNullable<typeof page>) {
+  let [top, frames, left] = [NaN, 0, LOOKS];
+  const look = () => {
+    if (chosenPart() !== part) return;
+    const now = boxOfPart(part).top;
+    frames = now === top ? frames + 1 : 0;
+    top = now;
+    if (frames < STILL && left-- > 0) requestAnimationFrame(look);
+    else show(part, from);
+  };
+  requestAnimationFrame(look);
+}
+
+/** A comment is written: the part under it is chosen, and after the last one comes the message box. */
+export function goOn(view: unknown) {
+  const part = partsShown().find((one) => one.view === view);
+  if (!page || !part) return toBox(view);
+  const list = beside(part, page);
+  const next = list[list.indexOf(part) + 1];
+  if (!next) return toBox(view);
+  choosePart(keyOf(next));
+  takeKeys();
+  showSettled(next, page);
+}
+
 /** How much of the pane is free on the right of a part. */
 export function marginOf(view: unknown): number {
   const pane = page && view ? scrollerOf(view as PageNode, page) : null;

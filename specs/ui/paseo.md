@@ -173,7 +173,8 @@ the last reply.
   and with nothing written it closes as easily as a view. All the notes stand on the right, "I liked
   seeing all comments". A picture is "never zoom over 100% by default".
 - **The keys are the message box's.** "Enter should comment, CMD + Enter should send. Shift + Enter
-  for line jumps like the normal composer."
+  for line jumps like the normal composer." After Enter in the comment of a paragraph, "the focus
+  should go to the next paragraph, not the composer".
 - **A question can be answered days later, with nothing else open.** "I want context, pros and cons,
   ... Like uraeda's clarifications." It shows what exists, an example with real names, and what
   speaks for and against each answer.
