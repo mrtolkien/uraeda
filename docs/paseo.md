@@ -126,12 +126,12 @@ there after a reload, and on your other devices.
 about each one. The pictures stay above the words, in the same order, and removing one takes its
 name away. Paseo's own app on a phone does not name them.
 
-**Every picture that you open is ready for notes**, from the chat, the message box, a report, or a
-file's tab: click a place, or drag a box around one, and write. Enter keeps the note. Every note is
-in a list on the right, with its number: press one to change it. On a narrow window a note is at its
-place instead. "Add to message" puts the picture in the message box, with its numbers and boxes on
-it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it. The arrows go
-through the pictures of a report.
+**Every picture that you open is ready for notes**, from the chat, the message box, the overview, or
+a file's tab: click a place, or drag a box around one, and write. Enter keeps the note. Every note
+is in a list on the right, with its number: press one to change it. On a narrow window a note is at
+its place instead. "Add to message" puts the picture in the message box, with its numbers and boxes
+on it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it. The arrows go
+through the pictures of a report, or of a step.
 
 A picture in a tab stays in its tab, beside your other tabs, and the notes go to the chat that you
 see beside it, or else to the first chat of the workspace. Notes that you did not send come back
