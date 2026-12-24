@@ -1,6 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { answerActs } from "./server/acts.ts";
 import { allowOwnTools } from "./server/allow.ts";
+import { guardArchive } from "./server/archive.ts";
 import { markFeatures } from "./server/feature.ts";
 import { answerFiles } from "./server/files.ts";
 import { askTool, closeTool, INBOX_INSTRUCTIONS, messageTool } from "./server/inbox.ts";
@@ -26,6 +27,7 @@ export default function contribute(server: PluginServerContext) {
   if (own) holdPaseo(own);
   allowOwnTools(server);
   markFeatures(server);
+  guardArchive(server);
   recordTurns(server);
   answerActs(server);
   showComments(server);

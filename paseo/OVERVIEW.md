@@ -37,6 +37,8 @@ that does not call the tools shows its title and its state alone.
   message box with the words it is about, and leaves with your next message.
 - The inbox holds messages and questions, with a notification for each. A message stays new until
   you mark it as read.
+- Paseo asks you again before it archives a workspace with a question that you did not answer, or a
+  message that you did not read, and says which.
 - The overview shows a feature step by step, with its files, pictures, and subagents. Features come
   from a [Uraeda](https://github.com/mrtolkien/uraeda) `specs/` folder, or from what the agent says.
 - Mermaid blocks are drawn as diagrams.

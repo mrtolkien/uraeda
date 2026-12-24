@@ -52,7 +52,7 @@ function useArchive(workspace: WorkspaceRef) {
   const archive = async (force: boolean) => {
     try {
       const { warnings, error } = await paseo.workspaces.ref(workspace).archive({ force });
-      setRefused(warnings?.map((warning) => warning.message).join(" ") || error);
+      setRefused(warnings?.map((warning) => warning.message).join("\n") || error);
     } catch (error) {
       setRefused(error instanceof Error ? error.message : String(error));
     }
@@ -438,7 +438,12 @@ export function Under({
 }) {
   return (
     <View style={{ paddingLeft: left, paddingRight: 8, paddingTop: 4, paddingBottom: 8, gap: 8 }}>
-      <Text style={{ ...small(view).line, color: view.theme.colors.foregroundMuted }}>{words}</Text>
+      {/* A refused archive says one thing on each line: they stand apart. */}
+      {words.split("\n").map((line, index) => (
+        <Text key={index} style={{ ...small(view).line, color: view.theme.colors.foregroundMuted }}>
+          {line}
+        </Text>
+      ))}
       {children ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{children}</View>
       ) : null}

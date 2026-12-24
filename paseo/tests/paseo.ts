@@ -20,6 +20,10 @@ interface Session {
   hidden: boolean;
   /** What waits behind the turn that runs. */
   queue: unknown[];
+  workspaceId?: string;
+  title?: string;
+  archivedAt?: string;
+  labels?: Record<string, string>;
 }
 /** The record that Paseo keeps on the disk, in the home that a test gives it. */
 export function saveSession({ id, cwd, metadata }: Pick<Session, "id" | "cwd" | "metadata">) {

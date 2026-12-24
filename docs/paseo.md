@@ -74,6 +74,12 @@ Ctrl+Tab for its own tabs, and ⌘N for its own windows.
 "Archive" is behind the row's "…". It is Paseo's own archive, which stops the session's terminals
 and frees its worktree. It takes every session of the workspace.
 
+**An archive asks again when something waits for you.** With a question that you did not answer, or
+a message that you did not read, Paseo archives nothing and shows which one, then offers to archive
+anyway. This goes for every way of archiving a workspace: the sidebar, Paseo's own menus, its
+command line, and an agent that archives one. A settled session is done with, and does not ask.
+Closing a single tab is not an archive of the workspace, and does not ask.
+
 ## A project's page
 
 **Press the "…" that shows over a project's name in the sidebar**, or on a phone the name itself:

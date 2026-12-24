@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { AgentToolContext } from "@getpaseo/plugin/server";
 import type { Metadata } from "../shared/stored.ts";
 import { paseoHome } from "./home.ts";
@@ -20,6 +20,37 @@ async function storedSession(agentId: string): Promise<Session | null> {
     return { cwd: cwd ?? "/", metadata: metadata ?? {} };
   }
   return null;
+}
+
+/** What Paseo keeps of a session, as much as the plugin reads of it. */
+export interface Stored {
+  workspaceId?: string;
+  archivedAt?: string | null;
+  internal?: boolean;
+  labels?: Record<string, string>;
+  lastStatus?: string;
+  title?: string | null;
+  metadata?: Metadata;
+}
+
+/**
+ * The sessions of a workspace without a project, which Paseo does not list to a plugin. Paseo names
+ * the folder of their records after the folder that they work in.
+ */
+export async function storedSessionsOf(workspace: { id: string; cwd: string }): Promise<Stored[]> {
+  const agents = join(paseoHome(), "agents");
+  const own = (await readdir(agents).catch(() => [])).filter((folder) =>
+    folder.endsWith(basename(workspace.cwd)),
+  );
+  const found: Stored[] = [];
+  for (const folder of own)
+    for (const name of await readdir(join(agents, folder)).catch(() => [])) {
+      if (!name.endsWith(".json")) continue;
+      const text = await readFile(join(agents, folder, name), "utf8").catch(() => null);
+      const session = text === null ? null : (JSON.parse(text) as Stored);
+      if (session?.workspaceId === workspace.id) found.push(session);
+    }
+  return found;
 }
 
 /**
