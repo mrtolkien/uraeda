@@ -7,7 +7,7 @@ import type { Kind, Progress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { Button } from "./controls.tsx";
 import { Dot } from "./dot.tsx";
-import { LIFT, SESSION } from "./glass.ts";
+import { LIFT } from "./glass.ts";
 import { allOver, KIND } from "./kinds.ts";
 import { SideButton } from "./lines.tsx";
 import { accentInk, dotColor, glowOf, hushed, inkColor, MONO, size, thin, under } from "./look.ts";
@@ -31,8 +31,8 @@ interface RowProps {
   kind?: Kind;
   progress?: Progress;
   /**
-   * The row is out of its project, among others that ask for nothing: it is quieter, on a card of
-   * its own. The logo of its project is beside the first card alone, for those under it too.
+   * The row is out of its project, among others that ask for nothing: it is quieter.
+   * The logo of its project is beside the first row alone, for those under it too.
    */
   project?: { logo: ReactNode; name: string };
   active: boolean;
@@ -89,18 +89,14 @@ function Bar({ theme }: Pick<Props, "theme">) {
 
 /** Where the words of the sidebar start, after the column of the dots and the logos. */
 const WORDS_AT = 36;
+/** The space beside a row. */
+const SIDES = 6;
 
-/** What a session stands on among those of other projects: it holds the row, and what opens under it. */
-const cardOf = ({ theme }: Props) => ({
-  marginLeft: WORDS_AT,
-  marginRight: 6,
-  marginBottom: 4,
-  borderRadius: BOX.borderRadius,
-  backgroundColor: thin(theme.colors.foreground, SESSION.rest),
+/** Among those of other projects, the words start where they do elsewhere, and a build's bar stands clear. */
+const inPlace = (building: boolean) => ({
+  paddingLeft: WORDS_AT - SIDES,
+  paddingBottom: building ? 14 : 8,
 });
-
-/** The bar of a build stands clear of the card's edge. */
-const inCard = (building: boolean) => ({ paddingLeft: 10, paddingBottom: building ? 14 : 8 });
 
 /** As long as a computer waits for the second press of a double click. */
 const TWICE = 400;
@@ -146,14 +142,13 @@ export function Row({
   const words = project && !active ? { ...view, theme: hushed(view.theme) } : view;
   const facts = project ? { ...view, theme: under(words.theme, !over && !active) } : view;
   const building = total > 0 && done < total;
-  const lift = project ? SESSION : LIFT;
   const { compact } = view.layout;
   const press = useTwice(onPress, compact ? undefined : overview);
   return (
     <View
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
-      style={project ? cardOf(view) : { paddingHorizontal: 6, paddingBottom: 2 }}
+      style={{ paddingHorizontal: SIDES, paddingBottom: project ? 4 : 2 }}
     >
       <Pressable
         accessibilityRole="button"
@@ -164,8 +159,8 @@ export function Row({
         onLongPress={compact ? () => setMenu(!menu) : undefined}
         style={{
           ...BOX,
-          ...(project ? inCard(building) : null),
-          backgroundColor: thin(colors.foreground, active ? lift.open : over ? lift.over : 0),
+          ...(project ? inPlace(building) : null),
+          backgroundColor: thin(colors.foreground, active ? LIFT.open : over ? LIFT.over : 0),
         }}
       >
         {active ? <Bar theme={view.theme} /> : null}
@@ -197,18 +192,11 @@ export function Row({
         </View>
       </Pressable>
       {over && !compact ? (
-        <Buttons
-          view={view}
-          title={title}
-          settle={settle}
-          more={() => setMenu(!menu)}
-          right={project ? 4 : 10}
-        />
+        <Buttons view={view} title={title} settle={settle} more={() => setMenu(!menu)} />
       ) : null}
       <Beside logo={project?.logo} />
       <Menu
         view={view}
-        left={project ? 10 : 30}
         open={menu}
         close={() => setMenu(false)}
         overview={overview}
@@ -220,10 +208,14 @@ export function Row({
   );
 }
 
-/** In the column of the logos, level with the title of the card. */
+/** In the column of the logos, level with the title of the row. */
 function Beside({ logo }: { logo: ReactNode }) {
   if (!logo) return null;
-  return <View style={{ position: "absolute", left: 12 - WORDS_AT, top: 10 }}>{logo}</View>;
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: 12, top: 10 }}>
+      {logo}
+    </View>
+  );
 }
 
 /** Left of the words: its state and its kind. */
@@ -255,10 +247,9 @@ function Buttons({
   title,
   settle,
   more,
-  right,
-}: Pick<RowProps, "view" | "title" | "settle"> & { more(): void; right: number }) {
+}: Pick<RowProps, "view" | "title" | "settle"> & { more(): void }) {
   return (
-    <View style={{ position: "absolute", right, top: 4, flexDirection: "row" }}>
+    <View style={{ position: "absolute", right: 10, top: 4, flexDirection: "row" }}>
       {settle ? (
         <SideButton icon="Check" label={`Settle ${title}`} view={view} onPress={settle} />
       ) : null}
@@ -270,7 +261,6 @@ function Buttons({
 /** Under the row: a phone has no pointer, so it has the row's first button here too. */
 function Menu({
   view,
-  left,
   open,
   close,
   overview,
@@ -278,8 +268,6 @@ function Menu({
   works,
   workspace,
 }: Pick<RowProps, "view" | "overview" | "settle" | "works" | "workspace"> & {
-  /** Where the words of the row start. */
-  left: number;
   open: boolean;
   close(): void;
 }) {
@@ -295,13 +283,10 @@ function Menu({
   };
   return (
     <Smooth>
-      {works ? (
-        <Under view={view} left={left} words="Still working. Settle it once its turn ends." />
-      ) : null}
+      {works ? <Under view={view} words="Still working. Settle it once its turn ends." /> : null}
       {open ? (
         <Under
           view={view}
-          left={left}
           words={
             many > 1
               ? `Archive takes all ${many} sessions of this workspace, stops its terminals, and frees its folder.`
@@ -330,7 +315,7 @@ function Menu({
         </Under>
       ) : null}
       {refused ? (
-        <Under view={view} left={left} words={refused}>
+        <Under view={view} words={refused}>
           <Button label="Keep" tall={tall} theme={theme} onPress={keep} />
           <Button
             label="Archive anyway"
@@ -427,17 +412,23 @@ function small({ theme, layout }: Props) {
 /** Under the row: a few words, and what can be done. An archive that Paseo refuses says what it would lose. */
 export function Under({
   view,
-  left = 30,
   words,
   children,
 }: {
   view: Props;
-  left?: number;
   words: string;
   children?: ReactNode;
 }) {
   return (
-    <View style={{ paddingLeft: left, paddingRight: 8, paddingTop: 4, paddingBottom: 8, gap: 8 }}>
+    <View
+      style={{
+        paddingLeft: WORDS_AT - SIDES,
+        paddingRight: 8,
+        paddingTop: 4,
+        paddingBottom: 8,
+        gap: 8,
+      }}
+    >
       {/* A refused archive says one thing on each line: they stand apart. */}
       {words.split("\n").map((line, index) => (
         <Text key={index} style={{ ...small(view).line, color: view.theme.colors.foregroundMuted }}>

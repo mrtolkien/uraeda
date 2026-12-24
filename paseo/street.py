@@ -1,146 +1,30 @@
 """A street of a city that never sleeps, after the rain, and the tree of light that grows in it."""
 
-import os
+import itertools
 
 import bpy
+import houses
 import numpy as np
-
+import stalls
+from houses import HALF, Town
 from scene import camera, field, lamp, linear, matter, start
+from shapes import (
+    asphalt,
+    blocks,
+    cloth,
+    concrete,
+    glazing,
+    many,
+    mist,
+    paint,
+    plain,
+    shining,
+    solid,
+    wires,
+)
+from stalls import CREAM, FOAM, IRIS, LOVE, PALE, RED, ROSE, SUN
 
 BLACK = (0, 0, 0)
-PALE, ROSE, LOVE = "#eafcff", "#ff8fb0", "#ff4f7d"
-IRIS, FOAM, SUN = "#a87dff", "#7fd0ff", "#ffb85c"
-# The rooms behind the windows, and the fronts of the shops
-WARM, COLD = ["#ffb48a", "#ffcf9a", "#ff9a8a"], ["#c4a7ff", "#ffb0c8", "#9ccfe8"]
-SHOPS = [ROSE, IRIS, FOAM, SUN, LOVE, "#ff6a4a"]
-NAMES = ["寿司", "修理", "義体", "電子部品", "麺", "中古", "酒", "質", "喫茶", "記憶"]
-# From the middle of the road to the walls, in metres
-HALF = 11
-# Side, distance, foot, size, words, colour, and whether it is a box of light or a tube
-SIGNS = [
-    (-1, 17, 8.4, 2.3, "裏枝", ROSE, "tube"),
-    (-1, 27.5, 15, 2.2, "夢幻", IRIS, "box"),
-    (-1, 41, 7, 1.8, "喫茶", FOAM, "tube"),
-    (-1, 84, 10, 3.0, "桜", LOVE, "box"),
-    (-1, 104, 22, 4.2, "未来", FOAM, "tube"),
-    (1, 18.5, 10.6, 2.0, "分岐点", FOAM, "tube"),
-    (1, 27, 5.6, 1.5, "花", LOVE, "tube"),
-    (1, 47, 5.4, 1.7, "承認", IRIS, "tube"),
-    (1, 58, 8, 2.0, "酒場", SUN, "box"),
-]
-
-
-def blocks(scene, name, boxes, material):
-    """Boxes in one mesh. Each is (middle, size, colour), and the colour is light when above 1."""
-    many = len(boxes)
-    if not many:
-        return None
-    middle = np.array([b[0] for b in boxes], dtype=np.float64)[:, None]
-    size = np.array([b[1] for b in boxes], dtype=np.float64)[:, None]
-    tint = np.array([b[2] for b in boxes], dtype=np.float32)
-    corner = np.array(
-        [
-            (x, y, z)
-            for z in (-0.5, 0.5)
-            for x, y in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))
-        ]
-    )
-    side = np.array(
-        [
-            (3, 2, 1, 0),
-            (4, 5, 6, 7),
-            (0, 1, 5, 4),
-            (1, 2, 6, 5),
-            (2, 3, 7, 6),
-            (3, 0, 4, 7),
-        ]
-    )
-    points = (middle + corner[None] * size).reshape(-1, 3)
-    faces = (side[None] + 8 * np.arange(many)[:, None, None]).reshape(-1)
-    mesh = bpy.data.meshes.new(name)
-    mesh.vertices.add(len(points))
-    mesh.vertices.foreach_set("co", points.astype(np.float32).ravel())
-    mesh.loops.add(len(faces))
-    mesh.loops.foreach_set("vertex_index", faces.astype(np.int32))
-    mesh.polygons.add(many * 6)
-    mesh.polygons.foreach_set("loop_start", np.arange(0, many * 24, 4, dtype=np.int32))
-    mesh.update()
-    layer = mesh.attributes.new("tint", "FLOAT_COLOR", "FACE")
-    whole = np.concatenate([tint, np.ones((many, 1), np.float32)], 1)
-    layer.data.foreach_set("color", np.repeat(whole, 6, 0).ravel())
-    mesh.materials.append(material)
-    one = bpy.data.objects.new(name, mesh)
-    scene.collection.objects.link(one)
-    return one
-
-
-def many(scene, name, shape, spots, material):
-    """One small shape at many places: each spot is (middle, size, turn, colour)."""
-    points, faces = shape
-    points = np.asarray(points, float)
-    count, corners = len(spots), len(faces[0])
-    at = np.array([p[0] for p in spots], float)[:, None]
-    size = np.array([np.broadcast_to(p[1], 3) for p in spots], float)[:, None]
-    a, b, c = np.array([p[2] for p in spots], float).T
-    ca, sa, cb, sb, cc, sc = (
-        np.cos(a),
-        np.sin(a),
-        np.cos(b),
-        np.sin(b),
-        np.cos(c),
-        np.sin(c),
-    )
-    turn = np.stack(
-        [
-            np.stack([cb * cc, sa * sb * cc - ca * sc, ca * sb * cc + sa * sc], -1),
-            np.stack([cb * sc, sa * sb * sc + ca * cc, ca * sb * sc - sa * cc], -1),
-            np.stack([-sb, sa * cb, ca * cb], -1),
-        ],
-        1,
-    )
-    whole = np.einsum("nij,nkj->nki", turn, points[None] * size) + at
-    index = (
-        np.array(faces)[None] + len(points) * np.arange(count)[:, None, None]
-    ).reshape(-1)
-    mesh = bpy.data.meshes.new(name)
-    mesh.vertices.add(count * len(points))
-    mesh.vertices.foreach_set("co", whole.astype(np.float32).ravel())
-    mesh.loops.add(len(index))
-    mesh.loops.foreach_set("vertex_index", index.astype(np.int32))
-    mesh.polygons.add(count * len(faces))
-    mesh.polygons.foreach_set(
-        "loop_start", np.arange(0, len(index), corners, dtype=np.int32)
-    )
-    mesh.polygons.foreach_set("use_smooth", np.ones(count * len(faces), dtype=bool))
-    mesh.update()
-    layer = mesh.attributes.new("tint", "FLOAT_COLOR", "FACE")
-    tint = np.concatenate(
-        [np.array([p[3] for p in spots], np.float32), np.ones((count, 1), np.float32)],
-        1,
-    )
-    layer.data.foreach_set("color", np.repeat(tint, len(faces), 0).ravel())
-    mesh.materials.append(material)
-    one = bpy.data.objects.new(name, mesh)
-    scene.collection.objects.link(one)
-    return one
-
-
-def turned(profile, sides=14):
-    """A shape turned on a lathe, from its (reach, height) points."""
-    w = np.arange(sides) / sides * 2 * np.pi
-    points = [(r * np.cos(a), r * np.sin(a), z) for r, z in profile for a in w]
-    faces = [
-        (
-            k * sides + i,
-            k * sides + (i + 1) % sides,
-            (k + 1) * sides + (i + 1) % sides,
-            (k + 1) * sides + i,
-        )
-        for k in range(len(profile) - 1)
-        for i in range(sides)
-    ]
-    return points, faces
-
 
 PETAL = (
     [
@@ -153,565 +37,6 @@ PETAL = (
     ],
     [(0, 1, 2, 3, 4, 5)],
 )
-JARS = (
-    turned([(0, 0), (0.5, 0), (0.5, 0.62), (0.2, 0.76), (0.18, 0.98), (0, 1)], 10),
-    turned(
-        [(0, 0), (0.46, 0), (0.5, 0.1), (0.5, 0.8), (0.42, 0.86), (0.42, 1), (0, 1)], 10
-    ),
-    turned(
-        [
-            (0, 0),
-            (0.3, 0.02),
-            (0.55, 0.35),
-            (0.5, 0.65),
-            (0.25, 0.85),
-            (0.3, 1),
-            (0, 1),
-        ],
-        10,
-    ),
-)
-
-
-def shining(name, sampled=True, grain=0.0):
-    """A material that gives the light of the attribute `tint`."""
-    one = bpy.data.materials.new(name)
-    one.use_nodes = True
-    tree = one.node_tree
-    tree.nodes.clear()
-    tint = tree.nodes.new("ShaderNodeAttribute")
-    tint.attribute_name = "tint"
-    light = tree.nodes.new("ShaderNodeEmission")
-    out = tree.nodes.new("ShaderNodeOutputMaterial")
-    tree.links.new(tint.outputs["Color"], light.inputs["Color"])
-    tree.links.new(light.outputs[0], out.inputs["Surface"])
-    if grain:
-        place = tree.nodes.new("ShaderNodeNewGeometry")
-        rough = tree.nodes.new("ShaderNodeTexNoise")
-        rough.inputs["Scale"].default_value = grain
-        span = tree.nodes.new("ShaderNodeMapRange")
-        span.inputs["From Min"].default_value, span.inputs["From Max"].default_value = (
-            0.35,
-            0.68,
-        )
-        span.inputs["To Min"].default_value, span.inputs["To Max"].default_value = (
-            0.12,
-            1.5,
-        )
-        tree.links.new(place.outputs["Position"], rough.inputs["Vector"])
-        tree.links.new(rough.outputs[0], span.inputs["Value"])
-        tree.links.new(span.outputs[0], light.inputs["Strength"])
-    if not sampled:
-        one.cycles.emission_sampling = "NONE"
-    return one
-
-
-def plain(name, color, much):
-    """A light of one colour."""
-    one = bpy.data.materials.new(name)
-    one.use_nodes = True
-    tree = one.node_tree
-    tree.nodes.clear()
-    light = tree.nodes.new("ShaderNodeEmission")
-    light.inputs["Color"].default_value = (*linear(color), 1)
-    light.inputs["Strength"].default_value = much
-    out = tree.nodes.new("ShaderNodeOutputMaterial")
-    tree.links.new(light.outputs[0], out.inputs["Surface"])
-    return one
-
-
-def concrete(name, color, rough=0.55):
-    """A wall with stains that run down, seams between its panels, and a wet shine."""
-    one = matter(name, color, rough, 0.0)
-    tree = one.node_tree
-    solid = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
-    place = tree.nodes.new("ShaderNodeNewGeometry")
-    tall = tree.nodes.new("ShaderNodeMapping")
-    tall.inputs["Scale"].default_value = (0.9, 0.9, 0.09)
-    stain = tree.nodes.new("ShaderNodeTexNoise")
-    stain.inputs["Scale"].default_value, stain.inputs["Detail"].default_value = 1.3, 9
-    ramp = tree.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = (
-        0.32,
-        0.72,
-    )
-    ramp.color_ramp.elements[0].color = (*linear(color, 0.25), 1)
-    ramp.color_ramp.elements[1].color = (*linear(color, 1.5), 1)
-    fine = tree.nodes.new("ShaderNodeTexNoise")
-    fine.inputs["Scale"].default_value, fine.inputs["Detail"].default_value = 3, 8
-    bump = tree.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = (
-        0.35,
-        0.05,
-    )
-    tree.links.new(place.outputs["Position"], tall.inputs["Vector"])
-    tree.links.new(tall.outputs[0], stain.inputs["Vector"])
-    tree.links.new(stain.outputs[0], ramp.inputs[0])
-    tree.links.new(ramp.outputs[0], solid.inputs["Base Color"])
-    tree.links.new(place.outputs["Position"], fine.inputs["Vector"])
-    tree.links.new(fine.outputs[0], bump.inputs["Height"])
-    tree.links.new(bump.outputs[0], solid.inputs["Normal"])
-    return one
-
-
-def asphalt():
-    """A road after the rain: still water in the hollows, and rough stone between them."""
-    one = matter("asphalt", "#0b0d10", 0.3, 0.0, Specular_IOR_Level=0.9)
-    tree = one.node_tree
-    solid = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
-    place = tree.nodes.new("ShaderNodeNewGeometry")
-    pool = tree.nodes.new("ShaderNodeTexNoise")
-    pool.inputs["Scale"].default_value, pool.inputs["Detail"].default_value = 0.28, 5
-    span = tree.nodes.new("ShaderNodeMapRange")
-    span.interpolation_type = "SMOOTHSTEP"
-    span.inputs["From Min"].default_value, span.inputs["From Max"].default_value = (
-        0.44,
-        0.6,
-    )
-    span.inputs["To Min"].default_value, span.inputs["To Max"].default_value = (
-        0.025,
-        0.24,
-    )
-    grain = tree.nodes.new("ShaderNodeTexNoise")
-    grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 14, 6
-    much = tree.nodes.new("ShaderNodeMath")
-    much.operation, much.inputs[1].default_value = "MULTIPLY", 1.7
-    bump = tree.nodes.new("ShaderNodeBump")
-    bump.inputs["Distance"].default_value = 0.02
-    tree.links.new(place.outputs["Position"], pool.inputs["Vector"])
-    tree.links.new(place.outputs["Position"], grain.inputs["Vector"])
-    tree.links.new(pool.outputs[0], span.inputs["Value"])
-    tree.links.new(span.outputs[0], solid.inputs["Roughness"])
-    tree.links.new(span.outputs[0], much.inputs[0])
-    tree.links.new(much.outputs[0], bump.inputs["Strength"])
-    tree.links.new(grain.outputs[0], bump.inputs["Height"])
-    tree.links.new(bump.outputs[0], solid.inputs["Normal"])
-    return one
-
-
-def mist(scene, low, high, color, thick, forward=0.45):
-    """Air that catches the light, in a box."""
-    bpy.ops.mesh.primitive_cube_add(size=1)
-    one = bpy.context.object
-    one.location = [(a + b) / 2 for a, b in zip(low, high)]
-    one.scale = [b - a for a, b in zip(low, high)]
-    material = bpy.data.materials.new("mist")
-    material.use_nodes = True
-    tree = material.node_tree
-    tree.nodes.clear()
-    air = tree.nodes.new("ShaderNodeVolumeScatter")
-    air.inputs["Color"].default_value = (*linear(color), 1)
-    air.inputs["Density"].default_value = thick
-    air.inputs["Anisotropy"].default_value = forward
-    out = tree.nodes.new("ShaderNodeOutputMaterial")
-    tree.links.new(air.outputs[0], out.inputs["Volume"])
-    one.data.materials.append(material)
-
-
-def gothic():
-    """A bold Japanese font that comes with macOS. Only the picture shows its letters."""
-    folder = "/System/Library/Fonts"
-    name = next(one for one in sorted(os.listdir(folder)) if one.endswith("W6.ttc"))
-    return bpy.data.fonts.load(f"{folder}/{name}")
-
-
-def letters(scene, words, at, turn, size, material, tube=0.0, font=None):
-    """Words as solid letters, or as the glass tubes of a neon sign along their edges."""
-    data = bpy.data.curves.new("letters", "FONT")
-    data.body, data.size, data.font = words, size, font
-    data.align_x, data.align_y = "CENTER", "CENTER"
-    data.space_line = 0.82
-    if tube:
-        data.fill_mode, data.bevel_depth, data.bevel_resolution = "NONE", tube, 2
-    else:
-        data.extrude = size * 0.03
-    data.materials.append(material)
-    one = bpy.data.objects.new("letters", data)
-    one.location, one.rotation_euler = at, (np.pi / 2, 0, turn)
-    scene.collection.objects.link(one)
-    return one
-
-
-def wires(scene, lines, thick, material):
-    """Cables, pipes, or trails of light, each a list of points."""
-    data = bpy.data.curves.new("wires", "CURVE")
-    data.dimensions, data.bevel_depth, data.bevel_resolution = "3D", thick, 2
-    for line in lines:
-        path = data.splines.new("POLY")
-        path.points.add(len(line) - 1)
-        path.points.foreach_set(
-            "co", np.array([(*p, 1) for p in line], np.float32).ravel()
-        )
-    data.materials.append(material)
-    scene.collection.objects.link(bpy.data.objects.new("wires", data))
-
-
-def solid(scene, shape, at, material, size=(1, 1, 1), turn=(0, 0, 0), **more):
-    getattr(bpy.ops.mesh, f"primitive_{shape}_add")(location=at, rotation=turn, **more)
-    one = bpy.context.object
-    one.scale = size
-    one.data.materials.append(material)
-    if shape != "cube":
-        bpy.ops.object.shade_smooth()
-    return one
-
-
-def cloth(color):
-    """The skin of an umbrella, that lets light through."""
-    one = bpy.data.materials.new("cloth")
-    one.use_nodes = True
-    tree = one.node_tree
-    tree.nodes.clear()
-    thin = tree.nodes.new("ShaderNodeBsdfTranslucent")
-    thin.inputs["Color"].default_value = (*linear(color, 0.8), 1)
-    wet = tree.nodes.new("ShaderNodeBsdfGlossy")
-    wet.inputs["Roughness"].default_value = 0.2
-    mix = tree.nodes.new("ShaderNodeMixShader")
-    mix.inputs[0].default_value = 0.22
-    out = tree.nodes.new("ShaderNodeOutputMaterial")
-    tree.links.new(thin.outputs[0], mix.inputs[1])
-    tree.links.new(wet.outputs[0], mix.inputs[2])
-    tree.links.new(mix.outputs[0], out.inputs["Surface"])
-    return one
-
-
-def glazing(name):
-    """A lit window: brighter near its lamp, with blinds, and the shade of what stands in the room."""
-    one = shining(name, False)
-    tree = one.node_tree
-    light = next(n for n in tree.nodes if n.type == "EMISSION")
-    place = tree.nodes.new("ShaderNodeNewGeometry")
-    parts = tree.nodes.new("ShaderNodeSeparateXYZ")
-    blind = tree.nodes.new("ShaderNodeMath")
-    blind.operation, blind.inputs[1].default_value = "MULTIPLY", 34
-    wave = tree.nodes.new("ShaderNodeMath")
-    wave.operation = "SINE"
-    slat = tree.nodes.new("ShaderNodeMapRange")
-    slat.inputs["From Min"].default_value = -1
-    slat.inputs["To Min"].default_value, slat.inputs["To Max"].default_value = 0.45, 1.0
-    room = tree.nodes.new("ShaderNodeTexNoise")
-    room.inputs["Scale"].default_value, room.inputs["Detail"].default_value = 0.8, 1
-    soft = tree.nodes.new("ShaderNodeMapRange")
-    soft.inputs["From Min"].default_value, soft.inputs["From Max"].default_value = (
-        0.3,
-        0.7,
-    )
-    soft.inputs["To Min"].default_value, soft.inputs["To Max"].default_value = (
-        0.25,
-        1.15,
-    )
-    both = tree.nodes.new("ShaderNodeMath")
-    both.operation = "MULTIPLY"
-    tree.links.new(place.outputs["Position"], parts.inputs[0])
-    tree.links.new(parts.outputs["Z"], blind.inputs[0])
-    tree.links.new(blind.outputs[0], wave.inputs[0])
-    tree.links.new(wave.outputs[0], slat.inputs["Value"])
-    tree.links.new(place.outputs["Position"], room.inputs["Vector"])
-    tree.links.new(room.outputs[0], soft.inputs["Value"])
-    tree.links.new(slat.outputs[0], both.inputs[0])
-    tree.links.new(soft.outputs[0], both.inputs[1])
-    tree.links.new(both.outputs[0], light.inputs["Strength"])
-    return one
-
-
-class Street:
-    """The street: its boxes, gathered by what they are made of and drawn at once."""
-
-    def __init__(self, scene):
-        self.scene, self.font = scene, gothic()
-        self.roll = np.random.default_rng(5)
-        self.wall, self.dark, self.metal, self.window, self.sign = [], [], [], [], []
-        self.jars = [[], [], []]
-
-    def put(self, kind, face, across, up, out, size, tint=(0, 0, 0)):
-        """A box on a wall: `across` and `up` along it, `out` of it, towards the street."""
-        axis, at, way = face
-        a, u, o = size
-        if axis == "x":
-            kind.append(((at + way * out, across, up), (o, a, u), tint))
-        else:
-            kind.append(((across, at + way * out, up), (a, o, u), tint))
-
-    def lit(self, floor_warm):
-        color = self.roll.choice(WARM if self.roll.random() < floor_warm else COLD)
-        return linear(color, 0.9 * float(np.exp(self.roll.normal(0.0, 0.7))))
-
-    def facade(self, face, start_, end, foot, top, kind):
-        """The floors of one wall: bands of glass, flats with balconies, or ribs."""
-        roll, wide = self.roll, end - start_
-        rise = {"glass": 3.6, "flats": 3.1, "ribs": 4.2}[kind]
-        step = {"glass": 1.5, "flats": 2.7, "ribs": 2.0}[kind]
-        many = max(int(wide / step), 1)
-        step = wide / many
-        for floor in range(int((top - foot) / rise)):
-            z = foot + (floor + 0.5) * rise
-            busy = roll.choice([0.06, 0.3, 0.62], p=[0.42, 0.4, 0.18])
-            warm = roll.choice([0.85, 0.25])
-            self.put(
-                self.metal,
-                face,
-                (start_ + end) / 2,
-                z - rise / 2,
-                0.16,
-                (wide, 0.22, 0.5),
-            )
-            for cell in range(many):
-                a = start_ + (cell + 0.5) * step
-                on = roll.random() < busy
-                tint = self.lit(warm) if on else linear("#12202a", 0.12)
-                tall = rise * (0.62 if kind != "flats" else 0.5)
-                self.put(self.window, face, a, z, 0.03, (step * 0.8, tall, 0.06), tint)
-                self.put(self.dark, face, a + step / 2, z, 0.12, (0.14, rise, 0.3))
-                if on and roll.random() < 0.6:
-                    self.put(
-                        self.dark,
-                        face,
-                        a + roll.uniform(-0.2, 0.2) * step,
-                        z,
-                        0.075,
-                        (0.06, tall, 0.04),
-                    )
-                if kind == "flats":
-                    self.balcony(face, a, z, step)
-                if kind == "ribs" and cell % 3 == 0:
-                    self.put(self.wall, face, a - step / 2, z, 0.35, (0.5, rise, 0.7))
-
-    def balcony(self, face, a, z, step):
-        roll = self.roll
-        if roll.random() < 0.45:
-            self.put(self.metal, face, a, z - 1.2, 0.55, (step * 0.9, 0.1, 1.1))
-            self.put(self.metal, face, a, z - 0.25, 1.08, (step * 0.9, 0.06, 0.06))
-            for bar in np.linspace(-0.42, 0.42, 9):
-                self.put(
-                    self.metal, face, a + bar * step, z - 0.7, 1.08, (0.035, 0.9, 0.035)
-                )
-        if roll.random() < 0.35:
-            self.put(
-                self.wall, face, a + 0.2 * step, z - 0.95, 0.45, (0.95, 0.75, 0.45)
-            )
-            self.put(
-                self.dark, face, a + 0.13 * step, z - 0.95, 0.68, (0.55, 0.55, 0.02)
-            )
-
-    def tower(self, side, near, far, depth, top, kind, foot=5.2):
-        """A building with its foot on the pavement: `side` is -1 on the left and 1 on the right."""
-        x = side * depth
-        thick = 26
-        middle = ((x + side * thick / 2), (near + far) / 2, top / 2)
-        self.wall.append((middle, (thick, far - near, top), BLACK))
-        self.facade(("x", x, -side), near + 0.4, far - 0.4, foot, top, kind)
-        inner, outer = sorted((x + side * 0.4, x + side * thick))
-        self.facade(("y", near, -1), inner, outer, foot, top, kind)
-        roll = self.roll
-        for _ in range(7):
-            a, size = roll.uniform(near + 2, far - 2), roll.uniform(1, 4)
-            self.wall.append(
-                (
-                    (x + side * roll.uniform(2, 9), a, top + size / 2),
-                    (roll.uniform(1, 4), 2, size),
-                    BLACK,
-                )
-            )
-        for _ in range(3):
-            tall = roll.uniform(6, 20)
-            self.dark.append(
-                (
-                    (
-                        x + side * roll.uniform(1, 6),
-                        roll.uniform(near, far),
-                        top + tall / 2,
-                    ),
-                    (0.14, 0.14, tall),
-                    BLACK,
-                )
-            )
-        for _ in range(int((far - near) / 3)):
-            a = roll.uniform(near, far)
-            self.put(self.dark, ("x", x, -side), a, top / 2, 0.6, (0.22, top, 0.22))
-
-    def shops(self, side, near, far, depth):
-        roll, a = self.roll, near
-        face, x0 = ("x", side * depth, -side), side * depth
-        colors = SHOPS
-        while a < far - 2:
-            wide = min(roll.uniform(3, 6), far - a)
-            m, color = a + wide / 2, roll.choice(colors)
-            kind = roll.choice(["jars", "door", "shut"], p=[0.55, 0.27, 0.18])
-            if kind != "shut":
-                self.put(
-                    self.sign,
-                    face,
-                    m,
-                    1.75,
-                    0.04,
-                    (wide * 0.86, 2.7, 0.06),
-                    linear(color, 0.16 if kind == "jars" else 0.2),
-                )
-                self.put(
-                    self.sign,
-                    face,
-                    m,
-                    3.02,
-                    0.2,
-                    (wide * 0.8, 0.05, 0.16),
-                    linear(color, 13),
-                )
-            if kind == "jars" and near < 95:
-                for shelf in (0.45, 1.05, 1.65, 2.25):
-                    self.put(self.dark, face, m, shelf, 0.2, (wide * 0.84, 0.045, 0.32))
-                    self.put(
-                        self.sign,
-                        face,
-                        m,
-                        shelf - 0.035,
-                        0.34,
-                        (wide * 0.82, 0.015, 0.015),
-                        linear(color, 3.2),
-                    )
-                    y = m - 0.41 * wide
-                    while y < m + 0.39 * wide:
-                        w, h = roll.uniform(0.09, 0.22), roll.uniform(0.2, 0.44)
-                        tone = roll.choice(
-                            [*colors, "#ffd9c0", "#1a1626", "#1a1626", "#1a1626"]
-                        )
-                        self.jars[int(roll.integers(3))].append(
-                            (
-                                (x0 - side * 0.22, y + w / 2, shelf + 0.03),
-                                (w, w, h),
-                                (0, 0, 0),
-                                linear(tone, float(roll.uniform(0.1, 1.1))),
-                            )
-                        )
-                        y += w * roll.uniform(1.05, 1.7)
-            if kind == "door":
-                for part in np.linspace(-0.33, 0.33, 4):
-                    self.put(
-                        self.sign,
-                        face,
-                        m + part * wide,
-                        2.35,
-                        0.32,
-                        (wide * 0.205, 1.15, 0.03),
-                        linear(roll.choice(["#d8281c", LOVE, IRIS]), 0.1),
-                    )
-                for part in (-0.2, 0.2):
-                    self.put(
-                        self.dark, face, m + part * wide, 0.8, 0.12, (0.05, 1.6, 0.05)
-                    )
-            if kind == "shut":
-                for slat in np.arange(0.3, 3.1, 0.15):
-                    self.put(self.metal, face, m, slat, 0.1, (wide * 0.86, 0.12, 0.12))
-            for bar in np.linspace(-0.43, 0.43, 4):
-                self.put(self.dark, face, m + bar * wide, 1.7, 0.4, (0.06, 2.9, 0.06))
-            self.put(self.metal, face, m, 3.35, 0.95, (wide * 0.95, 0.12, 1.9))
-            self.put(self.dark, face, m, 4.15, 0.5, (wide * 0.86, 1.0, 0.3))
-            for z in (3.68, 4.62):
-                self.put(
-                    self.sign,
-                    face,
-                    m,
-                    z,
-                    0.68,
-                    (wide * 0.86, 0.045, 0.045),
-                    linear(color, 8),
-                )
-            if near < 100:
-                words = roll.choice(NAMES)
-                one = letters(
-                    self.scene,
-                    words,
-                    (side * (depth - 0.68), m, 4.15),
-                    -side * np.pi / 2,
-                    0.72,
-                    plain("name", color, 4.5),
-                    0,
-                    self.font,
-                )
-                one.data.extrude = 0
-            a += wide
-
-    def draw(self):
-        for name, boxes, material in (
-            ("wall", self.wall, concrete("wall", "#322c42")),
-            ("dark", self.dark, matter("dark", "#0a0c0f", 0.45, 0.4)),
-            ("metal", self.metal, concrete("metal", "#1c2226", 0.35)),
-            ("window", self.window, glazing("windows")),
-            ("sign", self.sign, shining("signs")),
-        ):
-            blocks(self.scene, name, boxes, material)
-        glass = shining("jars", False)
-        light = next(n for n in glass.node_tree.nodes if n.type == "EMISSION")
-        edge, span = (
-            glass.node_tree.nodes.new("ShaderNodeLayerWeight"),
-            glass.node_tree.nodes.new("ShaderNodeMapRange"),
-        )
-        span.inputs["To Min"].default_value, span.inputs["To Max"].default_value = (
-            1.5,
-            0.1,
-        )
-        glass.node_tree.links.new(edge.outputs["Facing"], span.inputs["Value"])
-        glass.node_tree.links.new(span.outputs[0], light.inputs["Strength"])
-        for shape, spots in zip(JARS, self.jars):
-            if spots:
-                many(self.scene, "jars", shape, spots, glass)
-
-
-def hanging(scene, town, plan):
-    """The signs that stand out of the walls, over the street."""
-    for side, y, foot, size, words, color, kind in plan:
-        many = len(words)
-        tall, wide = many * size * 0.95 + size * 0.5, size * 1.35
-        x, z = side * (HALF - 0.4 - wide / 2), foot + tall / 2
-        stacked, back = "\n".join(words), (0, 0, 0)
-        town.dark.append(((x, y, z), (wide, 0.5, tall), back))
-        for up in (0.2, 0.8):
-            town.metal.append(
-                ((x + side * wide / 2, y, foot + tall * up), (1.6, 0.16, 0.16), back)
-            )
-        at = (x, y - 0.36, z)
-        if kind == "box":
-            town.sign.append(
-                ((x, y - 0.27, z), (wide * 0.93, 0.06, tall * 0.97), linear(color, 1.7))
-            )
-            letters(
-                scene,
-                stacked,
-                at,
-                0,
-                size * 0.92,
-                matter("ink", "#060608", 0.6),
-                0,
-                town.font,
-            )
-        else:
-            letters(
-                scene,
-                stacked,
-                at,
-                0,
-                size * 0.9,
-                plain("tube", color, 7),
-                size * 0.02,
-                town.font,
-            )
-            letters(
-                scene,
-                stacked,
-                (x, y - 0.3, z),
-                0,
-                size * 0.9,
-                plain("core", color, 1.3),
-                0,
-                town.font,
-            )
-            for edge in (-1, 1):
-                town.sign.append(
-                    (
-                        (x + edge * wide * 0.47, y - 0.29, z),
-                        (0.07, 0.07, tall * 0.96),
-                        linear(color, 8),
-                    )
-                )
 
 
 def walker(scene, x, y, coat, skin, glow, lean=0.0, foot=0.0):
@@ -948,7 +273,7 @@ def blossom(scene, at, tall, spread):
         r = abs(roll.normal(0, 9))
         w = roll.uniform(0, 6.28)
         p = root + [
-            np.clip(r * np.cos(w), -9, 9),
+            (r * np.cos(w) + 9) % 18 - 9,
             r * np.sin(w) * 1.7 - 4,
             0.012 - root[2],
         ]
@@ -994,136 +319,165 @@ def rounded(points, times=2):
     return points
 
 
-def lanterns(scene, town, strings, rows):
-    """Paper lanterns: red, with a warm light in their middle and ribs around them."""
-    bulge = np.linspace(-1, 1, 25)
-    shape = turned(
-        [
-            (
-                np.sqrt(1 - (0.86 * z) ** 2) * (1 + 0.035 * np.cos(z * 12 * np.pi)),
-                z * 1.12,
-            )
-            for z in bulge
-        ],
-        28,
-    )
-    paper = bpy.data.materials.new("paper")
-    paper.use_nodes = True
-    tree = paper.node_tree
-    tree.nodes.clear()
-    ramp, light, out = (
-        tree.nodes.new("ShaderNodeValToRGB"),
-        tree.nodes.new("ShaderNodeEmission"),
-        tree.nodes.new("ShaderNodeOutputMaterial"),
-    )
-    edge = tree.nodes.new("ShaderNodeLayerWeight")
-    points = ramp.color_ramp.elements
-    points[0].position, points[0].color = 0.0, (*linear("#ff4218", 1.25), 1)
-    points[1].position, points[1].color = 1.0, (*linear("#86060e", 0.3), 1)
-    middle = points.new(0.42)
-    middle.color = (*linear("#ff0c0a", 0.85), 1)
-    light.inputs["Strength"].default_value = 1.25
-    tree.links.new(edge.outputs["Facing"], ramp.inputs[0])
-    tree.links.new(ramp.outputs[0], light.inputs["Color"])
-    tree.links.new(light.outputs[0], out.inputs["Surface"])
-    band, spots, caps, lines = matter("band", "#0a0608", 0.5), [], [], []
-    for (x0, y0, z0), (x1, y1, z1), sag, count, size in strings:
-        t = np.linspace(0, 1, 40)
-        line = [
-            (
-                x0 + (x1 - x0) * q,
-                y0 + (y1 - y0) * q,
-                z0 + (z1 - z0) * q - sag * 4 * q * (1 - q),
-            )
-            for q in t
-        ]
-        lines.append(line)
-        for q in (np.arange(count) + 0.5) / count:
-            i = int(q * 39)
-            spots.append((np.array(line[i]) - [0, 0, size * 1.45], size))
-    for x, y, z, size in rows:
-        spots.append((np.array([x, y, z]), size))
-        lines.append([(x, y, z + size), (x, y, z + size + 0.5)])
+def poles(town):
+    """Poles of concrete with their transformers, and the cables that go from one to the next."""
     roll = town.roll
-    many(
-        scene,
-        "lanterns",
-        shape,
-        [
-            (p, s, (roll.normal(0, 0.05), roll.normal(0, 0.05), 0), (1, 1, 1))
-            for p, s in spots
-        ],
-        paper,
-    )
-    for p, s in spots:
-        for up in (-1, 1):
-            caps.append(
-                (
-                    p + [0, 0, up * s * 1.13],
-                    (s * 0.52, s * 0.52, s * 0.1),
-                    (0, 0, 0),
-                    BLACK,
+    for side, first in ((-1, 27), (1, 19)):
+        x, spots = side * (HALF - 2.7), list(np.arange(first, 190, 24))
+        if side > 0:
+            spots.insert(0, first - 30)
+        for y in [y for y in spots if y > 0]:
+            with town.placed((x, y, 0), roll.normal(0, 0.1), roll.normal(0, 0.018)):
+                town.pipe([(0, 0, 0), (0, 0, 10.6)], 0.16, "duct")
+                for z, wide in ((9.9, 2.4), (9.0, 1.9), (7.4, 1.3)):
+                    town.add("rust", (0, 0, z), (wide, 0.11, 0.11))
+                    for q in (-0.45, -0.2, 0.2, 0.45):
+                        town.shape(
+                            "paint",
+                            "pot",
+                            (q * wide, 0, z + 0.05),
+                            (0.05, 0.05, 0.16),
+                            linear("#d8d2dc", 0.7),
+                        )
+                for q in (-0.42, 0.42):
+                    town.shape("tin", "pot", (q, -0.05, 7.75), (0.27, 0.27, 0.85))
+                town.add(
+                    "paint", (0, -0.2, 2.1), (0.32, 0.04, 0.9), linear("#d9a21c", 0.6)
                 )
-            )
-        caps.append(
-            (p - [0, 0, s * 1.55], (s * 0.05, s * 0.05, s * 0.42), (0, 0, 0), BLACK)
-        )
-    many(scene, "caps", turned([(0, -1), (1, -1), (1, 1), (0, 1)], 20), caps, band)
-    wires(scene, lines, 0.013, band)
+        for one, other in itertools.pairwise(spots):
+            for z, wide, count in (
+                (10.0, 2.4, 4),
+                (9.1, 1.9, 4),
+                (7.5, 1.3, 3),
+                (6.7, 0.5, 5),
+            ):
+                for q in np.linspace(-0.45, 0.45, count):
+                    sag = roll.uniform(0.35, 1.0)
+                    town.pipe(
+                        [
+                            (
+                                x + q * wide,
+                                one + (other - one) * t,
+                                z - sag * 4 * t * (1 - t),
+                            )
+                            for t in np.linspace(0, 1, 18)
+                        ],
+                        0.02,
+                        "cable",
+                    )
+            for _ in range(7):
+                y, z = roll.uniform(other - 3, other + 12), roll.uniform(4.8, 13)
+                town.pipe(
+                    [
+                        (
+                            x + (side * HALF - x) * t,
+                            other + (y - other) * t,
+                            9 + (z - 9) * t - 1.2 * t * (1 - t),
+                        )
+                        for t in np.linspace(0, 1, 9)
+                    ],
+                    0.016,
+                    "cable",
+                )
 
 
 def sakura():
-    """A tree of light in blossom over a wet street, with warm lanterns.
+    """A tree of light in blossom over a wet street, between old houses and stalls that sell food.
 
     The panel of the New workspace view covers the middle of the picture: the blossoms open over it,
-    the trunk passes behind it, and the ring and what the road reflects are under it.
+    the trunk passes behind it, and the ring and what the road reflects are under it. The stalls are
+    at its sides, at the level of who walks by.
     """
-    scene = start(("#171230", 0.42), 500)
+    scene = start(("#1d1740", 0.9), 500)
     scene.cycles.max_bounces, scene.cycles.volume_bounces = 6, 1
     scene.cycles.sample_clamp_indirect = 6
-    town = Street(scene)
+    town = Town(scene, 5)
     roll = town.roll
     for side in (-1, 1):
         y = -14.0
-        while y < 420:
-            wide = roll.uniform(13, 27)
-            depth = HALF + roll.choice([0, 0, 1.2, 2.6])
-            top = roll.uniform(34, 95) + min(y, 200) * 0.25
-            town.tower(
-                side,
-                y,
-                y + wide,
-                depth,
-                top,
-                roll.choice(["glass", "flats", "flats", "ribs"]),
-            )
-            if y < 200:
-                town.shops(side, y + 0.3, y + wide - 0.3, depth)
-            y += wide + roll.choice([0, 0, 2.5])
+        while y < 400:
+            wide = roll.uniform(9, 20)
+            top = roll.uniform(26, 78) + min(y, 200) * 0.25
+            town.house(side, y, y + wide, top)
+            if y < 170:
+                stalls.fronts(town, side, max(y, 2) + 0.2, y + wide - 0.2)
+            y += wide + roll.choice([0, 0, 0, 1.6])
     pavement(scene, town)
-    hanging(scene, town, SIGNS)
+    poles(town)
+    # what the signs of the city throw on the walls
+    for step, (side, y, z, color, power) in enumerate(
+        (
+            (-1, 4, 9, FOAM, 1500),
+            (-1, 22, 17, ROSE, 2600),
+            (-1, 46, 14, IRIS, 3200),
+            (-1, 84, 18, FOAM, 5200),
+            (1, 3, 11, LOVE, 1500),
+            (1, 20, 15, IRIS, 2600),
+            (1, 42, 12, FOAM, 3000),
+            (1, 78, 18, ROSE, 5200),
+        )
+    ):
+        lamp(
+            scene,
+            (side * 1.5, y - 5, z - 4),
+            (side * 11, y + 5, z + 3),
+            color,
+            power,
+            (7, 5),
+        )
+        one = scene.collection.objects[-1]
+        one.visible_camera = one.visible_glossy = one.visible_volume_scatter = False
+    # the sign of the house
+    stalls.tubes(town, (-8.6, 17, 11.3), "裏枝", 2.6, "#ff6f9c", much=1.7)
+    for z in (9.4, 13.2):
+        town.add("rust", (-10.4, 17.3, z), (1.6, 0.14, 0.14))
+    for at, words, size, color in (
+        ((8.9, 27, 10.4), "カラオケ", 1.15, FOAM),
+        ((-9.2, 58, 14.5), "ホテル", 1.9, IRIS),
+        ((9.4, 60, 15.5), "サウナ", 1.7, LOVE),
+    ):
+        stalls.tubes(town, at, words, size, color)
+    big = {"ラーメン": (3.5, 3, "中華そば", 1), "おでん": (3.2, 2, "酒と肴", 0)}
+    for at, yaw, words, color in stalls.STALLS:
+        stalls.stall(town, at, yaw, words, color, CREAM, *big.get(words, (3.0, 2)))
+    stalls.standing(town, -4.6, 9.4, "営業中", "#ffe6cf", RED, 0, 0.15)
     blossom(scene, (4.1, 31, 0.1), 23.5, 1.08)
-    strings = [
-        ((-11, 20, 10.6), (11, 21.5, 9.6), 1.5, 11, 0.34),
-        ((-11, 36, 12.0), (11, 35, 11.0), 1.6, 11, 0.36),
-        ((-11, 46, 13.0), (11, 50, 15.0), 1.8, 11, 0.38),
-        ((-11, 72, 15.0), (11, 70, 14.0), 1.8, 11, 0.4),
-        ((-11, 100, 17), (11, 104, 17), 1.8, 11, 0.42),
-    ]
-    rows = [
-        (side * 8.95, y, 2.72, 0.27) for side in (-1, 1) for y in np.arange(9, 96, 2.9)
-    ]
-    lanterns(scene, town, strings, rows)
-    crowd(scene, town, 30, 13, 70, [ROSE, PALE, SUN])
+    crowd(scene, town, 22, 15, 70, [ROSE, PALE, SUN])
     coat = matter("coat", "#0b0a10", 0.8)
     walker(
-        scene, -4.6, 13.5, coat, cloth("#ff6a5a"), plain("stick", "#ffd9c0", 26), 0.07
+        scene, -3.0, 14.6, coat, cloth("#ff6a5a"), plain("stick", "#ffd9c0", 26), 0.07
     )
     walker(
-        scene, -3.7, 13.9, coat, cloth("#b9a4ff"), plain("stick", "#d9c6ff", 26), -0.05
+        scene, -2.1, 15.0, coat, cloth("#b9a4ff"), plain("stick", "#d9c6ff", 26), -0.05
     )
     rain(scene, town, 1000, 40)
-    town.draw()
+    glow = shining("signs")
+    town.draw(
+        {
+            "plaster": concrete("plaster", "#3b3548"),
+            "brick": concrete("brick", "#43282a", much=0.7),
+            "tile": concrete("tile", "#28394a", 0.35),
+            "tin": concrete("tin", "#4a4650", 0.42, "#7a3218", 0.9, 0.16),
+            "metal": concrete("metal", "#24262e", 0.35, much=0.7),
+            "rust": concrete("rust", "#3a2620", 0.5, "#6b2e16", 1.0),
+            "duct": concrete("duct", "#4d4a58", 0.4, much=0.8),
+            "shutter": concrete("shutter", "#4b4856", 0.45, much=0.7),
+            "wood": concrete("wood", "#5a3820", 0.55, "#2a150c", 0.4),
+            "steel": matter("steel", "#b9b4b8", 0.25, 1.0),
+            "pipe": matter("pipe", "#2a2430", 0.5),
+            "cable": matter("cable", "#050507", 0.55),
+            "dark": matter("dark", "#0a0c0f", 0.45, 0.4),
+            "paint": paint("paint"),
+            "cloth": paint("cloth", 0.8),
+            "noren": stalls.noren("noren"),
+            "window": glazing("windows"),
+            "room": shining("rooms", True, 1.6),
+            "board": shining("boards", True, 0.9, 0.7, 1.12),
+            "sign": glow,
+            "paper": stalls.paper(),
+        },
+        {**houses.SHAPES, **stalls.SHAPES},
+    )
     mist(scene, (-300, -40, -1), (300, 900, 420), "#c0b0ff", 0.0052)
     camera(scene, (-0.6, -6.5, 4.4), (-0.6, 60, 12.6), 23)
     return scene

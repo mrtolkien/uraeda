@@ -75,7 +75,11 @@ light, and letters for titles.
   the tree is more visible". A wallpaper has the pixels of a 5K screen, and is judged on one.
 - **Everything is a pane of glass over it.** The glass is a small blurred copy of the wallpaper
   under a tint, laid where the wallpaper is. Nothing is blurred as the page is drawn, so a scroll
-  costs what it costs under Paseo's own themes.
+  costs what it costs under Paseo's own themes. The tint is the most of it, "slightly less blur but
+  more opacity", and a grain hides the steps of its few colours: "the gradient is not smooth".
+- **On a Mac, the window's buttons lie in the head of the top left pane**, on the line of its icons,
+  and never across its edge. Paseo draws them for flat heads, so `paseo/client/web-lights.ts` moves
+  them down as much as a pane is, at any zoom of the page.
 - **Every word can be read on the glass**, at a contrast of 4.5 or more, and of 7 for the main text.
   The tint starts thin, and thickens until the brightest and the darkest place of the wallpaper
   pass. `paseo/tests/skin.test.ts` counts it, for the user's own picture too.
@@ -90,8 +94,8 @@ light, and letters for titles.
 
 Paseo gives a theme fourteen flat colours. The rest is one sheet of styles (`paseo/client/skin.ts`),
 which does nothing under any other theme. `paseo/wallpapers.py` renders the wallpapers in Blender,
-without a window, and `paseo/street.py` holds the street of Sakura. Paseo's app on a phone has no
-page, and shows the flat colours.
+without a window, and `paseo/street.py` holds the street of Sakura, with its houses in `houses.py`
+and its food stalls in `stalls.py`. Paseo's app on a phone has no page, and shows the flat colours.
 
 ## Movement asks for attention
 
@@ -146,11 +150,12 @@ the last reply.
   "Working", as one names the settled, and folds them too: it alone carries the blue dot, and their
   count.
 - That list was "hard to read" while nothing stood between its rows: "each session should be
-  separated from the others, the pane shouldn't be per-project". Each one is a card with a faint
-  ground, and a wider gap parts the projects. "Make the card start after the 'icon column'": in it,
-  the logo would be the first session's alone, and beside the cards it names them all. Under a muted
-  title, what it does is smaller, and at rest on a dark theme fainter. Its platform, its severity,
-  its parts, and its bar stay: "I like stuff like this".
+  separated from the others, the pane shouldn't be per-project". Space parts them, and a wider gap
+  the projects. A faint ground under each was tried, and is gone: "we need to remove the backgrounds
+  here". Only the row under the pointer, or open, has one, as wide as any other row's. One logo
+  names all the sessions of its project. Under a muted title, what it does is smaller, and at rest
+  on a dark theme fainter. Its platform, its severity, its parts, and its bar stay: "I like stuff
+  like this".
 - No row of the sidebar says how long ago something happened: "it's clutter".
 - A session that is written and not sent has a row, "like a workspace that hasn't started yet, and
   to which I could navigate, and which would stay as-is": its words, its project, and its model come

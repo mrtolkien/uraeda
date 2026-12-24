@@ -13,10 +13,11 @@ import { ProjectPage } from "./client/project.tsx";
 import { Reply, replySchema } from "./client/reply.tsx";
 import { SentComments } from "./client/sent.tsx";
 import { settleOpen } from "./client/settle.ts";
-import { sheet } from "./client/skin.ts";
+import { DRESSED, HEAD_LINE, sheet } from "./client/skin.ts";
 import { Sessions, SIDEBAR } from "./client/sidebar.tsx";
 import { addSheet, nameImages } from "./client/web.ts";
 import { hangWallpaper } from "./client/wallpaper.tsx";
+import { placeLights } from "./client/web-lights.ts";
 import { chooseOrComment, watchChoice } from "./client/web-choice.ts";
 import { hideChips } from "./client/web-dock.ts";
 import { keepDrafts, keepsDrafts } from "./client/web-drafts.ts";
@@ -54,6 +55,7 @@ export default function contribute(client: PluginClientContext) {
   for (const { status: _, lit: __, ...theme } of PALETTES) client.addTheme(theme);
   const undress = addSheet(sheet());
   const unhang = hangWallpaper(client);
+  const dim = placeLights(HEAD_LINE, DRESSED);
 
   drawTimeline(client);
   client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
@@ -101,6 +103,7 @@ export default function contribute(client: PluginClientContext) {
     watchChoice(),
     hideChips(),
     startAnnotating(client),
+    dim,
     unhang,
     undress,
     keepDrafts(client),

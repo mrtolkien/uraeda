@@ -631,7 +631,7 @@ export async function asWallpaper(uri: string) {
   const { canvas } = drawn(image, width * part, height * part);
   // Halved until it is tiny, then drawn large again: that blurs it in every browser.
   let small = canvas;
-  while (Math.max(small.width, small.height) > 32)
+  while (Math.max(small.width, small.height) > 48)
     small = drawn(small, Math.max(1, small.width / 2), Math.max(1, small.height / 2)).canvas;
   return {
     uri: canvas.toDataURL("image/webp", 0.86),
