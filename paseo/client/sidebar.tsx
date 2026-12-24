@@ -1,4 +1,4 @@
-import type { AgentRef, WorkspaceRef } from "@getpaseo/plugin/client";
+import type { AgentRef, ProjectRef, WorkspaceRef } from "@getpaseo/plugin/client";
 import {
   type PluginSidebarViewProps,
   useActionHandler,
@@ -33,7 +33,6 @@ import { Settled } from "./settled.tsx";
 import { type Heights, Leaves, Slide } from "./slide.tsx";
 import { Smooth } from "./smooth.tsx";
 import {
-  age,
   checkedAt,
   isShown,
   linesOf,
@@ -64,6 +63,10 @@ const isOpen = ({ active }: Props, { ref, workspace }: PluginAgentSnapshot) =>
   active.agent ? active.agent.key === ref.key : active.workspace?.key === workspace.key;
 const stateWith = (asks: Asks) => (agent: PluginAgentSnapshot) => stateOf(agent, asks(agent));
 
+/** Work that goes on asks for nothing: it is at the foot of the list, out of the projects. */
+const isWorking = (asks: Asks) => (agent: PluginAgentSnapshot) =>
+  stateWith(asks)(agent) === "working";
+
 /** The scope of the keys that need the sidebar. */
 export const SIDEBAR = "sidebar";
 /** Paseo's own icon for them, which it gives to no plugin by name. */
@@ -87,6 +90,7 @@ export function Sessions(view: Props) {
   const [height, setHeight] = useState(600);
   const [room, setRoom] = useState(600);
   const walk = useWalk(view, groups);
+  const sight = useSight(view);
   const keys = groups.map(({ key }) => key);
   const arrange = useArrange(keys, placed, room, view.layout.compact ? 48 : 36);
   const nameOf = (id: string) => {
@@ -105,12 +109,13 @@ export function Sessions(view: Props) {
           <ScrollView
             {...arrange.scroll}
             style={{ flex: 1 }}
-            contentContainerStyle={{ paddingBottom: 12 }}
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: 4 }}
           >
             {some ? null : <NoSession view={view} all={groups.length > 0} />}
             {/* Another order for a moment, before the user's own is read, would be a jump. */}
-            {placed.loaded
-              ? groups.map((group) => (
+            {placed.loaded ? (
+              <>
+                {groups.map((group) => (
                   <Project
                     key={group.key}
                     id={group.key}
@@ -119,10 +124,14 @@ export function Sessions(view: Props) {
                     asks={asks}
                     view={view}
                     walk={walk}
+                    sight={sight}
                     arrange={arrange}
                   />
-                ))
-              : null}
+                ))}
+                <View style={{ flexGrow: 1 }} />
+                <Working groups={groups} asks={asks} view={view} walk={walk} sight={sight} />
+              </>
+            ) : null}
           </ScrollView>
         </Animated.View>
         <Names arrange={arrange} view={view} draw={nameOf} />
@@ -145,7 +154,9 @@ function useWalk(view: Props, groups: readonly { key: string }[]): Walk {
   // Paseo has its own Ctrl+Tab, and gives the keys to a scope before it.
   const scope = useActionScope(SIDEBAR);
   const go = (find: (stops: readonly Stop<AgentRef>[]) => AgentRef | undefined) => () => {
-    const next = find(groups.flatMap(({ key }) => walk.get(key) ?? []));
+    const next = find(
+      [...groups.map(({ key }) => key), WORKING].flatMap((id) => walk.get(id) ?? []),
+    );
     if (next) view.navigation.openAgent(next);
   };
   useEffect(() => onSettled((gone) => go((stops) => afterGone(stops, gone))()));
@@ -161,6 +172,19 @@ function useWalk(view: Props, groups: readonly { key: string }[]): Walk {
     { scope },
   );
   return walk;
+}
+
+/** The open session that the list was last scrolled to. */
+type Sight = { key: string };
+
+/** A session that starts or ends its work changes place while it is open: the list does not follow it. */
+function useSight({ active }: Props): Sight {
+  const [sight] = useState<Sight>(() => ({ key: "" }));
+  const key = active.agent?.key ?? active.workspace?.key ?? "";
+  useEffect(() => {
+    sight.key = key;
+  }, [key, sight]);
+  return sight;
 }
 
 /** Notes what a project shows, for the shortcuts. */
@@ -206,6 +230,7 @@ function Project({
   asks,
   view,
   walk,
+  sight,
   arrange,
 }: {
   id: string;
@@ -214,6 +239,7 @@ function Project({
   asks: Asks;
   view: Props;
   walk: Walk;
+  sight: Sight;
   arrange: Arrange;
 }) {
   const entered = useEntered();
@@ -229,18 +255,14 @@ function Project({
     return places.get(key) ?? 0;
   };
   const agents = useAgents({
-    where: (agent) => shown(agent) && keys.has(agent.workspace.key),
+    where: (agent) => shown(agent) && keys.has(agent.workspace.key) && !isWorking(asks)(agent),
     orderBy: (a, b) => place(a) - place(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
   });
   const isCalm = (agent: PluginAgentSnapshot) => {
     const state = stateWith(asks)(agent);
     const since = entered.get(agent.workspace.key) || null;
     if (hasFailed(readProgress(agent.metadata).parts ?? [])) return false;
-    return (
-      state === "working" ||
-      state === "quiet" ||
-      (state === "ready" && !unchecked(agent, { asks: false, since }))
-    );
+    return state === "quiet" || (state === "ready" && !unchecked(agent, { asks: false, since }));
   };
   // The open one stands alone, so that it is always in sight.
   const calm = useAgents({
@@ -250,7 +272,7 @@ function Project({
       FOLDS.has(kindOf(agent.metadata)) &&
       isCalm(agent) &&
       (unfolded || !isOpen(view, agent)),
-    groupBy: (agent) => `${kindOf(agent.metadata)} ${stateWith(asks)(agent)}`,
+    groupBy: (agent) => kindOf(agent.metadata) ?? "",
   });
   const folded = new Set(calm.flatMap(({ items }) => items.map((agent) => agent.key)));
   const folds = folded.size > 1;
@@ -261,13 +283,13 @@ function Project({
   const row = (agent: AgentRef) => (
     <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
       <View style={{ paddingLeft: inside.includes(agent) ? 12 : 0 }}>
-        <SessionRow agent={agent} view={view} />
+        <SessionRow agent={agent} view={view} sight={sight} />
       </View>
     </Slide>
   );
-  const many = (part: string) => manyOf(calm, part);
+  const many = (kind: Kind) => calm.find(({ key }) => key === kind)?.items.length ?? 0;
   const empty = workspaces.filter(({ key }) => bare.has(key));
-  // A project with nothing but settled sessions leaves the list, and slides away as a row does.
+  // A project with nothing but settled and working sessions leaves the list, and slides away as a row does.
   const [first] = workspaces;
   if (!first || !(agents.length + empty.length)) return <Smooth>{null}</Smooth>;
   return (
@@ -281,7 +303,6 @@ function Project({
           <FoldRow
             reports={many("feedback")}
             jobs={many("job")}
-            working={many("working")}
             open={unfolded}
             press={() => {
               remember(memory, unfolded ? "" : "open");
@@ -300,9 +321,50 @@ function Project({
   );
 }
 
-/** How many of the folded sessions are of a kind, or in a state. */
-const manyOf = (calm: readonly { key: string; items: readonly unknown[] }[], part: string) =>
-  calm.reduce((sum, { key, items }) => sum + (key.split(" ").includes(part) ? items.length : 0), 0);
+const WORKING = "working";
+
+/**
+ * What works, from every project, at the foot of the list and of the sidebar. The logo on each row
+ * says its project, so the projects need no name and no room between them.
+ */
+function Working({
+  groups,
+  asks,
+  view,
+  walk,
+  sight,
+}: {
+  groups: readonly { items: readonly WorkspaceRef[] }[];
+  asks: Asks;
+  view: Props;
+  walk: Walk;
+  sight: Sight;
+}) {
+  const entered = useEntered();
+  const [heights] = useState<Heights>(() => new Map());
+  const places = useMemo(
+    () =>
+      new Map(groups.flatMap(({ items }, index) => items.map(({ key }) => [key, index] as const))),
+    [groups],
+  );
+  const placeOf = ({ workspace }: PluginAgentSnapshot) =>
+    places.get(workspace.key) ?? groups.length;
+  const agents = useAgents({
+    where: (agent) => shown(agent) && isWorking(asks)(agent),
+    orderBy: (a, b) => placeOf(a) - placeOf(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  });
+  useStops({ id: WORKING, view, walk, asks }, entered, agents);
+  const order = agents.map(({ key }) => key);
+  return (
+    <Smooth>
+      {agents.map((agent) => (
+        <Slide key={agent.key} id={agent.key} order={order} heights={heights}>
+          <SessionRow agent={agent} view={view} sight={sight} apart />
+        </Slide>
+      ))}
+    </Smooth>
+  );
+}
 
 const FOLD = "fold";
 const count = (many: number, one: string) => (many ? `${many} ${one}${many === 1 ? "" : "s"}` : "");
@@ -311,30 +373,24 @@ const count = (many: number, one: string) => (many ? `${many} ${one}${many === 1
 function FoldRow({
   reports,
   jobs,
-  working,
   open,
   press,
   view,
 }: {
   reports: number;
   jobs: number;
-  working: number;
   open: boolean;
   press(): void;
   view: Props;
 }) {
   const { colors } = view.theme;
   const more = view.layout.compact ? 1 : 0;
-  const rest = reports + jobs - working;
   const title = [count(reports, "report"), count(jobs, "job")].filter(Boolean).join(" and ");
-  const now = [working ? `${working} working` : "", rest ? `${rest} done` : ""]
-    .filter(Boolean)
-    .join(", ");
   return (
     <View style={{ paddingHorizontal: 6, paddingBottom: 2 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${now}`}
+        accessibilityLabel={`${title}. Done`}
         aria-expanded={open}
         onPress={press}
         style={({ hovered }: Press) => ({
@@ -369,7 +425,7 @@ function FoldRow({
               lineHeight: 16 + more * 2,
             }}
           >
-            {now}
+            Done
           </Text>
         </View>
         <View style={{ paddingTop: 3 }}>
@@ -532,14 +588,7 @@ function Head({
         minHeight: compact ? 44 : 30,
       }}
     >
-      {project ? (
-        <ProjectIcon project={project} size={16} />
-      ) : (
-        <Icon
-          icon={{ svg: DOTTED_FOLDER.replace("currentColor", colors.foregroundMuted) }}
-          size={16}
-        />
-      )}
+      <Logo project={project} view={view} />
       <Text
         accessibilityRole="header"
         numberOfLines={1}
@@ -570,6 +619,15 @@ function Head({
   );
 }
 
+function Logo({ project, view }: { project: ProjectRef | null | undefined; view: Props }) {
+  const color = view.theme.colors.foregroundMuted;
+  return project ? (
+    <ProjectIcon project={project} size={16} />
+  ) : (
+    <Icon icon={{ svg: DOTTED_FOLDER.replace("currentColor", color) }} size={16} />
+  );
+}
+
 function EmptyRow({ workspace, view }: { workspace: WorkspaceRef; view: Props }) {
   const name = useWorkspace(workspace, (item) => item.title ?? item.name);
   return (
@@ -586,18 +644,31 @@ function EmptyRow({ workspace, view }: { workspace: WorkspaceRef; view: Props })
   );
 }
 
-function SessionRow({ agent: ref, view }: { agent: AgentRef; view: Props }) {
-  const agent = useAgent(ref);
-  return agent ? <FilledRow agent={agent} view={view} /> : null;
+interface SessionProps {
+  view: Props;
+  sight: Sight;
+  /** Out of its project, whose logo it then shows. */
+  apart?: boolean;
 }
 
-function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props }) {
+function SessionRow({ agent: ref, ...rest }: SessionProps & { agent: AgentRef }) {
+  const agent = useAgent(ref);
+  return agent ? <FilledRow agent={agent} {...rest} /> : null;
+}
+
+function FilledRow({
+  agent,
+  view,
+  sight,
+  apart = false,
+}: SessionProps & { agent: PluginAgentSnapshot }) {
   const send = useRpc(doAct);
   const layout = useWorkspaceLayout(agent.workspace.id);
   const asks = useAsks()(agent);
   const since = useWorkspace(agent.workspace, (workspace) => workspace.statusEnteredAt) ?? null;
   const around = { asks, since };
-  const now = useMinute();
+  const project = useWorkspace(agent.workspace, (workspace) => workspace.project);
+  const projectName = useWorkspace(agent.workspace, (workspace) => workspace.projectDisplayName);
   const act = useAct(agent.id);
   const lines = linesOf(agent, asks);
   const active = isOpen(view, agent);
@@ -606,7 +677,8 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
   const row = useRef<View>(null);
   // The keyboard can open a session that is out of sight.
   useEffect(() => {
-    if (active) keepInSight(row.current);
+    const key = view.active.agent?.key ?? view.active.workspace?.key ?? "";
+    if (active && sight.key !== key) keepInSight(row.current);
   }, [active]);
   useEffect(() => {
     until.current = checkedAt(agent, around, Date.now());
@@ -640,7 +712,11 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
           total={lines.total}
           kind={kindOf(agent.metadata)}
           progress={readProgress(agent.metadata)}
-          age={age(sinceOf(agent), now)}
+          project={
+            apart
+              ? { logo: <Logo project={project} view={view} />, name: projectName ?? "" }
+              : undefined
+          }
           active={active}
           onPress={() => view.navigation.openAgent(agent.ref)}
           overview={() => {
@@ -654,13 +730,4 @@ function FilledRow({ agent, view }: { agent: PluginAgentSnapshot; view: Props })
       </View>
     </Leaves>
   );
-}
-
-export function useMinute(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }

@@ -5,7 +5,6 @@ import { Pressable, Text, View } from "react-native";
 import { unmarked } from "./blocks.ts";
 import { type Press, size, thin } from "./look.ts";
 import { Leaves } from "./slide.tsx";
-import { age } from "./state.ts";
 
 type Side = PluginSidebarViewProps;
 
@@ -115,7 +114,7 @@ export function More({ view, left, press }: { view: Side; left: number; press():
   );
 }
 
-/** A session that is done with: its title, its project, and since when. */
+/** A session that is done with: its title, and its project. */
 export function Line({
   item,
   word,
@@ -125,7 +124,7 @@ export function Line({
   press,
   back,
 }: {
-  item: { title: string; project: string; at: string };
+  item: { title: string; project: string };
   /** What it is, for a screen reader: "settled". */
   word: string;
   view: Side;
@@ -159,11 +158,7 @@ export function Line({
             <Text numberOfLines={1} style={{ ...title, flex: 1 }}>
               {name}
             </Text>
-            {button && !compact ? (
-              <View style={{ width: 20 }} />
-            ) : (
-              <Text style={muted}>{age(item.at, Date.now())}</Text>
-            )}
+            {button && !compact ? <View style={{ width: 20 }} /> : null}
           </View>
           <Text numberOfLines={1} style={{ ...muted, opacity: 0.75 }}>
             {item.project}

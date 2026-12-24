@@ -64,6 +64,12 @@ export function accentInk({ colors }: Theme): string {
   return colors.foreground;
 }
 
+/** The theme with all its words muted, for what asks for nothing: weight alone then ranks them. */
+export const hushed = ({ colors, ...theme }: Theme): Theme => ({
+  ...theme,
+  colors: { ...colors, foreground: colors.foregroundMuted },
+});
+
 /** A colour of the theme, thinned. Themes give hex or rgb: anything else stays as it is. */
 export function thin(color: string, alpha: number): string {
   const parts = channels(color);

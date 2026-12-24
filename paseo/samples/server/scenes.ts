@@ -527,6 +527,30 @@ The server only passes the changes on. If it is away, both devices keep theirs a
   },
   {
     project: "recipes",
+    prompt: "Show each recipe in grams as well as in cups",
+    replies: [
+      "A cup of flour and a cup of sugar do not weigh the same: I read the table of weights.",
+    ],
+    commands: ['rg -n "cup" recipes'],
+    end: "running",
+    progress: {
+      kind: "change",
+      title: "Show recipes in grams",
+      now: "Converts the first 40 recipes",
+      tasks: ["Read the weights", "Convert the recipes", "Choose the unit"],
+      done: 1,
+    },
+  },
+  {
+    project: "home-server",
+    prompt: "Move the films to the new disk",
+    replies: ["The copy runs, and each film is compared with the old one before that one goes."],
+    commands: ["rsync -a --checksum /mnt/old/films/ /mnt/new/films/"],
+    end: "running",
+    progress: { kind: "job", title: "Move the films", now: "212 of 640 copied" },
+  },
+  {
+    project: "recipes",
     prompt: "Search recipes by what is in the fridge",
     replies: ["The search is ready to try: `just run`, then type two ingredients."],
     end: "completed",

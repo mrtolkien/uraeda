@@ -6,10 +6,10 @@ import { Pressable, Text, View } from "react-native";
 import type { Kind, Progress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { Button } from "./controls.tsx";
-import { Dot } from "./dot.tsx";
+import { Dot, Marked } from "./dot.tsx";
 import { allOver, KIND } from "./kinds.ts";
 import { SideButton } from "./lines.tsx";
-import { dotColor, inkColor, MONO, size, thin } from "./look.ts";
+import { dotColor, hushed, inkColor, MONO, size, thin } from "./look.ts";
 import { PartLights } from "./parts.tsx";
 import { Severity } from "./severity.tsx";
 import { Smooth } from "./smooth.tsx";
@@ -29,7 +29,8 @@ interface RowProps {
   total?: number;
   kind?: Kind;
   progress?: Progress;
-  age?: string;
+  /** The row is out of its project, among others that ask for nothing: it is lower and quieter. */
+  project?: { logo: ReactNode; name: string };
   active: boolean;
   onPress(): void;
   /** A second press opens it. Without a session, there is none, and nothing to settle. */
@@ -92,7 +93,7 @@ export function Row({
   total = 0,
   kind,
   progress: { where, severity, parts = [] } = {},
-  age: since,
+  project,
   active,
   onPress,
   overview,
@@ -104,10 +105,10 @@ export function Row({
   const [over, setOver] = useState(false);
   const [room, setRoom] = useState(260);
   const [menu, setMenu] = useState(false);
+  const words = project && !active ? { ...view, theme: hushed(view.theme) } : view;
   const building = total > 0 && done < total;
   const { compact } = view.layout;
   const press = useTwice(onPress, compact ? undefined : overview);
-  const more = compact ? 1 : 0;
   return (
     <View
       onPointerEnter={() => setOver(true)}
@@ -116,37 +117,30 @@ export function Row({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${WORDS[state]}${now ? `: ${now}` : ""}`}
+        accessibilityLabel={`${title}. ${project?.name ? `${project.name}. ` : ""}${WORDS[state]}${now ? `: ${now}` : ""}`}
         aria-selected={active}
         onPress={press}
         onLongPress={compact ? () => setMenu(!menu) : undefined}
         style={{
           ...BOX,
+          ...(project && !compact ? { paddingVertical: 5 } : null),
           backgroundColor: thin(colors.foreground, active ? 0.09 : over ? 0.05 : 0),
         }}
       >
-        <View style={{ paddingTop: 2, alignItems: "center", gap: 3 }}>
-          <Dot state={state} theme={view.theme} glows={glows} />
-          {kind ? (
-            <View accessibilityLabel={KIND[kind].word}>
-              <Icon name={KIND[kind].icon} size={12 + more} color={colors.foregroundMuted} />
-            </View>
-          ) : null}
-        </View>
+        <Side view={view} state={state} glows={glows} kind={kind} project={project} />
         <View
           onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
           style={{ flex: 1, minWidth: 0 }}
         >
           <Name
-            view={view}
+            view={words}
             title={title}
             strong={state !== "quiet" || active}
             fontWeight={glows ? "700" : quiet ? "400" : "500"}
-            since={since ?? ""}
             buttons={over && !compact ? (settle ? 2 : 1) : 0}
           />
           <Facts
-            view={view}
+            view={words}
             state={state}
             now={now}
             where={where}
@@ -155,7 +149,7 @@ export function Row({
             bare={room < 200}
           />
           {parts.length && !allOver(parts) ? (
-            <PartLights parts={parts} theme={view.theme} compact={view.layout.compact} />
+            <PartLights parts={parts} theme={words.theme} compact={view.layout.compact} />
           ) : null}
           {building ? <Track done={done} total={total} live={live} view={view} /> : null}
         </View>
@@ -172,6 +166,36 @@ export function Row({
         works={works}
         workspace={workspace}
       />
+    </View>
+  );
+}
+
+/** Left of the words: its state, its project when the row is out of it, and its kind. */
+function Side({
+  view: { theme, layout },
+  state,
+  glows,
+  kind,
+  project,
+}: Pick<RowProps, "view" | "state" | "glows" | "kind" | "project">) {
+  return (
+    <View style={{ paddingTop: 2, alignItems: "center", gap: project ? 5 : 3 }}>
+      {project ? (
+        <Marked state={state} theme={theme}>
+          {project.logo}
+        </Marked>
+      ) : (
+        <Dot state={state} theme={theme} glows={glows} />
+      )}
+      {kind ? (
+        <View accessibilityLabel={KIND[kind].word}>
+          <Icon
+            name={KIND[kind].icon}
+            size={12 + (layout.compact ? 1 : 0)}
+            color={theme.colors.foregroundMuted}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -264,20 +288,18 @@ function Menu({
   );
 }
 
-/** The title, and how long ago something happened: its place goes to the buttons of the pointer. */
+/** The title. It makes room for the buttons of the pointer. */
 function Name({
   view,
   title,
   strong,
   fontWeight,
-  since,
   buttons,
 }: {
   view: Props;
   title: string;
   strong: boolean;
   fontWeight: "400" | "500" | "700";
-  since: string;
   buttons: number;
 }) {
   const { theme, layout } = view;
@@ -296,11 +318,7 @@ function Name({
       >
         {title}
       </Text>
-      {buttons ? (
-        <View style={{ width: buttons * 24 - 4 }} />
-      ) : (
-        <Text style={small(view).fact}>{since}</Text>
-      )}
+      {buttons ? <View style={{ width: buttons * 24 - 4 }} /> : null}
     </View>
   );
 }

@@ -87,7 +87,6 @@ function FilledLine({ agent, view }: { agent: PluginAgentSnapshot; view: PluginS
       item={{
         title: linesOf(agent, false).title,
         project: project ?? "",
-        at: settledAt(agent.metadata),
       }}
       word="settled"
       on={view.active.agent?.key === agent.ref.key}
