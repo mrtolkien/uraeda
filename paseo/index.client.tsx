@@ -2,6 +2,7 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { CommentChips } from "./client/chips.tsx";
 import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
+import { addMentions } from "./client/mentions.tsx";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
 import { Overview, ProgressPill } from "./client/overview.tsx";
 import { PALETTES } from "./client/palettes.ts";
@@ -69,7 +70,8 @@ export default function contribute(client: PluginClientContext) {
   client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
   addWalk(client);
   client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
-  const stops = [nameImages(), watchChoice()];
+  const stops = [addMentions(client), nameImages(), watchChoice()];
+  return () => stops.forEach((stop) => stop());
   return () => stops.forEach((stop) => stop());
 }
 
