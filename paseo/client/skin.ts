@@ -104,6 +104,8 @@ const OVER = `:is(${[
 ].join(", ")})`;
 /** The box around the title, the pickers, and the field of the empty page. */
 const FORM = 'div:has(> div > div > [data-testid="new-workspace-ref-picker-row"])';
+/** The width that it lies in. */
+const AROUND = 'div:has(> div > div > div > [data-testid="new-workspace-ref-picker-row"])';
 
 /**
  * The glass. It shows the small blurred copy, laid as the wallpaper is, so that it looks like what
@@ -175,10 +177,12 @@ ${SHELL} ${SIDEBAR} > div {${glass("fixed")}${EDGE}
   overflow: hidden;
 }
 ${SIDEBAR} > div, ${SIDEBAR} > div > div, ${SIDEBAR} > div > div > div { border-right-color: transparent; }
+/* The panel is wider than its form where there is room, and keeps the gap to the sidebar and the window's edge. */
+${SHELL} ${AROUND} { container-type: inline-size; }
 ${SHELL} ${FORM}::before {
   content: "";
   position: absolute;
-  inset: -24px -14px -22px;
+  inset: -24px calc(-1 * clamp(-${GAP}px, (100cqw - 100%) / 2 - ${GAP}px, 14px)) -22px;
   z-index: -1;${glass("fixed")}${EDGE}
 }
 /* On a narrow window the sidebar fills it, and the empty page lies on the wallpaper itself. */
