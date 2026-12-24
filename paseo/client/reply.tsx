@@ -22,7 +22,7 @@ import {
   versionOf,
   writtenFor,
 } from "../shared/comment.ts";
-import { blocks, mermaidIn, plain, plainLines } from "./blocks.ts";
+import { blocks, isTable, mermaidIn, plain, plainLines } from "./blocks.ts";
 import { InView, type Place, place, useComments } from "./comments.ts";
 import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
 import { Diagram } from "./diagram.tsx";
@@ -32,6 +32,7 @@ import { canPeek, Peek } from "./peek.tsx";
 import { SentAfter } from "./sent.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
+import { Table, Wide } from "./table.tsx";
 import { RunInTerminal } from "./terminal.tsx";
 import { type Named, namedUnder, selectedIn } from "./web.ts";
 
@@ -56,6 +57,7 @@ export function Reply({ item, theme, agentId, layout }: Props) {
         theme={look}
         agentId={agentId}
         compact={layout.compact}
+        wide={!layout.compact}
       />
       {ready ? <SentAfter reply={nameOf(id, text)} agentId={agentId} theme={look} /> : null}
     </>
@@ -71,10 +73,20 @@ interface ParagraphsProps {
   theme: Theme;
   agentId: string;
   compact: boolean;
+  /** Whether its tables can be wider than the text: nothing stands around it. */
+  wide?: boolean;
 }
 
 /** A text of the agent, each part of which takes comments. */
-export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: ParagraphsProps) {
+export function Paragraphs({
+  id = "",
+  text,
+  ready,
+  theme,
+  agentId,
+  compact,
+  wide = false,
+}: ParagraphsProps) {
   const parts = useMemo(() => blocks(text), [text]);
   const name = useMemo(() => (ready ? versionOf(id, text) : ""), [id, ready, text]);
   // Each part of a long reply gets its button when it ends: the scroll goes on meanwhile.
@@ -95,6 +107,7 @@ export function Paragraphs({ id = "", text, ready, theme, agentId, compact }: Pa
           workspaceId={workspaceId}
           theme={theme}
           compact={compact}
+          wide={wide}
           chosen={chosen === index}
           choose={choose}
           kept={kept}
@@ -165,7 +178,11 @@ function Written({
   const source = ready ? mermaidIn(text) : null;
   const written =
     source === null ? (
-      <Markdown>{text}</Markdown>
+      isTable(text) ? (
+        <Table text={text} theme={theme} />
+      ) : (
+        <Markdown>{text}</Markdown>
+      )
     ) : (
       <Diagram
         text={text}
@@ -239,6 +256,7 @@ interface PartProps extends Place {
   workspaceId: string;
   theme: Theme;
   compact: boolean;
+  wide: boolean;
   chosen: boolean;
   choose(block: number | null): void;
   kept: ReturnType<typeof useComments>;
@@ -319,35 +337,37 @@ const Part = memo(function Part(props: PartProps) {
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
     >
-      <View ref={body} style={{ zIndex: over ? 1 : 0 }}>
-        <Behind
-          color={
-            marked
-              ? thin(colors.foreground, 0.05)
-              : noted
-                ? thin(colors.statusWarning, 0.08)
-                : "transparent"
-          }
-        />
-        <Written
-          text={text}
-          agentId={agentId}
-          workspaceId={workspaceId}
-          theme={theme}
-          compact={compact}
-          ready={ready}
-          press={() => props.choose(chosen ? null : block)}
-        />
-        {ready && !compact && !field ? (
-          <CommentButton
-            text={text}
-            theme={theme}
-            shown={marked}
-            focus={setFocused}
-            press={comment}
+      <Wide on={props.wide && isTable(text)}>
+        <View ref={body} style={{ zIndex: over ? 1 : 0 }}>
+          <Behind
+            color={
+              marked
+                ? thin(colors.foreground, 0.05)
+                : noted
+                  ? thin(colors.statusWarning, 0.08)
+                  : "transparent"
+            }
           />
-        ) : null}
-      </View>
+          <Written
+            text={text}
+            agentId={agentId}
+            workspaceId={workspaceId}
+            theme={theme}
+            compact={compact}
+            ready={ready}
+            press={() => props.choose(chosen ? null : block)}
+          />
+          {ready && !compact && !field ? (
+            <CommentButton
+              text={text}
+              theme={theme}
+              shown={marked}
+              focus={setFocused}
+              press={comment}
+            />
+          ) : null}
+        </View>
+      </Wide>
       {ready ? (
         <RunInTerminal text={text} theme={theme} workspaceId={workspaceId} compact={compact} />
       ) : null}

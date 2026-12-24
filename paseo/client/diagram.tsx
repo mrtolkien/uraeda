@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Image, PanResponder, Platform, Text, View } from "react-native";
 import { z } from "zod";
-import { drawDiagram } from "../shared/reading.ts";
+import { drawDiagram, LEAST } from "../shared/reading.ts";
 import { IconButton } from "./controls.tsx";
 import { accentInk, dotColor, type Theme, thin, type } from "./look.ts";
 import { onWheel } from "./web.ts";
@@ -36,8 +36,6 @@ const NAMES: Record<string, string> = {
   timeline: "Timeline",
 };
 const nameOf = (type: string) => NAMES[type] ?? "Diagram";
-/** Words smaller than this part of their size cannot be read: the diagram then scrolls. */
-const LEAST = 0.66;
 
 function useDrawn(source: string, width?: number) {
   const draw = useRpc(drawDiagram);
@@ -119,7 +117,7 @@ export function Diagram({ text, source, theme, workspaceId, compact }: DiagramPr
   const [coded, setCoded] = useState(false);
   const layout = useWorkspaceLayout(workspaceId);
   const toast = useToast();
-  const { data, error } = useDrawn(source, room ? Math.floor(room / LEAST) : undefined);
+  const { data, error } = useDrawn(source, room ? Math.floor(room) : undefined);
   // What Pele cannot draw, Paseo draws or shows as code.
   if (error || data?.ok === false) return <Markdown>{text}</Markdown>;
   const scale = data && room ? Math.min(1, Math.max(LEAST, room / data.width)) : 1;

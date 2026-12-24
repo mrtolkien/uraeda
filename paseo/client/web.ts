@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ReactNode, useId } from "react";
 import { Platform } from "react-native";
 import { imageMark, marksFor, withoutImage } from "./image-marks.ts";
 
@@ -22,6 +22,7 @@ interface PageNode {
   removeEventListener(name: string, listener: (event: PageEvent) => void, options?: object): void;
   readonly tagName: string;
   readonly parentElement: PageNode | null;
+  readonly children: ArrayLike<PageNode>;
   scrollTop: number;
   readonly scrollHeight: number;
   readonly textContent: string | null;
@@ -87,7 +88,11 @@ interface Page {
   Event: new (name: string) => object;
   WheelEvent: new (name: string, options: object) => object;
   ResizeObserver: new (sized: () => void) => { observe(node: PageNode): void; disconnect(): void };
-  getComputedStyle(node: PageNode): { overflowY: string };
+  getComputedStyle(node: PageNode): {
+    overflowY: string;
+    paddingLeft: string;
+    paddingRight: string;
+  };
   document: PageNode & {
     execCommand(name: string, ui: boolean, words?: string): boolean;
     createElement(name: "input"): Picker;
@@ -290,6 +295,78 @@ export function reveal(view: unknown) {
     else node.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
   look();
+}
+
+export interface Room {
+  /** How far it starts to the left of the view. */
+  left: number;
+  width: number;
+  /** The width of the view itself. */
+  own: number;
+}
+/** The space between what fills the chat and the chat's own margin, as the text has in a narrow pane. */
+const EDGE = 8;
+
+/** Follows the room that the pane gives around a view of the chat, whose text stops at a width. */
+export function watchRoom(view: unknown, tell: (room: Room) => void) {
+  if (!page || !view) return () => {};
+  const from = page;
+  const node = view as PageNode;
+  const scroller = scrollerOf(node, from);
+  const inside = Array.from(scroller?.children ?? []).find((child) => child.contains(node));
+  if (!inside) return () => {};
+  const look = () => {
+    const box = inside.getBoundingClientRect();
+    const { paddingLeft, paddingRight } = from.getComputedStyle(inside);
+    const { left, width: own } = node.getBoundingClientRect();
+    tell({
+      own,
+      left: left - box.left - parseFloat(paddingLeft) - EDGE,
+      width: box.width - parseFloat(paddingLeft) - parseFloat(paddingRight) - 2 * EDGE,
+    });
+  };
+  look();
+  const sizes = new from.ResizeObserver(look);
+  sizes.observe(inside);
+  return () => sizes.disconnect();
+}
+
+interface TableRoomProps {
+  /** The columns, counted from 1, that stay on one line. */
+  short: number[];
+  /** The width that no cell asks to go over. */
+  widest: string;
+  /** The least width, in points, that a table with more to show gets: it scrolls sideways in less. */
+  least: number;
+  /** Whether it is at least as wide as its place. */
+  fill: boolean;
+  children: ReactNode;
+}
+
+/**
+ * The room of a table, and how its cells wrap. Paseo lets the words of a plugin's row break
+ * anywhere, so a column can get narrower than its own words: here they stay whole. Paseo's own app
+ * on a phone draws tables its own way.
+ */
+export function TableRoom({ short, widest, least, fill, children }: TableRoomProps) {
+  const id = useId();
+  if (!page) return children;
+  const cell = `[data-table="${id}"] :is(th, td)`;
+  const rules = [
+    `${cell}{max-width:${widest}}`,
+    ...short.map((column) => `${cell}:nth-child(${column}){white-space:nowrap}`),
+  ];
+  const width = {
+    width: "max-content",
+    minWidth: fill ? "100%" : 0,
+    maxWidth: `max(100%, ${least}px)`,
+  };
+  return createElement(
+    "div",
+    { "data-table": id, style: { overflowX: "auto", overflowY: "hidden", wordBreak: "normal" } },
+    createElement("style", null, rules.join("")),
+    createElement("div", { style: width }, children),
+  );
 }
 
 /** The longest that a card takes to open, with what is drawn in it a moment later. */

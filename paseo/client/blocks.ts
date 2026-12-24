@@ -40,6 +40,49 @@ const MERMAID = /^\s*(?:```|~~~)\s*mermaid\s*\n([\s\S]*?)\n\s*(?:```|~~~)\s*$/;
 /** The source of a Mermaid block, or null for any other text. */
 export const mermaidIn = (text: string) => MERMAID.exec(text)?.[1] ?? null;
 
+const RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+export function isTable(text: string): boolean {
+  const [head = "", rule = ""] = text.split("\n");
+  return head.includes("|") && rule.includes("|") && RULE.test(rule);
+}
+
+/** The letters of the longest cell of each column of a table. */
+export function longestCells(table: string): number[] {
+  const longest: number[] = [];
+  for (const [at, line] of table.split("\n").entries()) {
+    if (at === 1) continue;
+    const cells = line
+      .trim()
+      .replace(/^\||(?<!\\)\|$/g, "")
+      .split(/(?<!\\)\|/);
+    for (const [column, cell] of cells.entries())
+      longest[column] = Math.max(longest[column] ?? 0, plain(cell).length);
+  }
+  return longest;
+}
+
+/** The longest cell of a column that stays on one line, and the space at both sides of a cell. */
+const SHORT = 28;
+const SIDES = 3;
+/** What each other column keeps: a long word, or two short ones. */
+const WORDS = 16;
+/**
+ * The columns that stay on one line, counted from 1: a name, a size, a date. The narrowest go
+ * first, while the others keep enough of the `room`, which is in letters like the cells.
+ */
+export function shortColumns(longest: readonly number[], room: number): number[] {
+  const short: number[] = [];
+  let left = room;
+  const columns = longest.map((letters, at) => ({ letters, column: at + 1 }));
+  for (const { letters, column } of columns.sort((a, b) => a.letters - b.letters)) {
+    left -= letters + SIDES;
+    const others = longest.length - short.length - 1;
+    if (letters > SHORT || left < others * WORDS) break;
+    short.push(column);
+  }
+  return short.sort((a, b) => a - b);
+}
+
 /** An agent's short line, where Markdown is not drawn. */
 export const unmarked = (line: string) => line.replace(/`|\*\*/g, "");
 
