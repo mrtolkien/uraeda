@@ -34,10 +34,19 @@ export const inside = ({ x, y }: Point, { width, height }: Size): Point => ({
   y: Math.round(Math.min(Math.max(y, 0), height)),
 });
 
-/** What a drag marks: a box, or the point where it ended when it went less than `least`. */
-export function areaOf(from: Point, to: Point, size: Size, least: number): Area {
+/** A press moves a little, and a drag goes at least this far. */
+export const isPress = (from: Point, to: Point, least: number) =>
+  Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) < least;
+
+/**
+ * What the pointer marks: a box, or the point of a press. A drag may start beside the picture, and
+ * one that never comes on it marks nothing.
+ */
+export function areaOf(from: Point, to: Point, size: Size, least: number): Area | null {
   const [a, b] = [inside(from, size), inside(to, size)];
-  if (Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) < least) return b;
+  const isOn = from.x >= 0 && from.y >= 0 && from.x <= size.width && from.y <= size.height;
+  if (isPress(from, to, least)) return isOn ? b : null;
+  if (!isOn && (a.x === b.x || a.y === b.y)) return null;
   return {
     x: Math.min(a.x, b.x),
     y: Math.min(a.y, b.y),
@@ -45,9 +54,24 @@ export function areaOf(from: Point, to: Point, size: Size, least: number): Area 
   };
 }
 
+/**
+ * How large a picture is shown at first: whole, and never over 100%, where each of its pixels is one
+ * of the screen. A screenshot is then as large as what it shows.
+ */
+export const fitOf = ({ width, height }: Size, room: Size, pad: number, density: number) =>
+  Math.max(
+    0,
+    Math.min((room.width - pad * 2) / width, (room.height - pad * 2) / height, 1 / density),
+  );
+
+/** A number is whole over any place or under it, even on a picture that is hardly larger. */
+export const inShape = (radius: number, { width, height }: Size) =>
+  Math.min(radius, Math.min(width, height) / 4);
 /** How large a number is: the same to the eye on a small picture and a large one, or a long one. */
-export const radiusFor = ({ width, height }: Size) =>
-  Math.max(9, Math.min(Math.max(width, height) / 64, Math.min(width, height) / 24));
+export const radiusFor = (size: Size) => {
+  const [short, long] = [Math.min(size.width, size.height), Math.max(size.width, size.height)];
+  return inShape(Math.max(9, Math.min(long / 64, short / 24)), size);
+};
 
 export interface Badge extends Point {
   /** The way from its middle to the place, which its corner points at. */
@@ -110,7 +134,18 @@ export function cardAt(area: Area, room: Size, width: number, badge: number): Sp
   return top + TALL > room.height ? { left: across, bottom: EDGE } : { left: across, top };
 }
 
-const PLACE = /^\(\d+, \d+\)(?: to \(\d+, \d+\))? /;
+const PLACE = /^\((\d+), (\d+)\)(?: to \((\d+), (\d+)\))? /;
+/** A line of the message box, with its place unless the user took that out. */
+export function readLine(line: string): { place: Area | null; words: string } {
+  const found = PLACE.exec(line);
+  if (!found) return { place: null, words: line };
+  const [x, y, farX, farY] = found.slice(1).map((digits) => Number(digits ?? NaN));
+  const place = { x: x!, y: y! };
+  return {
+    place: Number.isNaN(farX) ? place : { ...place, far: { x: farX!, y: farY! } },
+    words: line.slice(found[0].length),
+  };
+}
 const pointText = ({ x, y }: Point) => `(${x}, ${y})`;
 export const lineOf = ({ words, ...area }: Pin) =>
   [
@@ -141,7 +176,7 @@ export function pinsWith(had: Noted, now: Lines | null): Noted {
   return {
     first,
     lines: now.lines.slice(0, lines.length),
-    pins: pins.map((pin, at) => ({ ...pin, words: own[at]!.replace(PLACE, "") })),
+    pins: pins.map((pin, at) => ({ ...pin, words: readLine(own[at]!).words })),
   };
 }
 

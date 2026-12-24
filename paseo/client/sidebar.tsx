@@ -18,6 +18,7 @@ import { Animated, AppState, Pressable, Text, View } from "react-native";
 import { doAct } from "../shared/acts.ts";
 import { type Kind, readProgress } from "../shared/progress.ts";
 import { isSettled } from "../shared/settled.ts";
+import { TabPictures } from "./annotate.tsx";
 import { type Arrange, Grip, Names, useArrange, useOrder } from "./arrange.tsx";
 import { type Asks, useAsks } from "./asks.ts";
 import { Dot } from "./dot.tsx";
@@ -101,6 +102,7 @@ export function Sessions(view: Props) {
   return (
     <View style={{ flex: 1 }} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
       <Counts view={view} asks={asks} />
+      <TabPictures first theme={view.theme} />
       <View
         ref={arrange.box}
         onLayout={(event) => setRoom(event.nativeEvent.layout.height)}

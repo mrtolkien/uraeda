@@ -156,6 +156,10 @@ the last reply.
 - **A remark on a picture has a place.** "I want to be able to write a note _at a location_, with
   X/Y. I don't care about drawing": a press on the picture opens the field there, and there is no
   tool to choose. "Tapping should put a note at the X/Y location. Dragging should do the box".
+- **A picture opens ready for notes.** "I'd like it to be the default mode ... I don't want two
+  clicks": a picture of the chat, the message box, a report, or a tab has no button to find first,
+  and with nothing written it closes as easily as a view. All the notes stand on the right, "I liked
+  seeing all comments". A picture is "never zoom over 100% by default".
 - **The keys are the message box's.** "Enter should comment, CMD + Enter should send. Shift + Enter
   for line jumps like the normal composer."
 - **A question can be answered days later, with nothing else open.** "I want context, pros and cons,

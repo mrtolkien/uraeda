@@ -92,6 +92,8 @@ const LIST_CLOSE =
   '[data-testid="attachment-sheet"] [role="button"], [data-testid="attachment-sheet"] button';
 const OURS = "data-uraeda-annotate";
 const SEEN = "uraeda-picture";
+/** All that Paseo puts over the page for a picture. */
+const OVERLAY = '[aria-modal="true"]';
 
 const isShown = (node: PageNode) => node.getBoundingClientRect().width > 0;
 const chipsOf = (composer: PageNode) =>
@@ -110,36 +112,46 @@ export interface Shown {
   leave(): void;
 }
 
+/** The view of a picture that has a tab. `again` reads the picture once more, with no notes. */
+export type Tab = PageNode & { key: string; again(): void };
+
 const LOOK = `
 @keyframes ${SEEN} { to { outline-color: transparent } }
 ${TOOLBAR} { animation: ${SEEN} 1ms }
-[${OURS}] {
-  position: absolute; transform: translateY(-50%); z-index: 2; height: 28px; padding: 0 12px 0 9px;
-  display: flex; align-items: center; gap: 6px; border-radius: 7px; cursor: pointer;
-  border: 1px solid var(--colors-border); background: var(--colors-surface2);
-  color: var(--colors-foreground); font: 500 13px system-ui, sans-serif;
+[${OURS}="tab"] > :not([${OURS}]) { visibility: hidden }`;
+
+/** Who takes the pictures. `over` says whether it did: Paseo's own view stays otherwise. */
+export interface Takers {
+  over(picture: Shown): Promise<boolean>;
+  tab(tab: Tab, uri: string): Promise<void>;
+  isWritten(tab: Tab): boolean;
+  gone(tabs: readonly Tab[]): void;
 }
-[${OURS}]:hover { border-color: var(--colors-foreground-muted) }
-@media (pointer: coarse) { [${OURS}] { height: 36px } }`;
-/** How far Paseo's buttons are from the edge, and ours from them. */
-const GAP = 8;
-const NOTE =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/></svg>';
 
 /**
- * Puts "Annotate" on each picture that Paseo shows large, over the chat or in a tab. Paseo tells no
- * plugin when it shows one: a style with an animation says when its toolbar comes on the page.
- * `annotate` says whether there is a message box for the picture.
+ * Hears of each picture that Paseo shows large, over the chat or in a tab. Paseo tells no plugin
+ * when it does: a style with an animation says when its toolbar comes on the page.
  */
-export function watchPictures(annotate: (picture: Shown) => boolean) {
+export function watchPictures(takers: Takers) {
   if (!web) return () => {};
   const { document } = web;
   const style = document.createElement("style");
   style.innerHTML = LOOK;
   document.body.append(style);
   let pressed: Omit<Shown, "uri" | "leave"> = { from: null, place: null, marked: 0 };
+  const tabs = new Map<Tab, () => void>();
+  /** Paseo does not say either that it closed a tab: a press does it. */
+  const prune = () => {
+    const gone = [...tabs.keys()].filter((tab) => !tab.isConnected);
+    for (const tab of gone) {
+      tabs.get(tab)?.();
+      tabs.delete(tab);
+    }
+    if (gone.length) takers.gone(gone);
+  };
 
   const press = ({ target }: { target: PageNode }) => {
+    if (tabs.size) setTimeout(prune, 1000);
     if (target.closest?.(`${LIGHTBOX}, [${OURS}]`)) return;
     const chip = target.closest?.(CHIP) ?? null;
     // The pictures of a folded line are listed apart from their message box. Those of a message
@@ -153,44 +165,80 @@ export function watchPictures(annotate: (picture: Shown) => boolean) {
   };
   const seen = ({ target, animationName }: { target: PageNode; animationName: string }) => {
     if (animationName !== SEEN) return;
-    const view = target.closest(`${LIGHTBOX}, ${FILE}`) as Element | null;
-    if (!view || view.querySelectorAll(`[${OURS}]`).length) return;
-    const over = view.closest(LIGHTBOX) !== null;
-    const { from, place, marked } = pressed;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.setAttribute(OURS, "");
-    // Beside Paseo's own buttons, which are fewer in a tab and larger on a narrow page.
-    const { offsetWidth, offsetHeight, offsetTop } = target as Element;
-    Object.assign(button.style, {
-      top: `${offsetTop + offsetHeight / 2}px`,
-      right: `${offsetWidth + GAP * 2}px`,
-    });
-    button.innerHTML = `${NOTE}<span>Annotate</span>`;
-    button.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const image = view.querySelectorAll("img")[0] as unknown as Element | undefined;
-      if (!image) return;
-      const opens = annotate({
-        uri: image.src,
-        from: over ? from : view,
-        place: over ? place : null,
-        marked: over ? marked : 0,
-        leave: () =>
-          over ? (view.querySelectorAll(CLOSE)[0] as Element | undefined)?.click() : undefined,
-      });
-      if (!opens) button.innerHTML = "<span>Open a chat first</span>";
-    });
-    view.append(button);
+    const over = target.closest(LIGHTBOX) as Element | null;
+    if (over) return void takeOver(over, pressed, takers.over);
+    const tab = target.closest(FILE) as Tab | null;
+    if (!tab || tabs.has(tab)) return;
+    // The tab of a picture can be given to the next one.
+    prune();
+    tab.key = `${tabs.size}-${Date.now()}`;
+    tabs.set(tab, takeTab(tab, takers));
   };
   document.addEventListener("click", press, true);
   document.addEventListener("animationstart", seen, true);
   return () => {
     document.removeEventListener("click", press, true);
     document.removeEventListener("animationstart", seen, true);
-    for (const button of Array.from(document.querySelectorAll(`[${OURS}]`))) button.remove();
+    for (const stop of tabs.values()) stop();
     style.remove();
   };
+}
+
+/** Takes the picture of a tab, and takes it again when its file changes. */
+function takeTab(tab: Tab, takers: Takers) {
+  let last = "";
+  const take = () => {
+    const uri = imageIn(tab)?.src;
+    if (!uri || uri === last || takers.isWritten(tab)) return;
+    last = uri;
+    void takers.tab(tab, uri);
+  };
+  tab.again = () => {
+    last = imageIn(tab)?.src ?? "";
+    void takers.tab(tab, last);
+  };
+  const changes = new page!.MutationObserver(take);
+  changes.observe(tab, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["src"],
+  });
+  take();
+  return () => changes.disconnect();
+}
+
+/** Puts a view in a tab, in place of Paseo's. React still has it in `home`, as with `dock`. */
+export function dockIn(tab: Tab, home: unknown, body: unknown) {
+  if (!home || !body) return () => {};
+  const [from, node] = [home as Element, body as Element];
+  tab.setAttribute(OURS, "tab");
+  node.setAttribute(OURS, "notes");
+  (tab as unknown as Element).append(node);
+  return () => {
+    from.append(node);
+    tab.removeAttribute(OURS);
+  };
+}
+
+/** Paseo's picture, and not ours over it. */
+const imageIn = (view: PageNode) =>
+  (Array.from(view.querySelectorAll("img")) as unknown as Element[]).find(
+    (image) => image.closest(`[${OURS}]`) === null || image.closest(`[${OURS}]`) === view,
+  );
+
+/** Ours comes in place of Paseo's view, which is not seen meanwhile. */
+async function takeOver(
+  view: Element,
+  pressed: Omit<Shown, "uri" | "leave">,
+  take: Takers["over"],
+) {
+  if (!(await comesTrue(() => Boolean(imageIn(view)?.src)))) return;
+  const overlay = view.closest(OVERLAY) as Element | null;
+  if (overlay) overlay.style.visibility = "hidden";
+  const leave = () => (view.querySelectorAll(CLOSE)[0] as Element | undefined)?.click();
+  const opens = await take({ ...pressed, uri: imageIn(view)!.src, leave });
+  if (!opens && overlay) overlay.style.visibility = "";
 }
 
 /** The chat of a view is on the page, and not under another tab. */
@@ -298,13 +346,21 @@ function paint(brush: Brush, size: Size, { pins, first, radius }: Numbers) {
   });
 }
 
+/** How many pixels of the screen make one of the page's. */
+export const density = () => web?.devicePixelRatio ?? 1;
+
+/** What a canvas can have at most: a phone draws nothing on a larger one. */
+const MOST = 16_000_000;
 /** The numbers over a picture that is shown `width` wide. */
 export function Drawn({ picture, width, ...numbers }: Numbers & { picture: Size; width: number }) {
   const canvas = useRef<Canvas>(null);
   useEffect(() => {
     const brush = canvas.current?.getContext("2d");
     if (!web || !canvas.current || !brush) return;
-    const scale = (width / picture.width) * web.devicePixelRatio;
+    const scale = Math.min(
+      (width / picture.width) * web.devicePixelRatio,
+      Math.sqrt(MOST / (picture.width * picture.height)),
+    );
     canvas.current.width = Math.round(picture.width * scale);
     canvas.current.height = Math.round(picture.height * scale);
     brush.setTransform(scale, 0, 0, scale, 0, 0);
@@ -341,6 +397,53 @@ export function pointOn(view: unknown, event: unknown, picture: Size): Point {
   return {
     x: ((clientX - box.left) / box.width) * picture.width,
     y: ((clientY - box.top) / box.height) * picture.height,
+  };
+}
+
+/** A place on the page. */
+const onPage = ({ x, y }: Point) => ({ clientX: x, clientY: y });
+export const pointAt = (view: unknown, place: Point, picture: Size) =>
+  pointOn(view, onPage(place), picture);
+
+export function middleOf(view: unknown): Point {
+  const { left, top, width, height } = (view as PageNode).getBoundingClientRect();
+  return { x: left + width / 2, y: top + height / 2 };
+}
+
+/** Scrolls the frame until a point of the picture is at a place on the page. */
+export function scrollTo(frame: unknown, view: unknown, picture: Size, on: Point, to: Point) {
+  const box = (view as PageNode).getBoundingClientRect();
+  const node = frame as { scrollLeft: number; scrollTop: number };
+  node.scrollLeft += box.left + (on.x / picture.width) * box.width - to.x;
+  node.scrollTop += box.top + (on.y / picture.height) * box.height - to.y;
+}
+
+/** The wheel with ⌘ or Ctrl, which is also what two fingers on a trackpad send, and any scroll. */
+export function watchFrame(
+  frame: unknown,
+  { zoom, scroll }: { zoom(by: number, at: Point): void; scroll(to: Point): void },
+) {
+  if (!web || !frame) return () => {};
+  const node = frame as PageNode & { scrollLeft: number };
+  const wheel = (event: unknown) => {
+    const { ctrlKey, metaKey, deltaY, clientX, clientY, preventDefault } = event as {
+      ctrlKey: boolean;
+      metaKey: boolean;
+      deltaY: number;
+      clientX: number;
+      clientY: number;
+      preventDefault(): void;
+    };
+    if (!ctrlKey && !metaKey) return;
+    preventDefault.call(event);
+    zoom(Math.min(1.25, Math.max(0.8, Math.exp(-0.01 * deltaY))), { x: clientX, y: clientY });
+  };
+  const scrolled = () => scroll({ x: node.scrollLeft, y: node.scrollTop });
+  node.addEventListener("wheel", wheel, { passive: false });
+  node.addEventListener("scroll", scrolled);
+  return () => {
+    node.removeEventListener("wheel", wheel);
+    node.removeEventListener("scroll", scrolled);
   };
 }
 
@@ -461,20 +564,23 @@ export interface Keys {
 }
 
 /**
- * Puts a view over the whole page, and gives it the keys: a text field keeps them to itself. In
- * Paseo's app, the top of the page moves the window otherwise.
+ * Puts a view over the whole page, or over its own tab, and gives it the keys: a text field keeps
+ * them to itself. In Paseo's app, the top of the page moves the window otherwise.
  */
-export function fillPage(view: unknown, press: (event: Keys) => void) {
+export function fillPage(view: unknown, over: boolean, press: (event: Keys) => void) {
   if (!web || !view) return () => {};
   const node = view as Element;
   const { style } = node;
-  Object.assign(style, { position: "fixed", inset: "0px", zIndex: "10", outline: "none" });
-  style.paddingTop = "env(safe-area-inset-top)";
-  style.paddingBottom = "env(safe-area-inset-bottom)";
-  style["-webkit-app-region"] = "no-drag";
+  const position = over ? "fixed" : "absolute";
+  Object.assign(style, { position, inset: "0px", zIndex: "10", outline: "none" });
   node.setAttribute("tabindex", "-1");
-  // The dialog gives the focus to its own close button, which is under the view.
-  setTimeout(() => node.contains(web.document.activeElement) || node.focus(), 60);
+  if (over) {
+    style.paddingTop = "env(safe-area-inset-top)";
+    style.paddingBottom = "env(safe-area-inset-bottom)";
+    style["-webkit-app-region"] = "no-drag";
+    // The dialog gives the focus to its own close button, which is under the view.
+    setTimeout(() => node.contains(web.document.activeElement) || node.focus(), 60);
+  }
   const listener = (event: Parameters<Parameters<PageNode["addEventListener"]>[1]>[0]) => {
     const { key } = event as unknown as { key: string };
     press({

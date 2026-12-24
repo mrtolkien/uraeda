@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   areaOf,
+  fitOf,
+  readLine,
   badgeAt,
   cardAt,
   inside,
@@ -13,6 +15,7 @@ import {
   pinAt,
   pinsIn,
   pinsWith,
+  radiusFor,
   wordsWith,
 } from "../client/pins.ts";
 
@@ -33,7 +36,41 @@ test("a drag marks a box, whichever corner it starts from, and a tap marks a poi
   assert.deepEqual(areaOf({ x: 300, y: 50 }, { x: 100, y: 200 }, size, 8), box);
   assert.deepEqual(areaOf({ x: 100, y: 50 }, { x: 105, y: 53 }, size, 8), { x: 105, y: 53 });
   // One that leaves the picture ends at its edge.
-  assert.deepEqual(areaOf({ x: 900, y: 50 }, { x: 1400, y: 60 }, size, 8).far, { x: 1000, y: 60 });
+  assert.deepEqual(areaOf({ x: 900, y: 50 }, { x: 1400, y: 60 }, size, 8)?.far, {
+    x: 1000,
+    y: 60,
+  });
+});
+
+test("a drag can start beside the picture, and marks nothing when it stays there", () => {
+  assert.deepEqual(areaOf({ x: -20, y: -9 }, { x: 40, y: 30 }, size, 8), {
+    x: 0,
+    y: 0,
+    far: { x: 40, y: 30 },
+  });
+  assert.equal(areaOf({ x: -40, y: 10 }, { x: -20, y: 90 }, size, 8), null);
+  assert.equal(areaOf({ x: -4, y: 10 }, { x: -4, y: 10 }, size, 8), null);
+  // A press on the very edge that slips off is still on the picture.
+  assert.deepEqual(areaOf({ x: 2, y: 10 }, { x: -3, y: 10 }, size, 8), { x: 0, y: 10 });
+});
+
+test("a picture is shown whole, and never over 100% of the screen's pixels", () => {
+  const room = { width: 1056, height: 1000 };
+  assert.equal(fitOf(size, room, 28, 1), 1);
+  assert.equal(fitOf(size, room, 28, 2), 0.5);
+  assert.equal(fitOf({ width: 100, height: 40 }, room, 28, 2), 0.5);
+  assert.equal(fitOf({ width: 4000, height: 500 }, room, 28, 2), 0.25);
+  assert.equal(fitOf(size, { width: 0, height: 0 }, 28, 2), 0);
+});
+
+test("a line of the message box says its place, unless that was taken out", () => {
+  assert.deepEqual(readLine("(1, 2) to (3, 4) Wide"), {
+    place: { x: 1, y: 2, far: { x: 3, y: 4 } },
+    words: "Wide",
+  });
+  assert.deepEqual(readLine("(0, 0) to (9, 0) Up").place, { x: 0, y: 0, far: { x: 9, y: 0 } });
+  assert.deepEqual(readLine("(0, 2) Here"), { place: { x: 0, y: 2 }, words: "Here" });
+  assert.deepEqual(readLine("Here"), { place: null, words: "Here" });
 });
 
 test("a note on a box says both corners, and is read back without them", () => {
@@ -160,4 +197,18 @@ test("a picture that came with notes goes on with the next number", () => {
   assert.equal(pinsIn("Screenshot 2.png"), 0);
   const words = wordsWith("", 1, notesText(1, size, ["(1, 2) Fourth"], 4));
   assert.deepEqual(notesIn(words, 1), { first: 4, lines: ["(1, 2) Fourth"] });
+});
+
+test("a number is whole on a picture that is hardly larger", () => {
+  for (const size of [
+    { width: 160, height: 20 },
+    { width: 24, height: 24 },
+    { width: 1200, height: 760 },
+  ]) {
+    const radius = radiusFor(size);
+    for (const y of [0, size.height / 2, size.height]) {
+      const badge = badgeAt({ x: size.width / 2, y }, size, radius);
+      assert.ok(badge.y - radius >= 0 && badge.y + radius <= size.height, `${size.height}: ${y}`);
+    }
+  }
 });

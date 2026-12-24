@@ -108,12 +108,23 @@ there after a reload, and on your other devices.
 about each one. The pictures stay above the words, in the same order, and removing one takes its
 name away. Paseo's own app on a phone does not name them.
 
-**Press "Annotate" on a picture that is shown large, then click a place, or drag a box around one**:
-a field opens there, and Enter keeps the note. It works on a picture of the chat, of the message
-box, of a file, or of a report. Rest on a number to read its note, and press it to change it. "Add
-to message" puts the picture in the message box, with its numbers and boxes on it, and ⌘Enter sends
-it at once. Under your words, the agent gets each note with its x and y in pixels, two corners for a
-box, and the size of the picture:
+**Every picture that you open is ready for notes**, from the chat, the message box, a report, or a
+file's tab: click a place, or drag a box around one, and write. Enter keeps the note. Every note is
+in a list on the right, with its number: press one to change it. On a narrow window a note is at its
+place instead. "Add to message" puts the picture in the message box, with its numbers and boxes on
+it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it. The arrows go
+through the pictures of a report.
+
+A picture in a tab stays in its tab, beside your other tabs, and the notes go to the chat that you
+see beside it, or else to the first chat of the workspace. Notes that you did not send come back
+when you open the picture again, until the app starts again. A tab needs Uraeda's sidebar, or a chat
+opened since the app started: without either, it shows Paseo's own view.
+
+A picture opens whole, and never over 100%, where each of its pixels is one of the screen. To see it
+larger, press the magnifier, or pinch, or turn the wheel with ⌘.
+
+Under your words, the agent gets each note with its x and y in pixels, two corners for a box, and
+the size of the picture:
 
 ```
 [Image 1] (1200×760), my notes at x, y:
@@ -123,7 +134,7 @@ box, and the size of the picture:
 
 A picture that was in the message box already is replaced. Until the app starts again, you can open
 it once more to change its notes. Paseo's own app on a phone can put no numbers on a picture, and
-has no such button.
+opens it in its own view.
 
 In a reply, a Mermaid block is drawn as a diagram, a file name shows its lines under the pointer,
 and a shell block can run in a terminal.
