@@ -61,13 +61,19 @@ interface Picker {
   oncancel: () => void;
   click(): void;
 }
+interface Points {
+  data: ArrayLike<number> & { set(from: number[]): void };
+}
 interface Drawing {
   width: number;
   height: number;
   getContext(kind: "2d"): {
+    imageSmoothingQuality: string;
     drawImage(image: object, x: number, y: number, width: number, height: number): void;
+    getImageData(x: number, y: number, width: number, height: number): Points;
+    putImageData(points: Points, x: number, y: number): void;
   } | null;
-  toDataURL(type: string): string;
+  toDataURL(type: string, quality?: number): string;
 }
 interface Loaded {
   src: string;
@@ -75,7 +81,28 @@ interface Loaded {
   naturalHeight: number;
   decode(): Promise<void>;
 }
+interface Asked<Value> {
+  result: Value;
+  error: unknown;
+  onsuccess: () => void;
+  onerror: () => void;
+  onupgradeneeded: () => void;
+}
+interface Shelves {
+  createObjectStore(name: string): void;
+  transaction(name: string, mode: "readonly" | "readwrite"): { objectStore(name: string): Shelf };
+}
+interface Shelf {
+  get(key: string): Asked<unknown>;
+  put(value: unknown, key: string): Asked<unknown>;
+}
 interface Page {
+  indexedDB: { open(name: string, version: number): Asked<Shelves> };
+  BroadcastChannel: new (name: string) => {
+    onmessage: () => void;
+    postMessage(message: string): void;
+    close(): void;
+  };
   Image: new () => Loaded;
   FileReader: new () => {
     result: string;
@@ -92,6 +119,8 @@ interface Page {
     execCommand(name: string, ui: boolean, words?: string): boolean;
     createElement(name: "input"): Picker;
     createElement(name: "canvas"): Drawing;
+    createElement(name: "style"): { textContent: string; remove(): void };
+    head: { append(node: object): void };
   };
   getSelection(): Selection | null;
   localStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
@@ -209,6 +238,15 @@ export function nameImages() {
     document.removeEventListener("paste", paste, { capture: true });
     document.removeEventListener("click", press, { capture: true });
   };
+}
+
+/** Adds rules to the page, until the plugin stops. */
+export function addSheet(rules: string) {
+  if (!page) return () => {};
+  const style = page.document.createElement("style");
+  style.textContent = rules;
+  page.document.head.append(style);
+  return () => style.remove();
 }
 
 /** Scrolls as little as it takes to see a view. */
@@ -398,14 +436,127 @@ export function choosePicture(): Promise<string | null> {
   });
 }
 
+const answer = <Value>(asked: Asked<Value>) =>
+  new Promise<Value>((done, fail) => {
+    asked.onsuccess = () => done(asked.result);
+    asked.onerror = () => fail(asked.error);
+  });
+
+/** One thing that this device keeps, too big for `remember`. Whoever watches hears of a change elsewhere. */
+export function shelf<Value>(name: string) {
+  const open = async (mode: "readonly" | "readwrite") => {
+    const asked = page!.indexedDB.open(name, 1);
+    asked.onupgradeneeded = () => asked.result.createObjectStore("kept");
+    return (await answer(asked)).transaction("kept", mode).objectStore("kept");
+  };
+  const channel = page ? new page.BroadcastChannel(name) : null;
+  return {
+    get: async () => ((await answer((await open("readonly")).get("one"))) as Value) ?? null,
+    async put(value: Value | null) {
+      await answer((await open("readwrite")).put(value, "one"));
+      channel?.postMessage("changed");
+    },
+    watch(changed: () => void) {
+      if (!page) return () => {};
+      const heard = new page.BroadcastChannel(name);
+      heard.onmessage = changed;
+      return () => heard.close();
+    },
+  };
+}
+
+async function loaded(uri: string) {
+  const image = new page!.Image();
+  image.src = uri;
+  await image.decode();
+  return image;
+}
+
+function drawn(image: object, width: number, height: number) {
+  const canvas = page!.document.createElement("canvas");
+  [canvas.width, canvas.height] = [Math.round(width), Math.round(height)];
+  const paper = canvas.getContext("2d")!;
+  paper.imageSmoothingQuality = "high";
+  paper.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return { canvas, paper };
+}
+
+const WIDEST = 2560;
+
+/** More colour and less contrast, as `calm` of `wallpapers.py` does: thin glass is then enough. */
+function calmed(from: ArrayLike<number>, dark: boolean): number[] {
+  const out: number[] = [];
+  for (let at = 0; at < from.length; at += 4) {
+    const parts = [0, 1, 2].map((part) => from[at + part]! / 255);
+    const grey = parts[0]! * 0.2126 + parts[1]! * 0.7152 + parts[2]! * 0.0722;
+    const rich = parts.map((part) => Math.min(1, Math.max(0, grey + (part - grey) * 1.35)));
+    const far = dark ? rich : rich.map((part) => 1 - part);
+    const less = 1 + (dark ? 0.9 : 0.7) * Math.max(...far);
+    out.push(...far.map((part) => Math.round((dark ? part / less : 1 - part / less) * 255)), 255);
+  }
+  return out;
+}
+
+/** The small copy, drawn larger step by step, which makes it soft. */
+function softened(small: Drawing, dark: boolean) {
+  const paper = small.getContext("2d")!;
+  const points = paper.getImageData(0, 0, small.width, small.height);
+  const colors = calmed(points.data, dark);
+  points.data.set(colors);
+  const one = drawn(small, small.width, small.height);
+  one.paper.putImageData(points, 0, 0);
+  let soft = one.canvas;
+  for (let times = 0; times < 2; times += 1)
+    soft = drawn(soft, soft.width * 2, soft.height * 2).canvas;
+  // A lossy picture would show its blocks once it fills a window.
+  return { blur: soft.toDataURL("image/png"), spots: ends(colors) };
+}
+
+/** A picture of the user, no larger than a window needs, with the glass of a dark and a light theme. */
+export async function asWallpaper(uri: string) {
+  const image = await loaded(uri);
+  const [width, height] = [image.naturalWidth || WIDEST, image.naturalHeight || WIDEST];
+  const part = Math.min(1, WIDEST / Math.max(width, height));
+  const { canvas } = drawn(image, width * part, height * part);
+  // Halved until it is tiny, then drawn large again: that blurs it in every browser.
+  let small = canvas;
+  while (Math.max(small.width, small.height) > 32)
+    small = drawn(small, Math.max(1, small.width / 2), Math.max(1, small.height / 2)).canvas;
+  return {
+    uri: canvas.toDataURL("image/webp", 0.86),
+    dark: softened(small, true),
+    light: softened(small, false),
+  };
+}
+
+/** The colours at the ends of a picture: the darkest, the brightest, the reddest, and so on. */
+function ends(data: ArrayLike<number>): string[] {
+  const ways = [
+    [0.2126, 0.7152, 0.0722],
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ];
+  const found = new Set<string>();
+  for (const way of ways) {
+    let [low, high] = [0, 0];
+    const much = (at: number) =>
+      way.reduce((sum, part, index) => sum + part * data[at + index]!, 0);
+    for (let at = 0; at < data.length; at += 4) {
+      if (much(at) < much(low)) low = at;
+      if (much(at) > much(high)) high = at;
+    }
+    for (const at of [low, high]) found.add(`rgb(${data[at]}, ${data[at + 1]}, ${data[at + 2]})`);
+  }
+  return [...found];
+}
+
 const SQUARE = 256;
 
 /** The whole picture in the middle of a small square, as a PNG: nothing of it is cut. */
 export async function squared(uri: string): Promise<string> {
   if (!page) return uri;
-  const image = new page.Image();
-  image.src = uri;
-  await image.decode();
+  const image = await loaded(uri);
   // A drawing that names no size of its own fills the square.
   const [width, height] = [image.naturalWidth || SQUARE, image.naturalHeight || SQUARE];
   const scale = SQUARE / Math.max(width, height);

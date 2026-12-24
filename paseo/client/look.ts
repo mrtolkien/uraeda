@@ -1,7 +1,11 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Platform, type PressableStateCallbackType } from "react-native";
-import { LATTE, MOCHA, PALETTES } from "./palettes.ts";
+import { channels, contrast, thin } from "./color.ts";
+import { CARD } from "./glass.ts";
+import { fontOf, LATTE, MOCHA, type Palette, PALETTES } from "./palettes.ts";
 import type { State } from "./state.ts";
+
+export { thin };
 
 export type Theme = PluginTheme;
 
@@ -20,13 +24,39 @@ export function isDark(theme: Theme): boolean {
   return red * 0.3 + green * 0.6 + blue * 0.1 < 128;
 }
 
+/** The active theme, when it is one of ours. */
+export function ours(theme: Theme): Palette | undefined {
+  const surface = channels(theme.colors.surface0)?.join();
+  return PALETTES.find((palette) => channels(palette.colors.background)?.join() === surface);
+}
+
 /** A state's colour: the active theme's when it is one of ours, or else Catppuccin's. */
 export function dotColor(theme: Theme, state: State): string {
   if (state === "quiet") return theme.colors.foregroundMuted;
-  const surface = channels(theme.colors.surface0)?.join();
-  const own = PALETTES.find((palette) => channels(palette.colors.background)?.join() === surface);
-  return (own ?? (isDark(theme) ? MOCHA : LATTE)).status[state];
+  return (ours(theme) ?? (isDark(theme) ? MOCHA : LATTE)).status[state];
 }
+
+/** Under a whole view: nothing on a page that our sheet lights, where the pane and its ground show. */
+export const pageColor = (theme: Theme) =>
+  Platform.OS === "web" && ours(theme) ? "transparent" : theme.colors.surface0;
+
+/** Under what lies on a view: on a page that our sheet lights, the glass shows a little through it. */
+export const cardColor = (theme: Theme) =>
+  Platform.OS === "web" && ours(theme) ? thin(theme.colors.surface1, CARD) : theme.colors.surface1;
+
+/** Under a field or a choice in a card: glass too, a little deeper than the card. */
+export const wellColor = (theme: Theme) =>
+  Platform.OS === "web" && ours(theme) ? thin(theme.colors.surface0, CARD) : theme.colors.surface0;
+
+/** The letters of a title. A phone's own app cannot load them, and keeps its own. */
+export function titleFont(theme: Theme) {
+  const own = Platform.OS === "web" ? ours(theme) : undefined;
+  return own ? { fontFamily: `"${fontOf(own)}", var(--paseo-ui-font)` } : null;
+}
+
+/** A light around what is lit, on a dark theme: on a light one it would be a stain. */
+export const glowOf = (theme: Theme, color: string, reach: number) =>
+  isDark(theme) ? { boxShadow: `0 0 ${reach}px ${thin(color, 0.55)}` } : null;
 
 /** The same colour for words: on a light theme it is darkened, so that small text can be read. */
 export function inkColor(theme: Theme, state: State): string {
@@ -34,18 +64,6 @@ export function inkColor(theme: Theme, state: State): string {
   if (state === "quiet" || isDark(theme)) return color;
   const from = channels(color);
   return from ? `rgb(${from.map((part) => Math.round(part * 0.66)).join(", ")})` : color;
-}
-
-/** How bright an eye sees a colour, from 0 to 1. */
-const brightness = (parts: number[]) =>
-  parts
-    .map((part) => part / 255)
-    .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
-    .reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index]!, 0);
-
-function contrast(one: number[], other: number[]) {
-  const [low = 0, high = 0] = [brightness(one), brightness(other)].sort((a, b) => a - b);
-  return (high + 0.05) / (low + 0.05);
 }
 
 /**
@@ -62,19 +80,6 @@ export function accentInk({ colors }: Theme): string {
     if (contrast(mixed, surface) >= 4.5) return `rgb(${mixed.join(", ")})`;
   }
   return colors.foreground;
-}
-
-/** A colour of the theme, thinned. Themes give hex or rgb: anything else stays as it is. */
-export function thin(color: string, alpha: number): string {
-  const parts = channels(color);
-  return parts ? `rgba(${parts.join(", ")}, ${alpha})` : color;
-}
-
-function channels(color: string): number[] | null {
-  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})/i.exec(color);
-  if (hex) return hex.slice(1).map((part) => parseInt(part, 16));
-  const rgb = /^rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/.exec(color);
-  return rgb ? rgb.slice(1, 4).map(Number) : null;
 }
 
 export const size = (theme: Theme) => ({
@@ -104,9 +109,9 @@ export function type(theme: Theme) {
     fontWeight,
   });
   return {
-    h1: { ...step(9, 30, "700"), letterSpacing: -0.3 },
+    h1: { ...step(9, 30, "700"), letterSpacing: -0.3, ...titleFont(theme) },
     title: { ...step(5, 26, "700"), letterSpacing: -0.2 },
-    h2: step(3, 24, "700"),
+    h2: { ...step(3, 24, "700"), ...titleFont(theme) },
     h3: step(1, 21, "600"),
     body: step(0, 21, "400"),
     quiet: { ...step(0, 21, "400"), color: foregroundMuted },

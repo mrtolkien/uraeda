@@ -23,7 +23,7 @@ import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx"
 import { Heading } from "./heading.tsx";
 import { flush } from "./kept.ts";
 import { comeBack, isSend, isUnsure, leave, leaveAlone, leftHere, wasQueued } from "./leaving.ts";
-import { accentInk, thin, type } from "./look.ts";
+import { accentInk, thin, type, wellColor } from "./look.ts";
 import { bringInView, lineWith, watchChips } from "./web.ts";
 
 /** How many letters a chip shows: fewer when several share the line, and never a few alone. */
@@ -316,11 +316,12 @@ function CommentPopover({ agentId, theme, layout, close }: PluginComposerPillPop
         {plainLines(comment.passage)}
       </Text>
       <View
+        testID="uraeda-field"
         style={{
           borderRadius: 8,
           borderWidth: 1,
           borderColor: accentInk(theme),
-          backgroundColor: colors.surface0,
+          backgroundColor: wellColor(theme),
         }}
       >
         <Growing

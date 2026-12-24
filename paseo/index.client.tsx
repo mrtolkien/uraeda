@@ -10,8 +10,10 @@ import { ProjectPage } from "./client/project.tsx";
 import { commentOnSelection, Reply, replySchema } from "./client/reply.tsx";
 import { SentComments } from "./client/sent.tsx";
 import { settleOpen } from "./client/settle.ts";
+import { sheet } from "./client/skin.ts";
 import { Sessions, SIDEBAR } from "./client/sidebar.tsx";
-import { nameImages } from "./client/web.ts";
+import { addSheet, nameImages } from "./client/web.ts";
+import { hangWallpaper } from "./client/wallpaper.tsx";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
@@ -42,7 +44,9 @@ export default function contribute(client: PluginClientContext) {
     identity: ({ source }) => source,
     Component: DiagramPanel,
   });
-  for (const { status: _, ...theme } of PALETTES) client.addTheme(theme);
+  for (const { status: _, lit: __, ...theme } of PALETTES) client.addTheme(theme);
+  const undress = addSheet(sheet());
+  const unhang = hangWallpaper(client);
 
   drawTimeline(client);
   client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
@@ -68,7 +72,12 @@ export default function contribute(client: PluginClientContext) {
   client.addKeybinding({ action: "settle", combo: "Mod+Shift+S" });
   addWalk(client);
   client.addComposerPillItem({ id: "first-tab", title: "Overview", Component: FirstTab });
-  return nameImages();
+  const unname = nameImages();
+  return () => {
+    unname();
+    unhang();
+    undress();
+  };
 }
 
 /** From one session to another with the keys: the sidebar knows their order, and handles them. */

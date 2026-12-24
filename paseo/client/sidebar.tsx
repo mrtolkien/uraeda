@@ -23,7 +23,7 @@ import { type Asks, useAsks } from "./asks.ts";
 import { hasFailed, kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
 import { SideButton } from "./lines.tsx";
-import { dotColor, type Press, size, thin } from "./look.ts";
+import { dotColor, type Press, size, thin, titleFont } from "./look.ts";
 import { byPlace, NO_PROJECT } from "./order.ts";
 import { openProject } from "./pages.ts";
 import { openOverview } from "./overview-tab.ts";
@@ -45,6 +45,7 @@ import {
   unchecked,
 } from "./state.ts";
 import { afterGone, besideOpen, firstUnread, type Stop } from "./walk.ts";
+import { useWall } from "./wallpaper.tsx";
 import { keepInSight, remember, remembered } from "./web.ts";
 
 type Props = PluginSidebarViewProps;
@@ -79,6 +80,7 @@ function useProjects(order: readonly string[]) {
 
 /** Sessions under their project. In a project, what waits for the user is at the top. */
 export function Sessions(view: Props) {
+  useWall(view.theme);
   const placed = useOrder();
   const groups = useProjects(placed.order);
   const asks = useAsks();
@@ -551,6 +553,7 @@ function Head({
           fontSize: size(view.theme).base + (compact ? 2 : 0),
           lineHeight: 20,
           fontWeight: "700",
+          ...titleFont(view.theme),
         }}
       >
         {name}

@@ -14,7 +14,7 @@ import { Image, PanResponder, Platform, Text, View } from "react-native";
 import { z } from "zod";
 import { drawDiagram } from "../shared/reading.ts";
 import { IconButton } from "./controls.tsx";
-import { accentInk, dotColor, type Theme, thin, type } from "./look.ts";
+import { cardColor, accentInk, dotColor, type Theme, thin, type, pageColor } from "./look.ts";
 import { onWheel } from "./web.ts";
 
 const NAMES: Record<string, string> = {
@@ -129,7 +129,7 @@ export function Diagram({ text, source, theme, workspaceId, compact }: DiagramPr
         borderRadius: 10,
         borderWidth: 1,
         borderColor: colors.border,
-        backgroundColor: colors.surface1,
+        backgroundColor: cardColor(theme),
         overflow: "hidden",
       }}
     >
@@ -299,7 +299,7 @@ export function DiagramPanel({
   const drag = useDrag(canvas, at, setMoved);
   const step = (by: number) => setMoved(zoomed(at, by, { x: room.width / 2, y: room.height / 2 }));
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surface0 }}>
+    <View style={{ flex: 1, backgroundColor: pageColor(theme) }}>
       <View
         ref={canvas}
         {...drag}

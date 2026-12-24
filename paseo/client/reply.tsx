@@ -27,7 +27,7 @@ import { InView, type Place, place, useComments } from "./comments.ts";
 import { Button, Growing, hideKeyboard, IconButton, keys } from "./controls.tsx";
 import { Diagram } from "./diagram.tsx";
 import { flush } from "./kept.ts";
-import { accentInk, type Press, size, steady, type Theme, thin, type } from "./look.ts";
+import { cardColor, accentInk, type Press, size, steady, type Theme, thin, type } from "./look.ts";
 import { canPeek, Peek } from "./peek.tsx";
 import { SentAfter } from "./sent.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
@@ -476,7 +476,7 @@ function Note({
           borderRadius: 8,
           borderWidth: 1,
           borderColor: colors.border,
-          backgroundColor: colors.surface1,
+          backgroundColor: cardColor(theme),
           paddingLeft: 12,
           paddingRight: 4,
           paddingVertical: 4,
@@ -538,11 +538,12 @@ function Field({ theme, compact, words, about, off, change, close }: FieldProps)
   return (
     <View style={{ paddingTop: 8 }}>
       <View
+        testID="uraeda-field"
         style={{
           borderRadius: 8,
           borderWidth: 1,
           borderColor: accentInk(theme),
-          backgroundColor: colors.surface1,
+          backgroundColor: cardColor(theme),
         }}
       >
         {about ? (

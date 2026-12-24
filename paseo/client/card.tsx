@@ -5,7 +5,7 @@ import { type Kind, type Progress, readProgress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { Dot } from "./dot.tsx";
 import { KIND, kindOf, over } from "./kinds.ts";
-import { accentInk, dotColor, inkColor, type Theme, thin, type } from "./look.ts";
+import { cardColor, accentInk, dotColor, inkColor, type Theme, thin, type } from "./look.ts";
 import { PartBar } from "./parts.tsx";
 import { Severity } from "./severity.tsx";
 import { linesOf, runs, stateOf, WORDS } from "./state.ts";
@@ -46,7 +46,7 @@ export function SessionCard({
         borderRadius: 14,
         borderWidth: 1,
         borderColor: state === "quiet" ? colors.border : thin(dotColor(theme, state), 0.35),
-        backgroundColor: state === "quiet" ? colors.surface1 : thin(dotColor(theme, state), 0.08),
+        backgroundColor: state === "quiet" ? cardColor(theme) : thin(dotColor(theme, state), 0.08),
       }}
     >
       <Facts kind={kindOf(agent.metadata)} place={place} theme={theme} />

@@ -12,7 +12,7 @@ import { Image, Pressable, Text, View } from "react-native";
 import { findIcons, type MainState, pullMain, readMain, setIcon } from "../shared/project.ts";
 import { Button } from "./controls.tsx";
 import { Heading } from "./heading.tsx";
-import { accentInk, inkColor, type Press, type Theme, type } from "./look.ts";
+import { cardColor, accentInk, inkColor, pageColor, type Press, type Theme, type } from "./look.ts";
 import { Smooth } from "./smooth.tsx";
 import { choosePicture, picksPictures, squared } from "./web.ts";
 
@@ -29,7 +29,7 @@ export function ProjectPage({ params, theme, layout: { compact } }: PluginScreen
   if (!project) return null;
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: theme.colors.surface0 }}
+      style={{ flex: 1, backgroundColor: pageColor(theme) }}
       contentContainerStyle={{ padding: pad, paddingBottom: pad * 2, alignItems: "center" }}
     >
       <View style={{ width: "100%", maxWidth: 720, gap: 30 }}>
@@ -219,7 +219,7 @@ function MainPart({ project, theme, compact }: Props) {
             borderRadius: 12,
             borderWidth: 1,
             borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface1,
+            backgroundColor: cardColor(theme),
           }}
         >
           <Stands behind={behind} asks={busy === "asks"} unreached={unreached} theme={theme} />

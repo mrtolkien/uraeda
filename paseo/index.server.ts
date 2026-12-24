@@ -13,6 +13,7 @@ import { holdPaseo, type Paseo } from "./server/store.ts";
 import { showComments } from "./server/sent.ts";
 import { recordSubagents } from "./server/subagents.ts";
 import { recordTurns } from "./server/turn.ts";
+import { answerWalls } from "./server/wallpaper.ts";
 import { comments } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
 import { projectOrder } from "./shared/order.ts";
@@ -30,6 +31,7 @@ export default function contribute(server: PluginServerContext) {
   answerReports(server);
   answerFiles(server);
   answerProjects(server);
+  answerWalls(server);
   server.registerSettings(projectOrder);
   server.handle(hello, async (_input, { paseo }) => {
     holdPaseo(paseo);

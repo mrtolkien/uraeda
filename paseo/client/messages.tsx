@@ -17,7 +17,16 @@ import { findCard, useEnd, useFound } from "./find-card.ts";
 import { Heading } from "./heading.tsx";
 import { InView } from "./comments.ts";
 import { type Entry, useInbox } from "./inbox.ts";
-import { accentInk, dotColor, inkColor, type Press, thin, type Theme, type } from "./look.ts";
+import {
+  cardColor,
+  accentInk,
+  dotColor,
+  inkColor,
+  type Press,
+  thin,
+  type Theme,
+  type,
+} from "./look.ts";
 import { Marks } from "./marks.tsx";
 import { Card, QuestionBody } from "./question.tsx";
 import { Paragraphs } from "./reply.tsx";
@@ -535,7 +544,7 @@ function WaitingCard({ entry, open, turn, read, archive, leads, ...props }: Wait
         borderRadius: 10,
         borderWidth: 1,
         borderColor: state === "quiet" ? colors.border : thin(dotColor(theme, state), 0.5),
-        backgroundColor: state === "quiet" ? colors.surface1 : thin(dotColor(theme, state), 0.06),
+        backgroundColor: state === "quiet" ? cardColor(theme) : thin(dotColor(theme, state), 0.06),
         overflow: "hidden",
       }}
     >

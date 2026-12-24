@@ -7,7 +7,18 @@ import { Button, Growing, hideKeyboard } from "./controls.tsx";
 import { type Entry, useAnswer } from "./inbox.ts";
 import { Heading } from "./heading.tsx";
 import { flush } from "./kept.ts";
-import { accentInk, dotColor, inkColor, MONO, type Press, type Theme, thin, type } from "./look.ts";
+import {
+  cardColor,
+  accentInk,
+  dotColor,
+  inkColor,
+  MONO,
+  type Press,
+  type Theme,
+  thin,
+  type,
+  wellColor,
+} from "./look.ts";
 import { Marks } from "./marks.tsx";
 import { Paragraphs } from "./reply.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
@@ -149,11 +160,12 @@ function AnswerBox({
   const placeholder = picked ? "Add something to it" : "Or answer in your words";
   return (
     <View
+      testID="uraeda-field"
       style={{
         borderRadius: 8,
         borderWidth: 1,
         borderColor: colors.border,
-        backgroundColor: colors.surface0,
+        backgroundColor: wellColor(theme),
       }}
     >
       {open ? (
@@ -252,7 +264,7 @@ function Option({
           ? thin(accentInk(theme), 0.1)
           : hovered
             ? thin(colors.foreground, 0.04)
-            : colors.surface0,
+            : wellColor(theme),
       })}
     >
       <View style={{ flexDirection: "row", gap: 10 }}>
@@ -374,7 +386,7 @@ export function Card({
         borderRadius: 10,
         borderWidth: 1,
         borderColor: state === "quiet" ? theme.colors.border : thin(dotColor(theme, state), 0.5),
-        backgroundColor: theme.colors.surface1,
+        backgroundColor: cardColor(theme),
         padding: 16,
       }}
     >

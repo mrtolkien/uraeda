@@ -9,7 +9,7 @@ import { Button } from "./controls.tsx";
 import { Dot } from "./dot.tsx";
 import { allOver, KIND } from "./kinds.ts";
 import { SideButton } from "./lines.tsx";
-import { dotColor, inkColor, MONO, size, thin } from "./look.ts";
+import { accentInk, dotColor, glowOf, inkColor, MONO, size, thin } from "./look.ts";
 import { PartLights } from "./parts.tsx";
 import { Severity } from "./severity.tsx";
 import { Smooth } from "./smooth.tsx";
@@ -61,6 +61,16 @@ const BOX = {
   padding: 8,
   paddingLeft: 6,
   borderRadius: 8,
+} as const;
+
+/** On the row that is open. Our themes light it. */
+const BAR = {
+  position: "absolute",
+  left: 0,
+  top: 9,
+  bottom: 9,
+  width: 3,
+  borderRadius: 2,
 } as const;
 
 /** As long as a computer waits for the second press of a double click. */
@@ -116,6 +126,7 @@ export function Row({
     >
       <Pressable
         accessibilityRole="button"
+        testID={state === "needs" && !active ? "uraeda-row-needs" : undefined}
         accessibilityLabel={`${title}. ${WORDS[state]}${now ? `: ${now}` : ""}`}
         aria-selected={active}
         onPress={press}
@@ -125,6 +136,9 @@ export function Row({
           backgroundColor: thin(colors.foreground, active ? 0.09 : over ? 0.05 : 0),
         }}
       >
+        {active ? (
+          <View testID="uraeda-bar" style={{ ...BAR, backgroundColor: accentInk(view.theme) }} />
+        ) : null}
         <View style={{ paddingTop: 2, alignItems: "center", gap: 3 }}>
           <Dot state={state} theme={view.theme} glows={glows} />
           {kind ? (
@@ -390,6 +404,7 @@ function Track({
             flex: 1,
             height: 2,
             borderRadius: 1,
+            ...(live && index < filled ? glowOf(view.theme, ink, 5) : null),
             backgroundColor:
               index < filled
                 ? ink

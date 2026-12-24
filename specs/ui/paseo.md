@@ -42,8 +42,38 @@ steps of the work do not: the sidebar and the overview show those.
 | Working                     | blue   | nothing                   |
 | Quiet                       | grey   | nothing                   |
 
-The theme is Catppuccin, Mocha in the dark and Latte in the light: "Ok with Catpuccin as the main
-theme." On another theme, the state colours stay Catppuccin's.
+On a theme that is not the plugin's, the state colours are Catppuccin's.
+
+## The themes are glass over a wallpaper
+
+> "I want it to look super cool while being extremely readable!"
+
+> "Could any of those have a wallpaper? Or can we add our own wallpaper? And draw everything in
+> glass panes above it?"
+
+Catppuccin came first, Mocha in the dark and Latte in the light: "Ok with Catpuccin as the main
+theme." Three more go further: Neon, Ember, and Riso. Each one has its own wallpaper, glass, light,
+and letters for titles.
+
+- **One wallpaper lies behind the whole window.** It shows sharp between the panes and on the empty
+  page, where nothing is read, and it never moves. On a narrow window a pane takes the whole width.
+- **Everything is a pane of glass over it.** The glass is a small blurred copy of the wallpaper
+  under a tint, laid where the wallpaper is. Nothing is blurred as the page is drawn, so a scroll
+  costs what it costs under Paseo's own themes.
+- **Every word can be read on the glass**, at a contrast of 4.5 or more, and of 7 for the main text.
+  The tint starts thin, and thickens until the brightest and the darkest place of the wallpaper
+  pass. `paseo/tests/skin.test.ts` counts it, for the user's own picture too.
+- **What floats over text is solid.** A card is see-through only where nothing scrolls under it: the
+  pills over the message box, a list, or a search bar would show the words that pass below.
+- **The light says where the keys go.** Two colours go around the field that has the keyboard, or
+  the pane of a terminal, and mark the open session. They come and go, and never move by themselves.
+- **Titles take the theme's letters.** What is read keeps the font of Paseo.
+- **A state keeps its colour in every theme**: its orange, red, green, or blue is tuned to the
+  glass, and is never the accent.
+
+Paseo gives a theme fourteen flat colours. The rest is one sheet of styles (`paseo/client/skin.ts`),
+which does nothing under any other theme. `paseo/wallpapers.py` renders the wallpapers in Blender,
+without a window. Paseo's app on a phone has no page, and shows the flat colours.
 
 ## Movement asks for attention
 

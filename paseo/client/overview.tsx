@@ -16,7 +16,7 @@ import { Heading } from "./heading.tsx";
 import { useInbox } from "./inbox.ts";
 import { allOver, KIND, kindOf, over, partsTitle } from "./kinds.ts";
 import { Library } from "./library.tsx";
-import { dotColor, type Theme, thin, type } from "./look.ts";
+import { cardColor, dotColor, pageColor, type Theme, thin, type } from "./look.ts";
 import { Marks } from "./marks.tsx";
 import { InboxPart } from "./messages.tsx";
 import { PartBoard } from "./parts.tsx";
@@ -92,7 +92,7 @@ export function Overview({
     ) : null;
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: theme.colors.surface0 }}
+      style={{ flex: 1, backgroundColor: pageColor(theme) }}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       contentContainerStyle={{ padding: pad, paddingBottom: pad * 2, alignItems: "center" }}
     >
@@ -145,7 +145,7 @@ function TasksCard({
         borderRadius: 12,
         borderWidth: 1,
         borderColor: theme.colors.border,
-        backgroundColor: theme.colors.surface1,
+        backgroundColor: cardColor(theme),
       }}
     >
       <Tasks tasks={tasks} done={done} theme={theme} />

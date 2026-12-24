@@ -7,6 +7,7 @@ import type { Progress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { lasted } from "./kinds.ts";
 import {
+  cardColor,
   accentInk,
   dotColor,
   inkColor,
@@ -253,7 +254,7 @@ function Flat({ steps, progress, state, opened, press, shared }: Views) {
             borderRadius: 12,
             borderWidth: 1,
             borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface1,
+            backgroundColor: cardColor(theme),
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -340,7 +341,7 @@ function Card({
           ? thin(color, 0.08)
           : mark === "next"
             ? "transparent"
-            : colors.surface1,
+            : cardColor(theme),
       }}
     >
       <Pressable
@@ -850,7 +851,7 @@ function TallStep({
                 borderRadius: 12,
                 borderWidth: 1,
                 borderColor: state === "quiet" ? colors.border : thin(color, 0.45),
-                backgroundColor: state === "quiet" ? colors.surface1 : thin(color, 0.08),
+                backgroundColor: state === "quiet" ? cardColor(theme) : thin(color, 0.08),
               }}
             >
               {head}
@@ -1009,7 +1010,7 @@ function Alone({ step, shared }: { step: Step; shared: Shared }) {
         borderRadius: 12,
         borderWidth: 1,
         borderColor: colors.border,
-        backgroundColor: colors.surface1,
+        backgroundColor: cardColor(shared.theme),
       }}
     >
       <Body step={step} shared={shared} />
