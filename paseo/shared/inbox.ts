@@ -125,10 +125,15 @@ export function withDraft(read: Read, id: string, draft: Draft | null): Read {
   return { ...read, drafts: draft ? { ...others, [id]: draft } : others };
 }
 
-export const withAnswer = (read: Read, id: string, answer: string, at: string): Read => ({
-  ...withDraft(withSeen(read, [id]), id, null),
-  answers: { ...read.answers, [id]: { answer, at } },
-});
+/** The answer left with a message, or came back with one that failed: the question then waits again. */
+export function withAnswer(read: Read, id: string, answer: string | null, at: string): Read {
+  const { [id]: _, ...others } = read.answers;
+  if (answer === null) return { ...read, answers: others };
+  return {
+    ...withDraft(withSeen(read, [id]), id, null),
+    answers: { ...others, [id]: { answer, at } },
+  };
+}
 
 export const keptRead = {
   name: READ,

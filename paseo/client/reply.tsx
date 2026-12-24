@@ -32,7 +32,7 @@ import {
   sendWith,
   useChoice,
 } from "./choice.ts";
-import { InView, keyOf, type Place, place, useComments } from "./comments.ts";
+import { InView, keyOf, nounOf, type Place, place, useComments } from "./comments.ts";
 import { Button, commentKeys, Growing, hideKeyboard, IconButton } from "./controls.tsx";
 import { Diagram } from "./diagram.tsx";
 import { flush } from "./kept.ts";
@@ -472,14 +472,15 @@ function About({ passage, theme }: { passage: string; theme: Theme }) {
   );
 }
 
-function Note({
+/** What goes with the next message, or went, where it was written. */
+export function Note({
   comment,
   about,
   theme,
   edit,
   remove,
 }: {
-  comment: Comment;
+  comment: Pick<Comment, "text" | "sentAt" | "question">;
   about: string | null;
   theme: Theme;
   edit(): void;
@@ -487,6 +488,7 @@ function Note({
 }) {
   const { colors } = theme;
   const sent = comment.sentAt !== null;
+  const noun = nounOf(comment);
   const { small, base } = size(theme);
   return (
     <View style={{ paddingTop: 8 }}>
@@ -512,8 +514,13 @@ function Note({
           </Text>
           {sent ? null : (
             <>
-              <IconButton icon="Pencil" label="Change the comment" theme={theme} onPress={edit} />
-              <IconButton icon="Trash2" label="Delete the comment" theme={theme} onPress={remove} />
+              <IconButton icon="Pencil" label={`Change the ${noun}`} theme={theme} onPress={edit} />
+              <IconButton
+                icon="Trash2"
+                label={`Delete the ${noun}`}
+                theme={theme}
+                onPress={remove}
+              />
             </>
           )}
         </View>

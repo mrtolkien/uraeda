@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import type { z } from "zod";
 import type { askInput, messageInput } from "../shared/inbox.ts";
+import { inOneLine } from "./answers.ts";
 import { plain } from "./blocks.ts";
 import { useBreath } from "./breath.ts";
 import { Button, IconButton } from "./controls.tsx";
@@ -32,8 +33,8 @@ import { Card, QuestionBody } from "./question.tsx";
 import { Paragraphs } from "./reply.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
-import { age } from "./state.ts";
-import { bringInView, holdTop } from "./web.ts";
+import { age, NOT_SENT } from "./state.ts";
+import { bringInView, followsPage, holdTop } from "./web.ts";
 
 /** What the agent said to the user while it went on working, where it said it. */
 export function MessageCard({
@@ -95,16 +96,17 @@ export function QuestionCard({
     (one) => one.item.kind === "question" && one.item.question === item.data.question,
   );
   const atTheEnd = useTurnOver(agentId) && entry?.waits;
+  const light = entry ? lightOf(entry) : "quiet";
   const { card, ring } = useFound(agentId, atTheEnd ? null : (entry?.item.id ?? null));
   return (
     <View ref={card} style={{ marginVertical: 8 }}>
-      <Card state={entry?.waits ? "needs" : "quiet"} theme={theme}>
+      <Card state={light} theme={theme}>
         <View style={{ gap: 18 }}>
           <Head
             theme={theme}
-            kind={entry?.waits ? "Needs you" : "Question"}
+            kind={entry ? kindOf(entry) : "Question"}
             icon="CircleHelp"
-            state={entry?.waits ? "needs" : "quiet"}
+            state={light}
             title={item.data.question}
             at={entry?.item.at ?? new Date(timestamp).toISOString()}
           />
@@ -229,7 +231,7 @@ export function Head({
 /** The session's inbox, above the message box: lit while something in it waits. */
 export function InboxPill({ agentId, theme, openPopover }: PluginComposerPillItemProps) {
   const { inbox } = useInbox(agentId);
-  const waiting = inbox.filter((entry) => rankOf(entry) === "needs").length;
+  const waiting = inbox.filter((entry) => rankOf(entry) === "needs" && !entry.placed).length;
   const fresh = inbox.filter((entry) => rankOf(entry) === "ready").length;
   const light = useBreath(waiting + fresh > 0);
   if (!inbox.length) return null;
@@ -325,14 +327,17 @@ const SHEET_LEAVES = 350;
 const rankOf = (entry: Entry): Rank =>
   entry.waits ? "needs" : entry.seen || entry.item.kind === "question" ? "quiet" : "ready";
 const titleOf = ({ item }: Entry) => (item.kind === "question" ? item.question : item.about);
-const kindOf = ({ waits, item }: Entry) =>
-  waits ? "Needs you" : item.kind === "question" ? "Question" : "For you";
+const kindOf = ({ waits, placed, item }: Entry) =>
+  waits ? (placed ? NOT_SENT : "Needs you") : item.kind === "question" ? "Question" : "For you";
 const iconOf = ({ item }: Entry) => (item.kind === "question" ? "CircleHelp" : "MessageCircle");
 /** A question comes before what is only to read, and then the newest. */
 const byNeed = (inbox: readonly Entry[]) =>
   inbox
     .toReversed()
     .sort((a, b) => Number(b.item.kind === "question") - Number(a.item.kind === "question"));
+
+/** Its colour: an answer in the message box leaves the question no more to ask. */
+const lightOf = (entry: Entry): Rank => (entry.placed ? "quiet" : rankOf(entry));
 
 interface EntriesProps {
   agentId: string;
@@ -346,18 +351,12 @@ function Body({
   begun,
   view,
   ...rest
-}: EntriesProps & Pick<EntryProps, "entry" | "view"> & { answered?(): void; begun?(): void }) {
+}: EntriesProps & Pick<EntryProps, "entry" | "view"> & Pick<WaitingProps, "begun" | "answered">) {
   const { item } = entry;
   return (
     <InView.Provider value={view}>
       {item.kind === "question" ? (
-        <QuestionBody
-          asked={item}
-          entry={entry}
-          {...rest}
-          {...(answered ? { answered } : {})}
-          {...(begun ? { begun } : {})}
-        />
+        <QuestionBody asked={item} entry={entry} begun={begun} answered={answered} {...rest} />
       ) : (
         <Paragraphs text={item.message} ready {...rest} />
       )}
@@ -534,18 +533,28 @@ interface EntryProps extends EntriesProps {
 
 interface WaitingProps extends EntryProps {
   /** A press leads to the chat, and opens nothing here. */
-  leads?: boolean;
+  leads?: boolean | undefined;
   /** Once the user picks or writes something of an answer. */
-  begun?(): void;
+  begun?: (() => void) | undefined;
+  /** Once the answer is in the message box. */
+  answered?: (() => void) | undefined;
   read(): void;
 }
 
-function WaitingCard({ entry, open, turn, begun, read, archive, leads, ...props }: WaitingProps) {
+function WaitingCard({
+  entry,
+  open,
+  turn,
+  begun,
+  answered,
+  read,
+  archive,
+  leads,
+  ...props
+}: WaitingProps) {
   const { theme } = props;
   const { colors } = theme;
-  const look = type(theme);
-  const state = rankOf(entry);
-  const { item } = entry;
+  const state = lightOf(entry);
   const card = useRef<View>(null);
   const quick = !open && !entry.waits;
   return (
@@ -559,47 +568,18 @@ function WaitingCard({ entry, open, turn, begun, read, archive, leads, ...props 
         overflow: "hidden",
       }}
     >
-      <Pressable
-        accessibilityRole="button"
-        aria-expanded={leads ? undefined : open}
-        accessibilityLabel={`${kindOf(entry)}: ${titleOf(entry)}`}
-        onPress={() => {
+      <CardHead
+        entry={entry}
+        open={open}
+        leads={leads}
+        quick={quick}
+        theme={theme}
+        compact={props.compact}
+        press={() => {
           if (!open && !leads) holdTop(card.current);
           turn();
         }}
-        style={({ hovered }: Press) => ({
-          gap: 4,
-          padding: 14,
-          backgroundColor: hovered && !open ? thin(colors.foreground, 0.04) : "transparent",
-        })}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Eyebrow
-            theme={theme}
-            kind={kindOf(entry)}
-            icon={iconOf(entry)}
-            state={state}
-            at={item.at}
-          />
-          {/* The room of the two buttons, which stand above the press of the card. */}
-          {quick ? <View style={{ width: props.compact ? 68 : 58 }} /> : null}
-          {leads ? null : (
-            <Icon
-              name={open ? "ChevronDown" : "ChevronRight"}
-              size={15}
-              color={colors.foregroundMuted}
-            />
-          )}
-        </View>
-        <Text style={open ? look.title : look.h3}>
-          <Marks text={titleOf(entry)} theme={theme} />
-        </Text>
-        {open ? null : (
-          <Text numberOfLines={2} style={look.quiet}>
-            {plain(item.kind === "question" ? item.why : item.message)}
-          </Text>
-        )}
-      </Pressable>
+      />
       {quick ? (
         <QuickActs
           title={titleOf(entry)}
@@ -613,7 +593,7 @@ function WaitingCard({ entry, open, turn, begun, read, archive, leads, ...props 
       <Smooth>
         {open ? (
           <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 14 }}>
-            <Body entry={entry} {...props} {...(begun ? { begun } : {})} />
+            <Body entry={entry} begun={begun} answered={answered} {...props} />
           </View>
         ) : null}
       </Smooth>
@@ -634,6 +614,67 @@ function WaitingCard({ entry, open, turn, begun, read, archive, leads, ...props 
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** What a card is and its title: a press opens it, or shuts it. */
+function CardHead({
+  entry,
+  open,
+  leads,
+  quick,
+  theme,
+  compact,
+  press,
+}: Pick<WaitingProps, "entry" | "open" | "leads" | "theme" | "compact"> & {
+  /** Two buttons stand above it. */
+  quick: boolean;
+  press(): void;
+}) {
+  const { colors } = theme;
+  const look = type(theme);
+  const { item } = entry;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      aria-expanded={leads ? undefined : open}
+      accessibilityLabel={`${kindOf(entry)}: ${titleOf(entry)}`}
+      onPress={press}
+      style={({ hovered }: Press) => ({
+        gap: 4,
+        padding: 14,
+        backgroundColor: hovered && !open ? thin(colors.foreground, 0.04) : "transparent",
+      })}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Eyebrow
+          theme={theme}
+          kind={kindOf(entry)}
+          icon={iconOf(entry)}
+          state={lightOf(entry)}
+          at={item.at}
+        />
+        {/* The room of the two buttons, which stand above the press of the card. */}
+        {quick ? <View style={{ width: compact ? 68 : 58 }} /> : null}
+        {leads ? null : (
+          <Icon
+            name={open ? "ChevronDown" : "ChevronRight"}
+            size={15}
+            color={colors.foregroundMuted}
+          />
+        )}
+      </View>
+      <Text style={open ? look.title : look.h3}>
+        <Marks text={titleOf(entry)} theme={theme} />
+      </Text>
+      {open ? null : (
+        <Text numberOfLines={2} style={look.quiet}>
+          {entry.placed
+            ? inOneLine(entry.placed)
+            : plain(item.kind === "question" ? item.why : item.message)}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 
@@ -747,7 +788,9 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
   const [found, setFound] = useState<{ id: string } | null>(null);
   const cards = useRef(new Map<string, View>());
   useEnd(agentId, (id) => {
-    if (sheets) return setReading(id);
+    const entry = inbox.find(({ item }) => item.id === id);
+    const there = followsPage && cards.current.has(id) && entry && isOpen(entry);
+    if (sheets && !there) return setReading(id);
     put(id, "card");
     setFound({ id });
   });
@@ -787,6 +830,8 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
                   open={isOpen(entry)}
                   turn={() => press(entry)}
                   begun={() => put(id, "card")}
+                  // It stays open as long as it waits here, and leaves with the next message.
+                  answered={() => put(id, "row")}
                   read={() => leave(id, () => void markSeen([id]))}
                   archive={() => leave(id, () => void archive([id], true))}
                   view="waiting"
