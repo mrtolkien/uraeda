@@ -1,4 +1,4 @@
-import { CHIP, COMPOSER, LINE, type PageEvent, type PageNode, page, TRAY } from "./web.ts";
+import { CHIP, COMPOSER, FOLDED, LINE, type PageEvent, type PageNode, page, TRAY } from "./web.ts";
 
 /** The message box of the chat that a view belongs to: the closest one on the page. */
 export function boxOf(view: unknown): PageNode | null {
@@ -52,7 +52,6 @@ export function pressSend(until = Date.now() + DRAWN) {
 export const OURS = "\u2063";
 /** All the chips of a page have it: Paseo then names it once when it folds them, "9 attachments, Comment". */
 export const NAME = `Comment${OURS}`;
-const FOLDED = '[data-testid="attachment-summary"]';
 const ONLY_OURS = new RegExp(`^[^,]+, ${NAME}$`);
 const REDUNDANT = "data-uraeda-comments";
 /** Folded chips that are not all comments, or that nothing has looked at yet. */

@@ -1,6 +1,10 @@
 /** Names a picture of a message by its place among them, for the user and the agent alike. */
 export const imageMark = (place: number) => `[Image ${place}]`;
 
+/** How many pictures a folded line has. Paseo names them first: "4 attachments, 3 images, Comment". */
+export const picturesFolded = (name: string) =>
+  Number(/\d+/.exec(name.split(", ")[1] ?? "")?.[0] ?? 0);
+
 /** What a paste writes at the cursor: `had` pictures are above the words already. */
 export function marksFor(had: number, many: number, before: string): string {
   const marks = Array.from({ length: many }, (_, index) => imageMark(had + index + 1)).join(" ");

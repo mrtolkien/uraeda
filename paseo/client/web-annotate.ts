@@ -11,7 +11,7 @@ import {
   sizesFor,
   wordsWith,
 } from "./marks-drawn.ts";
-import { BOX, COMPOSER, type PageNode, page } from "./web.ts";
+import { BOX, COMPOSER, FOLDED, type PageNode, page } from "./web.ts";
 import { onlyComments, pressSend } from "./web-dock.ts";
 
 /** What this file uses of the page beside what `web.ts` does. */
@@ -90,7 +90,6 @@ const LIGHTBOX = '[data-testid="attachment-lightbox"]';
 const FILE = '[data-testid="image-file-preview"]';
 const CLOSE = '[data-testid="attachment-lightbox-close"]';
 const CHIP = '[data-testid="composer-image-attachment-pill"]';
-const FOLDED = '[data-testid="attachment-summary"]';
 const LIST = '[data-testid="attachment-list"]';
 const POPOVER = '[data-testid="combobox-desktop-container"]';
 const LIST_CLOSE =

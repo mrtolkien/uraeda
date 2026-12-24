@@ -1,6 +1,6 @@
 import { createElement, type ReactNode, useId } from "react";
 import { Platform } from "react-native";
-import { imageMark, marksFor, withoutImage } from "./image-marks.ts";
+import { imageMark, marksFor, picturesFolded, withoutImage } from "./image-marks.ts";
 
 /** The parts of the page this file uses: the app's code is typed without the DOM. */
 export interface Box {
@@ -185,6 +185,7 @@ export const BOX = "textarea[data-composer-input]";
 export const COMPOSER = '[data-testid="message-input-root"]';
 export const LINE = '[data-testid="attachment-line"]';
 const IMAGE = '[data-testid="composer-image-attachment-pill"]';
+export const FOLDED = '[data-testid="attachment-summary"]';
 /** How long Paseo takes at most to show a pasted picture above the words. */
 const SHOWN = 5000;
 
@@ -198,7 +199,15 @@ export function nameImages() {
   const named = new WeakMap<PageNode, { many: number; at: number }>();
   const imagesIn = (node: PageNode | null | undefined) =>
     Array.from(node?.querySelectorAll(IMAGE) ?? []);
-  const lineOf = (composer: PageNode | null) => composer?.querySelectorAll(LINE)[0];
+  /** Paseo folds what does not fit in the line, which then shows a small copy of the first pictures. */
+  const countIn = (composer: PageNode | null) => {
+    const line = composer?.querySelectorAll(LINE)[0];
+    const folded = line?.querySelectorAll(FOLDED)[0];
+    if (!folded) return imagesIn(line).length;
+    return folded.querySelectorAll("img").length
+      ? picturesFolded(folded.getAttribute("aria-label") ?? "")
+      : 0;
+  };
   // As if it were typed: Paseo sees it, and the user can undo it.
   const write = (words: string) =>
     document.execCommand(words ? "insertText" : "delete", false, words);
@@ -216,7 +225,7 @@ export function nameImages() {
       last && Date.now() - last.at < SHOWN && box.value.includes(imageMark(last.many))
         ? last.many
         : 0;
-    const had = Math.max(imagesIn(lineOf(box.closest(COMPOSER))).length, coming);
+    const had = Math.max(countIn(box.closest(COMPOSER)), coming);
     write(marksFor(had, many, box.value.slice(0, box.selectionStart)));
     named.set(box, { many: had + many, at: Date.now() });
   };
@@ -232,8 +241,7 @@ export function nameImages() {
     const composer =
       chip.closest(COMPOSER) ??
       Array.from(document.querySelectorAll(COMPOSER)).find(
-        (one) =>
-          one.getBoundingClientRect().width > 0 && imagesIn(lineOf(one)).length === around.length,
+        (one) => one.getBoundingClientRect().width > 0 && countIn(one) === around.length,
       );
     const box = composer?.querySelectorAll(BOX)[0] as TextBox | undefined;
     if (!box || !place) return;
