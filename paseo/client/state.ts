@@ -32,14 +32,18 @@ export interface Around {
   since: string | null;
 }
 
-export const runs = (agent: PluginAgentSnapshot) =>
-  agent.status === "running" || agent.status === "initializing" || agent.backgroundWork.count > 0;
+/**
+ * Its turn runs. A command that it left running does not count: Paseo gives their number alone, so
+ * a server, which never ends, looks the same as a build, and would hide a session that is done.
+ */
+export const runs = ({ status }: PluginAgentSnapshot) =>
+  status === "running" || status === "initializing";
 
 /** The plugin saw its question for a permission, and no answer to it. */
 export const asksHere = (agent: PluginAgentSnapshot) =>
   agent.status === "running" && Boolean(readTurn(agent.metadata)?.asks?.length);
 
-/** One rule for every surface; the first that holds wins. A long command is never "needs you". */
+/** One rule for every surface; the first that holds wins. */
 export function stateOf(agent: PluginAgentSnapshot, asks: boolean): State {
   if (asks && agent.status === "running") return "needs";
   if (agent.status === "error" || agent.attentionReason === "error") return "failed";

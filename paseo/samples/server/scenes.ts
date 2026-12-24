@@ -21,6 +21,8 @@ export interface Scene {
   ))[];
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
+  /** Something of it still runs after its turn, as a preview's server does. */
+  leftRunning?: boolean;
   /** The human was done with it so many hours ago. */
   settledHoursAgo?: number;
   subagents?: {
@@ -558,6 +560,23 @@ The server only passes the changes on. If it is away, both devices keep theirs a
       kind: "change",
       title: "Search recipes by ingredients",
       now: "Ready to try, with 240 recipes",
+    },
+  },
+  {
+    project: "recipes",
+    prompt: "Make a shopping list from the recipes of the week",
+    replies: [
+      "The list works, and a preview runs at http://127.0.0.1:5173 until you have looked. **Tell me if I merge it**, or what to change first.",
+    ],
+    commands: ["just run --port 5173"],
+    end: "completed",
+    leftRunning: true,
+    progress: {
+      kind: "change",
+      title: "Make a shopping list",
+      now: "Look at it in the preview",
+      tasks: ["Add up the ingredients", "Draw the list", "Merge it"],
+      done: 2,
     },
   },
   {

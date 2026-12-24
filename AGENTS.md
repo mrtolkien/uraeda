@@ -116,7 +116,7 @@ a path from the repository root (`/src/...`). Humans may also write wikilinks (`
   `--port 0` takes a free port, and `--folder DIR` puts it elsewhere. Every page is reviewed on it,
   at a desk's width and a phone's. Stop a sandbox you started by its process id.
 - **To review a change to the plugin, run `nix develop -c just paseo-sandbox`**: a Paseo of its own
-  at http://127.0.0.1:4430, with the plugin of the checkout and 22 made-up sessions, one for each
+  at http://127.0.0.1:4430, with the plugin of the checkout and 23 made-up sessions, one for each
   state and kind. `--port 0` and `--folder DIR` start another beside it, and
   `paseo --home .sandbox-paseo/home plugin reload uraeda` takes a change. Never install a build of
   yours in the human's Paseo.

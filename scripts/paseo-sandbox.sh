@@ -98,6 +98,12 @@ trap 'kill "$daemon" 2>/dev/null; wait "$daemon" 2>/dev/null || true' EXIT
 trap 'exit 0' INT TERM
 
 ours() { paseo --home "$home" "$@"; }
+# A made-up agent starts no command. A heartbeat counts as one that still runs, and this one comes on
+# 29 February alone.
+keep_running() {
+  PASEO_AGENT_ID=$1 ours heartbeat create --cron "0 0 29 2 *" "Still there?" \
+    </dev/null >>"$folder/sessions.log" 2>&1 || echo "paseo-sandbox: nothing left running in $1" >&2
+}
 for _ in $(seq 60); do
   kill -0 "$daemon" 2>/dev/null || break
   [ "$(ours plugin ls 2>/dev/null | grep -c running)" != 2 ] || break
@@ -115,15 +121,16 @@ echo "The first time: allow the plugin, then pick Uraeda in Settings > Sidebar."
 echo "Its folder is $folder. The sessions come one after the other; Ctrl+C stops it."
 node -e '
   import(process.argv[1]).then(({ SCENES }) => {
-    for (const { project, branch = "", prompt } of SCENES.toReversed())
-      console.log([project, branch, prompt].join("|"));
+    for (const { project, branch = "", leftRunning = "", prompt } of SCENES.toReversed())
+      console.log([project, branch, leftRunning, prompt].join("|"));
   });' "$root/paseo/samples/server/scenes.ts" |
-  while IFS="|" read -r project branch prompt; do
+  while IFS="|" read -r project branch left prompt; do
     where=(--new-workspace local)
     [ -z "$branch" ] || where=(--new-workspace worktree --worktree-mode checkout-branch --branch "$branch")
-    (cd "$folder/projects/$project" &&
+    session=$(cd "$folder/projects/$project" &&
       ours run --no-wait -q "${where[@]}" --provider stage --label "stage=$prompt" "$prompt" \
-        </dev/null >>"$folder/sessions.log" 2>&1) || echo "paseo-sandbox: no session for: $prompt" >&2
+        </dev/null 2>>"$folder/sessions.log") || echo "paseo-sandbox: no session for: $prompt" >&2
+    [ -z "$left" ] || [ -z "$session" ] || keep_running "$session"
   done
 echo "All the sessions are there."
 wait "$daemon"

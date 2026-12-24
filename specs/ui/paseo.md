@@ -42,6 +42,12 @@ steps of the work do not: the sidebar and the overview show those.
 | Working                     | blue   | nothing                   |
 | Quiet                       | grey   | nothing                   |
 
+Only a turn that runs is work. A session that ended its turn is ready, or needs an answer, whatever
+it left running: "your background task shows you as "working" in my views, I never saw you wanted
+me". Paseo gives only the number of those commands, so a preview's server, which never ends, looks
+the same as a build that the session waits for. Both are shown: a look too many costs less than a
+session that is hidden.
+
 On a theme that is not the plugin's, the state colours are Catppuccin's.
 
 ## The themes are glass over a wallpaper
