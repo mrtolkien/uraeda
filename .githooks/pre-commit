@@ -32,7 +32,7 @@ if ! command -v oxfmt >/dev/null || ! command -v rustfmt >/dev/null; then
   fi
   # A path the store has collected since is looked up again.
   if ! PATH="$tools" command -v rustfmt >/dev/null || ! PATH="$tools" command -v oxfmt >/dev/null; then
-    tools=$(nix develop -c bash -c 'dirname "$(command -v rustfmt)"; dirname "$(command -v oxfmt)"' 2>/dev/null | paste -sd:)
+    tools=$(nix develop -c bash -c 'dirname "$(command -v rustfmt)"; dirname "$(command -v oxfmt)"' 2>/dev/null | paste -sd: -)
     printf '%s\n%s\n' "$pins" "$tools" >"$cache"
   fi
   export PATH="$tools:$PATH"
