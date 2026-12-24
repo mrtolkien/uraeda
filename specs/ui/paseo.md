@@ -94,8 +94,9 @@ light, and letters for titles.
 
 Paseo gives a theme fourteen flat colours. The rest is one sheet of styles (`paseo/client/skin.ts`),
 which does nothing under any other theme. `paseo/wallpapers.py` renders the wallpapers in Blender,
-without a window, and `paseo/street.py` holds the street of Sakura, with its houses in `houses.py`
-and its food stalls in `stalls.py`. Paseo's app on a phone has no page, and shows the flat colours.
+without a window, and `paseo/street.py` holds the lane of Sakura, with its huts in `shacks.py`, its
+towers in `houses.py`, and its food stall in `stalls.py`. Paseo's app on a phone has no page, and
+shows the flat colours.
 
 ## Movement asks for attention
 
@@ -189,6 +190,11 @@ the last reply.
   "answering multiple questions" start a turn each. It stands in the message box under its question,
   the chat goes to the next question, and all the answers leave together. Until they do, the
   question is calm, and the session still needs the human.
+- **What the agent chose alone is commented on, not switched.** A list of those choices was proposed
+  with a button to change one: "Instead of "change it" it should behave like our comment system imo.
+  I can just click one and enter text, and it goes in the composer. I like the idea though." Why and
+  what else was possible are open on each card, since a press is the field's. The list calls for
+  nothing: its count over the message box is grey, and nothing lights, moves, or notifies.
 - **A press opens the field itself.** A click on a paragraph, or words dragged over, "should open
   the comment field directly ... I don't think the extra steps adds anything". It closes "if they
   click anywhere else", unless something is written in it.

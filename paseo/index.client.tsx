@@ -1,6 +1,7 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Annotator, startAnnotating } from "./client/annotate.tsx";
 import { CommentChips } from "./client/chips.tsx";
+import { DecidedPill, DecisionRow } from "./client/decisions.tsx";
 import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
 import { DraftPlace, DraftWords } from "./client/draft-items.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
@@ -24,7 +25,15 @@ import { keepDrafts, keepsDrafts } from "./client/web-drafts.ts";
 import { outsideFiles } from "./client/web-editor.ts";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
-import { ASK_TOOL, askInput, CLOSE_TOOL, MESSAGE_TOOL, messageInput } from "./shared/inbox.ts";
+import {
+  ASK_TOOL,
+  askInput,
+  CLOSE_TOOL,
+  DECIDE_TOOL,
+  decisionInput,
+  MESSAGE_TOOL,
+  messageInput,
+} from "./shared/inbox.ts";
 import { TOOL } from "./shared/progress.ts";
 
 export default function contribute(client: PluginClientContext) {
@@ -61,6 +70,7 @@ export default function contribute(client: PluginClientContext) {
   client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
   client.addComposerPillItem({ id: "progress", title: "Progress", Component: ProgressPill });
   client.addComposerPillItem({ id: "inbox", title: "Inbox", Component: InboxPill });
+  client.addComposerPillItem({ id: "decided", title: "Decided for you", Component: DecidedPill });
   client.addAttachmentSource(comments);
   client.addComposerPillItem({ id: "comments", title: "Your comment", Component: CommentChips });
   client.addAction({
@@ -188,6 +198,22 @@ function drawTimeline(client: PluginClientContext) {
     version: 1,
     schema: messageInput,
     Component: MessageCard,
+  });
+
+  client.addTimelineTransformer({
+    id: "decision",
+    query: { itemType: "tool_call" },
+    transform({ item }) {
+      if (!item.name.endsWith(DECIDE_TOOL) || item.detail.type !== "unknown") return undefined;
+      const { data } = decisionInput.safeParse(item.detail.input);
+      return data ? { items: [{ type: "plugin", kind: "decision", version: 1, data }] } : undefined;
+    },
+  });
+  client.addTimelineRenderer({
+    kind: "decision",
+    version: 1,
+    schema: decisionInput,
+    Component: DecisionRow,
   });
 
   client.addTimelineTransformer({

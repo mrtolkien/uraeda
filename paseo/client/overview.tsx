@@ -15,6 +15,7 @@ import { Canvas, fitsFlat } from "./canvas.tsx";
 import { ChatPictures } from "./chat-pictures.tsx";
 import { Heading } from "./heading.tsx";
 import { useInbox } from "./inbox.ts";
+import { DecisionsPart } from "./decisions.tsx";
 import { allOver, KIND, kindOf, over, partsTitle } from "./kinds.ts";
 import { Library } from "./library.tsx";
 import { cardColor, dotColor, pageColor, type Theme, thin, type } from "./look.ts";
@@ -137,6 +138,7 @@ export function Overview({
         ) : null}
         {report ? <MinutePart agentId={agentId} source={report} theme={theme} /> : null}
         {first || parts.length ? null : way}
+        <DecisionsPart {...props} />
         <View style={{ maxWidth: 720 }}>
           <ChatPictures {...props} />
         </View>

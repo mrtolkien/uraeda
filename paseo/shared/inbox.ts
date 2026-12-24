@@ -9,6 +9,7 @@ export const READ = "uraeda.read";
 export const MESSAGE_TOOL = "send_user_message";
 export const ASK_TOOL = "ask_user_question";
 export const CLOSE_TOOL = "close_user_question";
+export const DECIDE_TOOL = "record_decision";
 
 /** Every device reads the whole inbox at each change of it. */
 const LONGEST = 30_000;
@@ -61,6 +62,28 @@ export const closeInput = z.object({
   question: z.string().describe("The question, word for word as you asked it"),
 });
 
+export const decisionInput = z.object({
+  decision: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe(
+      "What you chose, as one short sentence: “Kept one adapter for both message boxes, not two copies.”",
+    ),
+  why: z.string().min(1).max(600).describe("Why, in one or two sentences, in plain words"),
+  instead: z
+    .array(z.string().min(1).max(200))
+    .min(1)
+    .max(4)
+    .describe("What else was possible, a few words each"),
+  replaces: z
+    .string()
+    .optional()
+    .describe(
+      "When you change a recorded one: its sentence, word for word. This one takes its place",
+    ),
+});
+
 const base = { id: z.string(), at: z.string() };
 const itemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("message"), ...base, ...messageInput.shape }),
@@ -74,6 +97,9 @@ const itemSchema = z.discriminatedUnion("kind", [
 export type Item = z.output<typeof itemSchema>;
 export type Message = Extract<Item, { kind: "message" }>;
 export type Question = Extract<Item, { kind: "question" }>;
+
+/** How many of the inbox, and of the decisions, a session keeps. */
+const KEPT = 100;
 
 const readSchema = z.object({
   /** The ids of what was opened. */
@@ -155,13 +181,42 @@ export const keptRead = {
   },
 };
 
-const KEPT = 100;
-
 /** What the inbox keeps: the last hundred, and every question that waits, however old. */
 export function kept(list: readonly Item[], waiting: ReadonlySet<string>): Item[] {
   const recent = new Set(list.slice(-KEPT).map(({ id }) => id));
   return list.filter(({ id }) => recent.has(id) || waiting.has(id));
 }
+
+/**
+ * What the agent decided without asking. It asks nothing of the human, so nothing of it is read or
+ * unread: they comment on one as on a paragraph of a reply.
+ */
+export const DECISIONS = "uraeda.decisions";
+
+const { replaces: _, ...said } = decisionInput.shape;
+const decisions = listOf(z.object({ ...base, ...said }));
+export type Decision = z.output<typeof decisions>[number];
+export const readDecisions = (metadata: Metadata): Decision[] =>
+  decisions.safeParse(metadata[DECISIONS]).data ?? [];
+
+/**
+ * The newest comes last. One that takes the place of another, or says the same again, keeps its name:
+ * the words of the human about it stay with it.
+ */
+export function withDecision(
+  list: readonly Decision[],
+  { replaces, ...input }: z.output<typeof decisionInput>,
+  stamp: { id: string; at: string },
+): { list: Decision[]; replaced: boolean } {
+  const old = list.find(({ decision }) => decision === (replaces ?? input.decision));
+  const rest = list.filter((one) => one !== old);
+  const next = { ...input, ...stamp, ...(old ? { id: old.id } : {}) };
+  return { list: [...rest, next].slice(-KEPT), replaced: old !== undefined };
+}
+
+/** What a comment on one calls it, where a comment on a reply has the reply's name. */
+export const replyOfDecision = ({ id }: { id: string }) => `decision:${id}`;
+export const isDecisionReply = (reply: string) => reply.startsWith("decision:");
 
 /** The agent takes a question back, in its own words of when it asked. */
 export const withClosed = (list: readonly Item[], question: string): Item[] =>

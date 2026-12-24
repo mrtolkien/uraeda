@@ -1,5 +1,6 @@
 import { defineAttachmentSource, defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
+import { isDecisionReply } from "./inbox.ts";
 import { listOf, type Metadata } from "./stored.ts";
 
 const noItems = defineRpc({
@@ -222,12 +223,14 @@ const tagged = ({ passage, text }: Said) =>
   `<comment>\n<quote>\n${guarded(passage)}\n</quote>\n${guarded(text)}\n</comment>`;
 
 /** What the agent reads of a comment that the message box takes along. */
-export const attached = (comment: Said) =>
-  `${
-    isAnswer(comment)
-      ? "The user answers your question, which is in the quote:"
-      : "The user comments on a part of your reply, which is in the quote:"
-  }\n\n${tagged(comment)}`;
+export const attached = (comment: Said & Partial<Pick<Comment, "reply">>) => {
+  const said = isAnswer(comment)
+    ? "answers your question"
+    : isDecisionReply(comment.reply ?? "")
+      ? "comments on a choice that you made for them"
+      : "comments on a part of your reply";
+  return `The user ${said}, which is in the quote:\n\n${tagged(comment)}`;
+};
 
 /** Whether messages that wait in Paseo's queue have all of these comments. */
 export function isQueued(items: readonly unknown[], list: readonly Comment[]): boolean {

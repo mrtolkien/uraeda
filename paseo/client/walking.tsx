@@ -26,6 +26,7 @@ export function Walk({
   theme,
   compact,
   leave,
+  otherwise,
 }: {
   agentId: string;
   /** What is open before the others are known: a picture that was pressed in the chat. */
@@ -34,6 +35,8 @@ export function Walk({
   theme: Theme;
   compact: boolean;
   leave(): void;
+  /** What to do when the one that was asked for cannot be shown, in place of saying so. */
+  otherwise?: (() => void) | undefined;
 }) {
   const jobs = useRef(new Map<number, Job>()).current;
   /** Those that are being read: a second press waits for the same one, which keeps its notes. */
@@ -61,9 +64,12 @@ export function Walk({
       // Another press came meanwhile.
       if (wanted.current === at) setShown({ job, at });
     } catch {
-      toast.error("The picture cannot be shown.");
       if (shown) wanted.current = shown.at;
-      else if (!first) leave();
+      else if (!first) {
+        leave();
+        if (otherwise) return otherwise();
+      }
+      toast.error("The picture cannot be shown.");
     }
   };
 

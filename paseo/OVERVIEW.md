@@ -1,15 +1,16 @@
 # Uraeda
 
 Uraeda adds what you need to follow many long sessions: comments inside a reply, an inbox to read
-and answer during a turn, a sidebar that says what each session needs, and an overview of where a
-feature stands.
+and answer during a turn, a list of the choices an agent made without asking you, a sidebar that
+says what each session needs, and an overview of where a feature stands.
 
 ## How it works
 
-Each agent gets four tools, with a few lines on when to use them. With them it says what the session
-is for and where it stands, sends a message, asks a question without stopping its turn, and closes
-one. They write only what these views show, and run without a permission prompt. The plugin also
-records the subagents of a session, and draws the replies in place of Paseo's own.
+Each agent gets five tools, with a few lines on when to use them. With them it says what the session
+is for and where it stands, sends a message, asks a question without stopping its turn, closes one,
+and records a choice that it made for you. They write only what these views show, and run without a
+permission prompt. The plugin also records the subagents of a session, and draws the replies in
+place of Paseo's own.
 
 ## Setup
 
@@ -33,16 +34,18 @@ that does not call the tools shows its title and its state alone.
 - A project has a page, to set its icon and pull its main branch.
 - ⌘U opens the first unread session, and Ctrl+Tab the next one of the sidebar.
 - A picture that you paste is named in your message, as `[Image 1]`.
-- Every picture that you open, in a chat, a report, or a tab, is ready for notes: click a place, or
-  drag a box, and write. The list of notes stands on the right, and the picture goes in your message
-  with the x and y of each.
-- From a picture of a chat or of a report, the arrows go to the others, and your notes stay on each.
-  The overview has the chat's pictures in one line.
+- Every picture that you open, in a chat, the overview, or a tab, is ready for notes: click a place,
+  or drag a box, and write. The list of notes stands on the right, and the picture goes in your
+  message with the x and y of each.
+- From a picture of a chat, a report, or a step, the arrows go to the others, and your notes stay on
+  each. The overview has the chat's pictures in one line.
 - Click a paragraph of a reply, or drag over a few words, to comment on it. The comment waits in the
   message box with the words it is about, and leaves with your next message.
 - The inbox holds messages and questions, with a notification for each. A message stays new until
   you mark it as read.
 - Answers wait in the message box too, so you can answer several questions and send them at once.
+- "Decided for you" lists the choices that the agent made without asking, with why, and what else
+  was possible. Comment on one as on a paragraph. It sends no notification.
 - Paseo asks you again before it archives a workspace with a question that you did not answer, or a
   message that you did not read, and says which.
 - The overview shows a feature step by step, with its files, pictures, and subagents. Features come
@@ -66,7 +69,7 @@ what Paseo already knows about the workspace: Paseo asks GitHub for it with your
 plugin makes no request of its own.
 
 It writes one folder in the system's temporary folder, which only your account can open: the command
-for scripts, and what they said. The permission to run its four tools is saved with each session
+for scripts, and what they said. The permission to run its five tools is saved with each session
 that starts while it is installed.
 
 ## Limits

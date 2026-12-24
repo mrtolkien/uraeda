@@ -364,9 +364,11 @@ class Town(Gather):
             "plaster", (side * (HALF + 15), middle, top / 2), (24, far - near, top)
         )
         z, depth = 4.4, HALF + roll.uniform(-0.3, 0.8)
-        close = near < 80
+        close = self.world((0, near, 0))[1] < 70
         while z < top - 4:
             high = min(z + roll.uniform(5.5, 15), top)
+            # what is left would be too low for a part of its own
+            high = top if top - high < 4 else high
             start, end = near + roll.uniform(0, 1.6), far - roll.uniform(0, 1.6)
             x, wall = side * depth, roll.choice(WALLS, p=[0.38, 0.26, 0.22, 0.14])
             with self.placed(

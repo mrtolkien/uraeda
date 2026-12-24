@@ -2,8 +2,8 @@
 
 [Paseo](https://paseo.sh) is an app that runs coding agents, on your computer and from your phone.
 Uraeda's plugin adds to it what you need to follow many sessions: comments inside a reply, an inbox
-to read and answer during a turn, a sidebar that says what each session needs, and an overview of
-where a feature stands.
+to read and answer during a turn, a list of the choices an agent made without asking you, a sidebar
+that says what each session needs, and an overview of where a feature stands.
 
 It works with every session, with or without a `specs/` folder, and shares nothing with
 [`ura`](cli.md): use either, or both. [INSTALL.md](../INSTALL.md#the-paseo-plugin) says how to
@@ -126,16 +126,16 @@ there after a reload, and on your other devices.
 about each one. The pictures stay above the words, in the same order, and removing one takes its
 name away. Paseo's own app on a phone does not name them.
 
-**Every picture that you open is ready for notes**, from the chat, the message box, a report, or a
-file's tab: click a place, or drag a box around one, and write. Enter keeps the note. Every note is
-in a list on the right, with its number: press one to change it. On a narrow window a note is at its
-place instead. "Add to message" puts the picture in the message box, with its numbers and boxes on
-it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it.
+**Every picture that you open is ready for notes**, from the chat, the message box, the overview, or
+a file's tab: click a place, or drag a box around one, and write. Enter keeps the note. Every note
+is in a list on the right, with its number: press one to change it. On a narrow window a note is at
+its place instead. "Add to message" puts the picture in the message box, with its numbers and boxes
+on it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it.
 
-**The other pictures are one arrow away.** On a picture of a chat or of a report, press the arrows
-beside it, or ← and →. A chat's pictures are those that you attached, those that a tool showed, and
-those that the agent read, wrote, or named. Your notes stay on each picture while you move, and "Add
-to message" adds every picture that has notes.
+**The other pictures are one arrow away.** On a picture of a chat, of a report, or of a step, press
+the arrows beside it, or ← and →. A chat's pictures are those that you attached, those that a tool
+showed, and those that the agent read, wrote, or named. Your notes stay on each picture while you
+move, and "Add to message" adds every picture that has notes.
 
 A picture in a tab stays in its tab, beside your other tabs, and the notes go to the chat that you
 see beside it, or else to the first chat of the workspace. Notes that you did not send come back
@@ -204,6 +204,29 @@ not sent" once no question is left.
 
 <img src="images/paseo/question.webp" alt="A question with its context, and its answers with what speaks for and against each" width="420">
 
+## Decided for you
+
+An agent that works for hours takes choices alone. It records the ones that you could reasonably
+want otherwise, such as a default, a name that will stay, a new dependency, or something that it
+left out. Each one says what was chosen, why, and what else was possible.
+
+**Comment on a choice as on a paragraph of a reply**: click it, or drag over some of its words, and
+write. The comment waits in the message box with the choice that it is about, and leaves with your
+next message. The keys are the same, ⇧⌘L and the arrows too. On a phone, tap a choice, then
+"Comment". Say nothing, and the choice stands.
+
+A choice is found in three places:
+
+- **In the chat**, where the agent recorded it. Once the turn ends, Paseo folds it with the other
+  steps of the turn.
+- **Over the message box**, behind "3 decided". Press it for the whole list, the newest first.
+- **In the overview**, under "Decided for you": the four newest and the ones with a comment that you
+  have not sent. The others are behind "Earlier".
+
+It calls for nothing: no notification, no dot, no colour, and the session's state does not change.
+An agent that changes a choice puts the new one in the place of the old one, and your comments stay
+under it. A session keeps its last 100.
+
 ## The overview
 
 **Double-click a session in the sidebar to open its overview**, also after you closed it. "Overview"
@@ -228,7 +251,7 @@ holds the older ones. Press a picture to open it.
 The plugin adds six themes to Settings > Appearance. Sakura, Neon, Ember, and Mocha are dark. Latte
 and Riso are light.
 
-![The empty page in the six themes: Sakura, a tree of light in blossom over a wet street of food stalls, Neon, black liquid metal lit in pink and cyan, Ember, dunes at sunset, Mocha, mountains under stars, Latte, waves of pastel paper, and Riso, a print in two inks](images/paseo/themes.webp)
+![The empty page in the six themes: Sakura, a tree of light in blossom over the wet lane of a town of scrap, Neon, black liquid metal lit in pink and cyan, Ember, dunes at sunset, Mocha, mountains under stars, Latte, waves of pastel paper, and Riso, a print in two inks](images/paseo/themes.webp)
 
 - **A wallpaper lies behind the whole window**, and the sidebar, the chats, the settings, and the
   menus are panes of glass over it.
@@ -243,7 +266,7 @@ In Paseo's app on a phone, a theme is its colours alone. In a browser on the pho
 
 ## What agents are told
 
-The plugin gives four tools to every agent that Paseo starts, with a few lines on when to use them.
+The plugin gives five tools to every agent that Paseo starts, with a few lines on when to use them.
 They write only what you see in these views, and run without asking you:
 
 | Tool                     | What it does                                                     |
@@ -252,6 +275,7 @@ They write only what you see in these views, and run without asking you:
 | `send_user_message`      | puts an answer, a finding, or a checkpoint in the inbox          |
 | `ask_user_question`      | asks a question without stopping the turn                        |
 | `close_user_question`    | takes back a question that was answered elsewhere                |
+| `record_decision`        | lists a choice made without asking you, with why                 |
 
 It was tried with Claude Code. An agent that never calls them still has a row, with Paseo's title
 and its state.
@@ -291,7 +315,7 @@ shows it. The plugin reads, up to 500 files and four levels deep:
 ## What it keeps
 
 All that the plugin keeps is on Paseo's own sessions, on your machine: progress, messages, answers,
-and comments. It goes with its session, and nothing is sent anywhere else. The drafts of sessions
-that you did not send are the one exception: they are in Paseo's app, on the device. What a script
-says goes through a folder of the system's temporary folder, which only your account can open. What
-decides something is still written in the feature's files, in git, by the agent.
+choices, and comments. It goes with its session, and nothing is sent anywhere else. The drafts of
+sessions that you did not send are the one exception: they are in Paseo's app, on the device. What a
+script says goes through a folder of the system's temporary folder, which only your account can
+open. What decides something is still written in the feature's files, in git, by the agent.

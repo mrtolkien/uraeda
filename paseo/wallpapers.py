@@ -23,9 +23,9 @@ from scene import (
     PART,
     TALL,
     WIDE,
-    bloom,
     camera,
     field,
+    film,
     lamp,
     layers,
     linear,
@@ -451,7 +451,7 @@ def pack(folder):
         image = bpy.data.images.load(f"{folder}/{name}.png")
         image.scale(WIDE, TALL)
         walls.append(
-            f'  {name}:\n    "{webp(image, f"{folder}/{name}.webp", 82 if name == "riso" else 90)}",'
+            f'  {name}:\n    "{webp(image, f"{folder}/{name}.webp", 82 if name in ("riso", "sakura") else 90)}",'
         )
         image.scale(160, 100)
         points = np.empty(160 * 100 * 4, dtype=np.float32)
@@ -545,4 +545,4 @@ for name in names or [*THEMES, "riso"]:
     if name == "ember":
         glowing(scene.render.filepath, (0.674, 0.23), 0.55, "#ff8a3a", 0.75)
     if name == "sakura":
-        bloom(scene.render.filepath)
+        film(scene.render.filepath)

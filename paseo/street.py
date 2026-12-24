@@ -5,13 +5,13 @@ import itertools
 import bpy
 import houses
 import numpy as np
+import shacks
 import stalls
 from houses import HALF, Town
 from scene import camera, field, lamp, linear, matter, start
 from shapes import (
     asphalt,
     blocks,
-    cloth,
     concrete,
     glazing,
     many,
@@ -19,10 +19,11 @@ from shapes import (
     paint,
     plain,
     shining,
-    solid,
+    spin,
     wires,
 )
-from stalls import CREAM, FOAM, IRIS, LOVE, PALE, RED, ROSE, SUN
+from shacks import bend
+from stalls import CREAM, FOAM, IRIS, LOVE, ROSE
 
 BLACK = (0, 0, 0)
 
@@ -37,82 +38,6 @@ PETAL = (
     ],
     [(0, 1, 2, 3, 4, 5)],
 )
-
-
-def walker(scene, x, y, coat, skin, glow, lean=0.0, foot=0.0):
-    """Someone in a long coat, under an umbrella whose stick is a tube of light."""
-    z = foot
-    for side in (-1, 1):
-        solid(
-            scene,
-            "cylinder",
-            (x + side * 0.11, y + side * 0.14, z + 0.36),
-            coat,
-            (0.065, 0.08, 0.36),
-        )
-    solid(
-        scene,
-        "cone",
-        (x, y, z + 0.88),
-        coat,
-        (1, 0.72, 1),
-        radius1=0.35,
-        radius2=0.17,
-        depth=1.15,
-        vertices=24,
-    )
-    solid(scene, "uv_sphere", (x, y, z + 1.4), coat, (0.215, 0.14, 0.13))
-    solid(scene, "uv_sphere", (x, y, z + 1.62), coat, (0.1, 0.12, 0.14))
-    solid(
-        scene,
-        "cylinder",
-        (x + 0.27, y - 0.05, z + 1.15),
-        coat,
-        (0.065, 0.075, 0.3),
-        (0.35, 0.1, 0),
-    )
-    solid(
-        scene,
-        "cylinder",
-        (x + 0.2 + lean * 0.4, y - 0.1, z + 1.7),
-        glow,
-        (0.017, 0.017, 0.45),
-        (0, lean, 0),
-    )
-    solid(
-        scene,
-        "cone",
-        (x + 0.2 + lean, y - 0.1, z + 2.1),
-        skin,
-        (1, 1, 1),
-        (0, lean, 0.2),
-        radius1=0.72,
-        radius2=0.03,
-        depth=0.27,
-        vertices=8,
-        end_fill_type="NOTHING",
-    )
-
-
-def crowd(scene, town, many, near, far, glows):
-    roll = town.roll
-    coat = matter("coat", "#0b0c10", 0.8)
-    skins = [cloth(c) for c in ("#c9d4d8", "#20262c", "#20262c", glows[0])]
-    tubes = [plain("stick", c, 30) for c in glows]
-    for _ in range(many):
-        y = roll.uniform(near, far)
-        side = roll.choice([-1, 1])
-        x = side * (HALF - roll.uniform(1.0, 2.6))
-        walker(
-            scene,
-            x,
-            y,
-            coat,
-            skins[int(roll.integers(4))],
-            tubes[int(roll.integers(len(tubes)))],
-            roll.uniform(-0.12, 0.12),
-            0.18,
-        )
 
 
 def rain(scene, town, many, reach):
@@ -149,33 +74,16 @@ def rain(scene, town, many, reach):
     blocks(scene, "rain", drops, one)
 
 
-def pavement(scene, town):
-    """The road, its kerbs, and the cables over it."""
-    roll = town.roll
+def pavement(scene):
+    """The ground of the lane."""
     field(
         scene,
         "road",
-        np.linspace(-HALF - 2, HALF + 2, 2),
+        np.linspace(-90, 90, 2),
         np.linspace(-30, 900, 2),
         lambda x, y: x * 0,
         asphalt(),
     )
-    curb = HALF - 3.2
-    sides = [
-        ((side * (curb + 2.5), 300, 0.09), (5, 700, 0.18), BLACK) for side in (-1, 1)
-    ]
-    blocks(scene, "walk", sides, concrete("walk", "#1a1e22", 0.22))
-    cables = []
-    for _ in range(22):
-        y, z, sag = roll.uniform(44, 170), roll.uniform(6.5, 34), roll.uniform(0.6, 3.2)
-        slant = roll.uniform(-5, 5)
-        cables.append(
-            [
-                (a * HALF, y + a * slant, z - sag * (1 - a * a))
-                for a in np.linspace(-1, 1, 24)
-            ]
-        )
-    wires(scene, cables, 0.03, matter("cable", "#050607", 0.5))
 
 
 def blossom(scene, at, tall, spread):
@@ -287,16 +195,16 @@ def blossom(scene, at, tall, spread):
         )
     glow = shining("petals", False)
     many(scene, "petals", PETAL, petals, glow)
-    for r, thick, much in ((2.5, 0.035, 9), (3.3, 0.02, 6)):
-        solid(
-            scene,
-            "torus",
-            (root[0], root[1], 0.05),
-            plain("ring", "#d9c6ff", much),
-            major_radius=r,
-            minor_radius=thick,
-            major_segments=200,
-        )
+    # its threads run on over the ground, as roots do
+    for color, much in (("#a98cff", 1.1), ("#ff6f9c", 1.2)):
+        roots = []
+        for _ in range(26):
+            w, long, bow = roll.uniform(0, 2 * np.pi), roll.uniform(1.2, 5.5), roll.normal(0, 0.5)
+            t = np.linspace(0, 1, 16)
+            turn, r = w + bow * t + 0.12 * np.sin(t * 9 + w), 0.9 + long * t
+            up = 0.03 + 0.5 * np.exp(-t * long * 1.6)
+            roots.append([tuple(root + p) for p in np.stack([r * np.cos(turn), r * np.sin(turn), up - root[2]], 1)])
+        wires(scene, roots, 0.012, plain("root", color, much))
     lamp(
         scene,
         (root[0], root[1], tall * 0.72),
@@ -319,149 +227,146 @@ def rounded(points, times=2):
     return points
 
 
-def poles(town):
-    """Poles of concrete with their transformers, and the cables that go from one to the next."""
+def poles(town, spots):
+    """Poles that lean, with their transformers, and the cables that go from one to the next."""
     roll = town.roll
-    for side, first in ((-1, 27), (1, 19)):
-        x, spots = side * (HALF - 2.7), list(np.arange(first, 190, 24))
-        if side > 0:
-            spots.insert(0, first - 30)
-        for y in [y for y in spots if y > 0]:
-            with town.placed((x, y, 0), roll.normal(0, 0.1), roll.normal(0, 0.018)):
-                town.pipe([(0, 0, 0), (0, 0, 10.6)], 0.16, "duct")
-                for z, wide in ((9.9, 2.4), (9.0, 1.9), (7.4, 1.3)):
-                    town.add("rust", (0, 0, z), (wide, 0.11, 0.11))
-                    for q in (-0.45, -0.2, 0.2, 0.45):
-                        town.shape(
-                            "paint",
-                            "pot",
-                            (q * wide, 0, z + 0.05),
-                            (0.05, 0.05, 0.16),
-                            linear("#d8d2dc", 0.7),
-                        )
-                for q in (-0.42, 0.42):
-                    town.shape("tin", "pot", (q, -0.05, 7.75), (0.27, 0.27, 0.85))
-                town.add(
-                    "paint", (0, -0.2, 2.1), (0.32, 0.04, 0.9), linear("#d9a21c", 0.6)
-                )
-        for one, other in itertools.pairwise(spots):
-            for z, wide, count in (
-                (10.0, 2.4, 4),
-                (9.1, 1.9, 4),
-                (7.5, 1.3, 3),
-                (6.7, 0.5, 5),
-            ):
-                for q in np.linspace(-0.45, 0.45, count):
-                    sag = roll.uniform(0.35, 1.0)
-                    town.pipe(
-                        [
-                            (
-                                x + q * wide,
-                                one + (other - one) * t,
-                                z - sag * 4 * t * (1 - t),
-                            )
-                            for t in np.linspace(0, 1, 18)
-                        ],
-                        0.02,
-                        "cable",
-                    )
-            for _ in range(7):
-                y, z = roll.uniform(other - 3, other + 12), roll.uniform(4.8, 13)
+    for x, y in spots:
+        with town.placed((x, y, 0), roll.normal(0, 0.2), roll.normal(0, 0.05)):
+            town.pipe([(0, 0, 0), (0, 0, 10.6)], 0.15, "duct")
+            for z, wide in ((9.9, 2.4), (9.0, 1.9), (7.4, 1.3)):
+                town.add("rust", (0, 0, z), (wide, 0.11, 0.11), turn=spin(lean=roll.normal(0, 0.05)))
+                for q in (-0.45, -0.2, 0.2, 0.45):
+                    town.shape("paint", "pot", (q * wide, 0, z + 0.05), (0.05, 0.05, 0.16), linear("#d8d2dc", 0.5))
+            town.shape("tin", "pot", (0.42, -0.05, 7.75), (0.27, 0.27, 0.85))
+    for (x, y), (to_x, to_y) in itertools.pairwise(spots):
+        for z, wide, count in ((10.0, 2.4, 4), (9.1, 1.9, 4), (7.5, 1.3, 3), (6.7, 0.5, 5)):
+            for q in np.linspace(-0.45, 0.45, count):
+                sag = roll.uniform(0.35, 1.4)
                 town.pipe(
                     [
-                        (
-                            x + (side * HALF - x) * t,
-                            other + (y - other) * t,
-                            9 + (z - 9) * t - 1.2 * t * (1 - t),
-                        )
-                        for t in np.linspace(0, 1, 9)
+                        (x + q * wide + (to_x - x) * t, y + (to_y - y) * t, z - sag * 4 * t * (1 - t))
+                        for t in np.linspace(0, 1, 18)
                     ],
-                    0.016,
+                    0.02,
                     "cable",
                 )
 
 
 def sakura():
-    """A tree of light in blossom over a wet street, between old houses and stalls that sell food.
+    """A tree of light in blossom, over the wet lane of a town of scrap.
 
     The panel of the New workspace view covers the middle of the picture: the blossoms open over it,
-    the trunk passes behind it, and the ring and what the road reflects are under it. The stalls are
-    at its sides, at the level of who walks by.
+    and the trunk passes behind it. The two sides differ: low huts and the one warm stall on the left,
+    and an old tank and tall houses on the right. The lane turns, so that no line leads to the middle.
     """
-    scene = start(("#1d1740", 0.9), 500)
+    scene = start(("#4a3268", 1.15), 140)
     scene.cycles.max_bounces, scene.cycles.volume_bounces = 6, 1
     scene.cycles.sample_clamp_indirect = 6
-    town = Town(scene, 5)
+    town = Town(scene, 11)
     roll = town.roll
-    for side in (-1, 1):
-        y = -14.0
-        while y < 400:
-            wide = roll.uniform(9, 20)
-            top = roll.uniform(26, 78) + min(y, 200) * 0.25
-            town.house(side, y, y + wide, top)
-            if y < 170:
-                stalls.fronts(town, side, max(y, 2) + 0.2, y + wide - 0.2)
-            y += wide + roll.choice([0, 0, 0, 1.6])
-    pavement(scene, town)
-    poles(town)
-    # what the signs of the city throw on the walls
-    for step, (side, y, z, color, power) in enumerate(
-        (
-            (-1, 4, 9, FOAM, 1500),
-            (-1, 22, 17, ROSE, 2600),
-            (-1, 46, 14, IRIS, 3200),
-            (-1, 84, 18, FOAM, 5200),
-            (1, 3, 11, LOVE, 1500),
-            (1, 20, 15, IRIS, 2600),
-            (1, 42, 12, FOAM, 3000),
-            (1, 78, 18, ROSE, 5200),
-        )
+
+    def along(y, side, out=0.0):
+        """A place at the edge of the lane, turned to it."""
+        x, turn = bend(y)
+        return (x + side * out, y, 0), turn
+
+    # the huts: many and low on the left, and few on the right
+    for side, y, out, wide, levels, light in (
+        (-1, 1.0, 9.6, 5.0, 2, None),
+        (-1, 14.6, 10.6, 5.6, 3, None),
+        (-1, 20.4, 8.9, 4.4, 2, "#ff9a58"),
+        (-1, 25.6, 10.2, 5.2, 4, None),
+        (-1, 31.5, 8.6, 5.0, 2, None),
+        (-1, 37.6, 9.8, 5.6, 3, "#ffb070"),
+        (-1, 45, 8.8, 6.0, 3, None),
+        (-1, 53, 9.6, 6.0, 4, None),
+        (-1, 62, 9.0, 6.4, 3, None),
+        (1, 4.6, 10.4, 5.4, 3, None),
+        (1, 11.4, 12.2, 4.6, 1, "#8fb4ff"),
+        (1, 30.0, 12.6, 5.6, 3, None),
+        (1, 37.0, 11.2, 5.0, 2, "#ff9a58"),
+        (1, 44.0, 12.4, 6.4, 4, None),
+        (1, 53.0, 11.0, 6.0, 3, None),
+        (-1, 72, 6.0, 6.0, 2, "#ffb070"),
+        (-1, 82, 5.0, 7.0, 4, None),
+        (1, 63, 9.0, 6.0, 3, None),
+        (1, 71, 6.6, 6.4, 2, "#ff9a58"),
+        (1, 80, 5.0, 7.0, 4, None),
+        (1, 90, 2.0, 7.0, 3, "#ffb070"),
+        (1, 99, -2.0, 8.0, 5, None),
     ):
-        lamp(
-            scene,
-            (side * 1.5, y - 5, z - 4),
-            (side * 11, y + 5, z + 3),
-            color,
-            power,
-            (7, 5),
-        )
+        spot, turn = along(y, side, out)
+        with town.placed(spot, turn - side * (np.pi / 2 - roll.uniform(0.02, 0.3))):
+            shacks.shack(town, wide, levels, light)
+    shacks.tank(town, (18.2, 20.5, 0), 5.6, 17)
+    # the towers behind them: far and lower on the left, near and tall on the right
+    for side, first, back, low, high in ((-1, 26, 8.5, 12, 26), (1, 25, 6.0, 19, 34)):
+        y = first
+        while y < 210:
+            wide = roll.uniform(8, 17)
+            (x, _, _), turn = along(y + wide / 2, side)
+            top = roll.uniform(low, high) + y * (0.12 if side < 0 else 0.2)
+            with town.placed((x + side * (back + roll.uniform(0, 3)), y + wide / 2, 0), turn):
+                town.house(side, -wide / 2, wide / 2, top)
+            y += wide + roll.choice([0, 0.8, 3, 6])
+    pavement(scene)
+    poles(town, [(bend(y)[0] + 8.6 + roll.normal(0, 0.6), y) for y in (-6, 16, 39, 58, 80)])
+    # what the signs of the city throw on the walls
+    for at, to, color, power, size in (
+        ((-1, 2, 9), (-10, 12, 3), "#7f6cff", 500, (6, 4)),
+        ((1, 14, 14), (13, 22, 8), LOVE, 1500, (6, 5)),
+        ((-2, 26, 13), (-11, 34, 5), ROSE, 1300, (7, 5)),
+        ((2, 40, 16), (12, 50, 14), IRIS, 2600, (8, 6)),
+        ((-8, 60, 16), (-22, 72, 9), FOAM, 2600, (8, 6)),
+        ((4, 0, 9), (-11, 13, 4.5), "#d9a08c", 3000, (8, 6)),
+        ((0, 4, 10), (15, 17, 5), "#8f9fe0", 1300, (8, 6)),
+    ):
+        lamp(scene, at, to, color, power, size)
         one = scene.collection.objects[-1]
         one.visible_camera = one.visible_glossy = one.visible_volume_scatter = False
-    # the sign of the house
-    stalls.tubes(town, (-8.6, 17, 11.3), "裏枝", 2.6, "#ff6f9c", much=1.7)
-    for z in (9.4, 13.2):
-        town.add("rust", (-10.4, 17.3, z), (1.6, 0.14, 0.14))
-    for at, words, size, color in (
-        ((8.9, 27, 10.4), "カラオケ", 1.15, FOAM),
-        ((-9.2, 58, 14.5), "ホテル", 1.9, IRIS),
-        ((9.4, 60, 15.5), "サウナ", 1.7, LOVE),
+    # the glow of the city, in the air behind the bend
+    for at, to, color, power, size in (
+        ((-55, 150, 26), (-16, 50, 10), "#ff7f86", 105000, (60, 34)),
+        ((24, 120, 60), (0, 20, 4), "#8f7cff", 13000, (40, 30)),
+        ((-26, 6, 34), (2, 24, 0), "#9a88e0", 9000, (24, 24)),
     ):
-        stalls.tubes(town, at, words, size, color)
-    big = {"ラーメン": (3.5, 3, "中華そば", 1), "おでん": (3.2, 2, "酒と肴", 0)}
-    for at, yaw, words, color in stalls.STALLS:
-        stalls.stall(town, at, yaw, words, color, CREAM, *big.get(words, (3.0, 2)))
-    stalls.standing(town, -4.6, 9.4, "営業中", "#ffe6cf", RED, 0, 0.15)
+        lamp(scene, at, to, color, power, size)
+        one = scene.collection.objects[-1]
+        one.visible_camera = one.visible_glossy = False
+    # the sign of the house, the one neon of the lane: a tube of it is dying
+    with town.placed((-9.0, 17.6, 9.4), 0.1, 0.045):
+        stalls.tubes(town, (0, 0, 0), "裏枝", 1.75, "#ff6f9c", much=1.9)
+        town.add("rust", (-1.7, 0.2, 1.2), (2.6, 0.12, 0.12))
+        town.add("rust", (-1.7, 0.2, -1.0), (2.6, 0.12, 0.12))
+    for at, words, size, ground, ink, lean, down in (
+        ((-6.7, 22.6, 4.4), "薬", 1.0, "#d8c8a8", "#7a1410", -0.07, True),
+        ((9.6, 14.6, 5.3), "部品", 0.95, "#c9b48c", "#1c1420", 0.06, True),
+        ((-7.6, 33, 7.6), "古着", 1.15, "#b4c6ba", "#1a1016", 0.05, True),
+        ((8.9, 32, 4.9), "修理", 1.1, "#e39a62", "#160d0a", -0.05, True),
+    ):
+        shacks.painted(town, at, words, size, ground, ink, lean, down)
+    stalls.stall(town, (-6.9, 9.8, 0), 0.66, "ラーメン", "#8f1a12", CREAM, 3.1, 2, papers=1)
     blossom(scene, (4.1, 31, 0.1), 23.5, 1.08)
-    crowd(scene, town, 22, 15, 70, [ROSE, PALE, SUN])
-    coat = matter("coat", "#0b0a10", 0.8)
-    walker(
-        scene, -3.0, 14.6, coat, cloth("#ff6a5a"), plain("stick", "#ffd9c0", 26), 0.07
-    )
-    walker(
-        scene, -2.1, 15.0, coat, cloth("#b9a4ff"), plain("stick", "#d9c6ff", 26), -0.05
-    )
-    rain(scene, town, 1000, 40)
-    glow = shining("signs")
+    for x, y, much in ((-9, 6.2, 5), (-6.6, 14.2, 7), (9.4, 8.2, 9), (11.4, 17, 8), (10.4, 26, 6), (-8.4, 28, 6), (8.6, 40, 6)):
+        shacks.scrap(town, x, y, much)
+    for x, y, turn in (
+        (-3.3, 15.4, 0.2), (-2.4, 15.9, -0.5), (6.8, 18.5, 1.9), (0.6, 25.5, 2.7), (7.6, 25, 0.6),
+        (-4.8, 27, 1.2), (-3.4, 36, 0.1), (0.9, 41, 2.9), (-7.2, 44, 0.4), (-5.8, 45, 1.0),
+    ):
+        stalls.body(scene, town, (x, y, 0), matter("coat", roll.choice(stalls.COATS), 0.8), turn=turn)
+    rain(scene, town, 900, 40)
     town.draw(
         {
             "plaster": concrete("plaster", "#3b3548"),
             "brick": concrete("brick", "#43282a", much=0.7),
             "tile": concrete("tile", "#28394a", 0.35),
             "tin": concrete("tin", "#4a4650", 0.42, "#7a3218", 0.9, 0.16),
+            "teal": concrete("teal", "#33545a", 0.5, "#6b2e16", 1.0, 0.16),
+            "ochre": concrete("ochre", "#6a4a30", 0.55, "#5a2412", 1.0, 0.16),
+            "plates": concrete("plates", "#4a3a3c", 0.45, "#7a3218", 1.0),
             "metal": concrete("metal", "#24262e", 0.35, much=0.7),
             "rust": concrete("rust", "#3a2620", 0.5, "#6b2e16", 1.0),
             "duct": concrete("duct", "#4d4a58", 0.4, much=0.8),
-            "shutter": concrete("shutter", "#4b4856", 0.45, much=0.7),
             "wood": concrete("wood", "#5a3820", 0.55, "#2a150c", 0.4),
             "steel": matter("steel", "#b9b4b8", 0.25, 1.0),
             "pipe": matter("pipe", "#2a2430", 0.5),
@@ -472,12 +377,12 @@ def sakura():
             "noren": stalls.noren("noren"),
             "window": glazing("windows"),
             "room": shining("rooms", True, 1.6),
-            "board": shining("boards", True, 0.9, 0.7, 1.12),
-            "sign": glow,
+            "sign": shining("signs"),
             "paper": stalls.paper(),
         },
         {**houses.SHAPES, **stalls.SHAPES},
     )
-    mist(scene, (-300, -40, -1), (300, 900, 420), "#c0b0ff", 0.0052)
+    mist(scene, (-160, -40, -1), (160, 230, 130), "#c8b0f4", 0.0085)
+    mist(scene, (-60, 12, -1), (60, 200, 3.2), "#c8b4ff", 0.02)
     camera(scene, (-0.6, -6.5, 4.4), (-0.6, 60, 12.6), 23)
     return scene

@@ -1,8 +1,7 @@
-"""What stands at the level of the street: food stalls, their signs, machines, and the people."""
+"""What stands at the level of the street: a food stall, a sign of neon, and the people."""
 
 import bpy
 import numpy as np
-from houses import HALF
 from scene import lamp, linear, matter
 from shapes import cloth, solid, spin, turned
 
@@ -11,6 +10,9 @@ IRIS, FOAM, SUN = "#a87dff", "#7fd0ff", "#ffb85c"
 CREAM, RED, NAVY = "#ffe9d2", "#c8201c", "#1d2f63"
 COATS = ["#15121d", "#231a2b", "#1a2029", "#2b1719", "#29220f"]
 SHAPES = {
+    "drum": turned(
+        [(0, 0.97), (0.93, 0.97), (0.95, 1), (1, 1), (1, 0.68), (1.05, 0.66), (1, 0.64), (1, 0.36), (1.05, 0.34), (1, 0.32), (1, 0), (0, 0)], 22
+    ),
     "pot": turned([(0, 1), (0.9, 1), (1, 0.98), (1, 0), (0, 0)], 24),
     "bottle": turned(
         [(0, 0), (0.5, 0), (0.5, 0.6), (0.2, 0.78), (0.18, 1), (0, 1)], 10
@@ -30,60 +32,6 @@ SHAPES = {
         28,
     ),
 }
-# What is sold, the ground of its sign, and the ink on it
-FOOD = [
-    ("ラーメン", "#ffe6cf", RED),
-    ("餃子", RED, CREAM),
-    ("焼鳥", "#ffd9a0", "#2a0f0c"),
-    ("おでん", NAVY, CREAM),
-    ("うどん", "#f3ead9", "#1c1a2e"),
-    ("カレー", "#ffc24a", "#5a0f0c"),
-    ("居酒屋", RED, CREAM),
-    ("酒", "#e9e2ff", "#1c1633"),
-    ("寿司", "#dff0ff", "#12306b"),
-    ("たこ焼き", RED, "#ffe9a8"),
-    ("牛丼", "#ff9a3c", "#2a0f0c"),
-    ("喫茶", "#2b1a3f", "#ffc4d8"),
-    ("定食", "#f3ead9", "#7a1410"),
-    ("天ぷら", "#ffd9a0", "#7a1410"),
-    ("カラオケ", "#3a1648", "#ff8fd0"),
-    ("薬", "#d9ffe6", "#0d5c3a"),
-]
-
-
-# Where a stall is: its place, how it turns, its name, and the colour of its curtains
-STALLS = [
-    ((-6.9, 9.6, 0), 0.62, "ラーメン", "#b3150f"),
-    ((7.9, 10.6, 0), -0.6, "おでん", NAVY),
-    ((-7.4, 21.5, 0.18), 0.5, "焼鳥", "#7a1f12"),
-    ((7.6, 22.5, 0.18), -0.5, "たこ焼き", "#b3150f"),
-    ((-7.4, 34, 0.18), 0.45, "うどん", NAVY),
-    ((7.6, 36, 0.18), -0.45, "餃子", "#b3150f"),
-    ((-7.4, 49, 0.18), 0.4, "寿司", NAVY),
-    ((7.6, 52, 0.18), -0.4, "カレー", "#8a4a0c"),
-    ((-7.4, 68, 0.18), 0.4, "酒", "#4a1f5c"),
-    ((7.6, 72, 0.18), -0.4, "定食", "#7a1f12"),
-]
-
-
-def board(town, at, words, size, ground, ink, down=True, light=0.62, deep=0.24):
-    """A box of light with words painted on it, in a frame of iron. It faces the reader."""
-    many = len(words)
-    long, short = many * size + size * 0.35, size * 1.32
-    wide, tall = (short, long) if down else (long, short)
-    x, y, z = at
-    town.add("rust", (x, y + deep / 2, z), (wide + 0.09, deep, tall + 0.09))
-    town.add("board", (x, y - 0.012, z), (wide, 0.02, tall), linear(ground, light))
-    town.write(
-        words,
-        (x, y - 0.03, z),
-        size,
-        ink,
-        0.95 if ink in (CREAM, "#ffc4d8", "#ff8fd0", "#ffe9a8") else 0,
-        down,
-    )
-
-
 def tubes(town, at, words, size, color, down=True, much=2.6):
     """Words of neon on a dark sheet."""
     many = len(words)
@@ -145,6 +93,8 @@ def body(scene, frame, at, coat, head=None, seated=False, turn=0.0):
             part("cylinder", (side * 0.13, 0.4, 0.36), (0.07, 0.075, 0.3))
         else:
             part("cylinder", (side * 0.1, 0, 0.45), (0.095, 0.11, 0.46))
+            # the coat falls wide, to the shins
+            part("cylinder", (side * 0.1, -0.03, 0.72), (0.19, 0.2, 0.36), (0.05, side * -0.12, 0))
     if seated:
         # the coat hangs over the stool
         part("cylinder", (0, -0.07, hip - 0.1), (0.24, 0.17, 0.16))
@@ -242,37 +192,7 @@ def crates(town, x, y, z=0.0):
             town.add("dark", (x + hole, y, up + 0.2), (0.09, 0.375, 0.08), turn=turn)
 
 
-def machine(town, at, yaw, color):
-    """A vending machine: rows of drinks behind a lit window."""
-    roll = town.roll
-    with town.placed(at, yaw):
-        town.add("paint", (0, 0.4, 0.95), (1.05, 0.72, 1.9), linear(color, 0.75))
-        town.add("sign", (0, 0.03, 1.28), (0.92, 0.03, 1.02), linear("#e6f0ff", 0.55))
-        for row in range(3):
-            z = 0.88 + row * 0.34
-            town.add("metal", (0, -0.01, z - 0.04), (0.92, 0.08, 0.02))
-            for cell in range(8):
-                tone = roll.choice(
-                    ["#d8281c", "#f2b01e", "#2f6fd0", "#2f9e5a", "#f0ece4", "#5a2f1e"]
-                )
-                town.shape(
-                    "paint",
-                    "bottle",
-                    (-0.39 + cell * 0.112, -0.02, z - 0.03),
-                    (0.085, 0.085, 0.22),
-                    linear(tone, 1.0),
-                )
-                town.add(
-                    "sign",
-                    (-0.39 + cell * 0.112, -0.035, z - 0.055),
-                    (0.05, 0.01, 0.02),
-                    linear("#ff6a4a", 1.6),
-                )
-        town.add("dark", (0, 0.03, 0.34), (0.7, 0.04, 0.22))
-        town.add("sign", (0, 0.03, 1.84), (0.92, 0.03, 0.07), linear(FOAM, 2.2))
-
-
-def stall(town, at, yaw, words, color, ink, wide=3.3, guests=2, over=None, papers=0):
+def stall(town, at, yaw, words, color, ink, wide=3.3, guests=2, papers=0):
     """A food stall: a counter under a roof of iron, curtains with its name, and warm light."""
     scene, roll, deep = town.scene, town.roll, 1.8
     skin = matter("skin", "#a8674a", 0.6)
@@ -437,186 +357,11 @@ def stall(town, at, yaw, words, color, ink, wide=3.3, guests=2, over=None, paper
             (0.17, 0.17, 1.1),
             linear("#7d8288", 0.6),
         )
-        if over:
-            board(
-                town,
-                (0, -0.55, 3.05),
-                over,
-                0.42,
-                "#ffe6cf",
-                RED,
-                down=False,
-                light=0.7,
-            )
-            for x in (-0.6, 0.6):
-                town.pipe([(x, -0.4, 2.6), (x, -0.4, 3.3)], 0.025, "rust")
         for step in range(papers):
             x = (-1 if step % 2 == 0 else 1) * (wide / 2 + 0.2)
             town.shape("paper", "paper", (x, -0.62, 1.93), (0.2, 0.2, 0.36))
             town.pipe([(x, -0.62, 2.3), (x, -0.62, 2.55)], 0.01, "cable")
             town.write("ラーメン", (x, -0.835, 1.93), 0.15, "#1a0606", 0, True)
-
-
-def standing(town, x, y, words, ground, ink, z=0.0, turn=0.0):
-    """A lit sign on the ground, before a door."""
-    with town.placed((x, y, z), turn):
-        size = min(0.44, 1.35 / len(words))
-        board(
-            town,
-            (0, 0, 0.22 + (len(words) + 0.35) * size / 2),
-            words,
-            size,
-            ground,
-            ink,
-            light=0.75,
-            deep=0.2,
-        )
-        town.add("dark", (0, 0.1, 0.09), (0.6, 0.45, 0.16))
-        town.pipe([(0.1, 0.2, 0.1), (0.4, 0.5, 0.02), (0.9, 1.3, 0.02)], 0.012, "cable")
-
-
-def fronts(town, side, near, far):
-    """The ground floor: open counters, shutters, machines, and a sign on each front."""
-    roll, a = town.roll, near
-    x = side * (HALF - 0.05)
-    face = ("x", x, -side)
-    up = 0.18
-    while a < far - 1.6:
-        wide = min(roll.uniform(2.6, 4.8), far - a)
-        m = a + wide / 2
-        name, ground, ink = FOOD[int(roll.integers(len(FOOD)))]
-        kind = roll.choice(
-            ["open", "shut", "machines", "door"], p=[0.42, 0.2, 0.18, 0.2]
-        )
-        town.put(
-            "wood" if kind == "open" else "tile", face, m, 2.2, -0.1, (wide, 4.4, 0.2)
-        )
-        if kind == "open":
-            town.put(
-                "room",
-                face,
-                m,
-                1.55,
-                0.03,
-                (wide * 0.88, 2.1, 0.04),
-                linear("#ff9a58", 0.42),
-            )
-            for shelf in (1.5, 1.95, 2.35):
-                town.put("wood", face, m, shelf, 0.12, (wide * 0.8, 0.04, 0.2))
-                b = m - wide * 0.38
-                while b < m + wide * 0.38 and near < 60:
-                    w, h = roll.uniform(0.08, 0.16), roll.uniform(0.16, 0.34)
-                    tone = roll.choice(
-                        ["#7a4a1e", "#2f5c3a", "#d9d2c4", "#8a1f1a", "#caa24a"]
-                    )
-                    town.shape(
-                        "paint",
-                        "bottle",
-                        (x - side * 0.13, b, shelf + 0.02),
-                        (w, w, h),
-                        linear(tone, 0.8),
-                    )
-                    b += w * roll.uniform(1.1, 2.2)
-            town.put("wood", face, m, up + 0.5, 0.8, (wide * 0.86, 1.0, 0.5))
-            tone = roll.choice([RED, NAVY, "#4a2a6b", "#7a1f3a"])
-            for q in np.linspace(-0.36, 0.36, 4):
-                town.put(
-                    "noren",
-                    face,
-                    m + q * wide,
-                    2.25,
-                    1.05,
-                    (wide * 0.225, 0.62, 0.012),
-                    linear(tone, 1.0),
-                    spin(lean=roll.normal(0, 0.05)),
-                )
-            for q in (-0.25, 0.25):
-                town.shape(
-                    "sign",
-                    "bulb",
-                    (x - side * 0.8, m + q * wide, 2.55),
-                    (0.06, 0.06, 0.08),
-                    linear("#ffcf90", 11),
-                )
-            if near < 60:
-                town.add("dark", (x - side * 1.2, m, up + 0.5), (0.3, 0.3, 0.06))
-        elif kind == "shut":
-            town.put("shutter", face, m, 1.6, 0.05, (wide * 0.86, 2.9, 0.08))
-            for _ in range(3):
-                crates(town, x - side * 0.6, m + roll.uniform(-0.4, 0.4) * wide, up)
-        elif kind == "machines":
-            for q in np.arange(-0.5 * wide + 0.65, 0.5 * wide - 0.4, 1.15):
-                machine(
-                    town,
-                    (x - side * 0.95, m + q, up),
-                    -side * np.pi / 2,
-                    roll.choice(["#d9d6dc", "#b3201c", "#1f4fa8", "#d9d6dc"]),
-                )
-        else:
-            town.put(
-                "room",
-                face,
-                m,
-                1.4,
-                0.03,
-                (1.1, 2.3, 0.04),
-                linear(roll.choice([ROSE, FOAM, IRIS, SUN]), 0.45),
-            )
-            town.put("dark", face, m, 1.4, 0.07, (0.05, 2.3, 0.05))
-            town.put(
-                "sign",
-                face,
-                m,
-                2.7,
-                0.12,
-                (1.3, 0.04, 0.05),
-                linear(roll.choice([ROSE, FOAM, IRIS]), 6),
-            )
-        # an awning of iron or cloth, that has seen many summers
-        out = roll.uniform(1.2, 2.0)
-        town.put(
-            roll.choice(["tin", "cloth"]),
-            face,
-            m,
-            3.0,
-            out / 2,
-            (wide * 0.98, 0.05, out),
-            linear(roll.choice(["#7a2a2a", "#2a4a6b", "#5b4a72"]), 0.7),
-            town.slope(face, roll.uniform(0.16, 0.34)),
-        )
-        # the sign that stands out of the wall, towards who comes
-        size = roll.uniform(0.42, 0.66)
-        if len(name) > 3:
-            size *= 0.8
-        at = (
-            x - side * (roll.uniform(0.3, 0.9) + size * 0.66),
-            a + 0.35,
-            3.3 + len(name) * size / 2 + abs(roll.normal(0, 1.1)),
-        )
-        if roll.random() < 0.72:
-            board(town, at, name, size, ground, ink)
-        else:
-            tubes(town, at, name, size, roll.choice([ROSE, LOVE, FOAM, SUN]))
-        for q in (-0.3, 0.3):
-            town.add(
-                "rust",
-                ((x + at[0]) / 2, a + 0.42, at[2] + q * len(name) * size),
-                (abs(x - at[0]), 0.05, 0.05),
-            )
-        free = all(p[0] * side < 0 or abs(p[1] + 0.8 - a) > 2.8 for p, *_ in STALLS)
-        if roll.random() < 0.6 and free:
-            name, ground, ink = FOOD[int(roll.integers(len(FOOD)))]
-            standing(
-                town,
-                x - side * roll.uniform(1.6, 2.3),
-                a + 0.2,
-                name,
-                ground,
-                ink,
-                up,
-                roll.normal(0, 0.1),
-            )
-        a += wide
 
 
 def noren(name):

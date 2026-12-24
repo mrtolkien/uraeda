@@ -1,23 +1,13 @@
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useRef, useState } from "react";
-import {
-  Image,
-  PixelRatio,
-  Pressable,
-  type ScrollView as Scroller,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import { IconButton } from "./controls.tsx";
-import { accentInk, type Press, type Theme } from "./look.ts";
+import { Image, Pressable, type ScrollView as Scroller, Text, View } from "react-native";
 import type { ListedPicture } from "../shared/pictures.ts";
+import { IconButton } from "./controls.tsx";
+import { Gallery } from "./gallery.tsx";
+import { accentInk, type Press, type Theme } from "./look.ts";
+import { shapeOf } from "./picture.ts";
 import { pinsIn } from "./pins.ts";
-import { shapeOf, sizeOf } from "./picture.ts";
 import { type Props, useFile, useReader } from "./report.tsx";
-import { Sheet } from "./sheet.tsx";
-import { Walk } from "./walking.tsx";
-import { annotates } from "./web-annotate.ts";
 
 /** Every picture has the same height, whatever its shape: a tall one takes no more room. */
 const TALL = 96;
@@ -42,6 +32,10 @@ export function Strip({
   most?: number;
 }) {
   const { theme, compact } = props;
+  const chat = listed !== undefined;
+  const read = useReader(props.agentId, chat);
+  const useUri = (agentId: string, name: string) =>
+    useFile(agentId, name, true, chat, versionOf(listed?.get(name)));
   const before = Math.max(0, names.length - most);
   const [at, setAt] = useState<number | null>(null);
   const [room, setRoom] = useState(0);
@@ -84,7 +78,7 @@ export function Strip({
             key={name}
             {...props}
             name={name}
-            chat={listed !== undefined}
+            chat={chat}
             version={versionOf(listed?.get(name))}
             place={before + index + 1}
             press={() => setAt(before + index)}
@@ -100,62 +94,21 @@ export function Strip({
           press={() => move(1)}
         />
       ) : null}
-      <Opened {...props} names={names} listed={listed} at={at} go={setAt} />
+      <Gallery
+        {...props}
+        names={names}
+        at={at}
+        go={setAt}
+        read={read}
+        marked={(name) => pinsIn(listed?.get(name)?.name ?? "")}
+        useUri={useUri}
+      />
     </View>
   );
 }
 
 /** What a picture of the chat is now: a file of its name can be written again. */
 const versionOf = (file: ListedPicture | undefined) => (file ? `${file.at} ${file.size}` : "");
-
-/**
- * The one that was pressed, large: over the page with its notes where they can be written, and in a
- * sheet where they cannot.
- */
-function Opened({
-  names,
-  listed,
-  at,
-  go,
-  ...props
-}: Props & {
-  names: readonly string[];
-  listed: ReadonlyMap<string, ListedPicture> | undefined;
-  at: number | null;
-  go(at: number | null): void;
-}) {
-  const chat = listed !== undefined;
-  const read = useReader(props.agentId, chat);
-  if (annotates)
-    return at === null ? null : (
-      <Marked
-        {...props}
-        names={names}
-        at={at}
-        read={read}
-        marked={(name) => pinsIn(listed?.get(name)?.name ?? "")}
-        leave={() => go(null)}
-      />
-    );
-  return (
-    <Sheet
-      title={names.length > 1 && at !== null ? `Picture ${at + 1} of ${names.length}` : "Picture"}
-      open={at !== null}
-      close={() => go(null)}
-    >
-      {at === null ? null : (
-        <Large
-          {...props}
-          names={names}
-          chat={chat}
-          version={versionOf(listed?.get(names[at]!))}
-          at={at}
-          go={go}
-        />
-      )}
-    </Sheet>
-  );
-}
 
 /** The pictures that the line leaves out. */
 function Earlier({ many, theme, press }: { many: number; theme: Theme; press(): void }) {
@@ -231,104 +184,5 @@ function Thumbnail({
         style={{ width: "100%", height: "100%" }}
       />
     </Pressable>
-  );
-}
-
-interface Shown extends Props {
-  names: readonly string[];
-  chat: boolean;
-  version: string;
-  at: number;
-  go(at: number): void;
-}
-
-/** One picture over the page, with its notes, and the arrows to the others of the line. */
-function Marked({
-  agentId,
-  theme,
-  compact,
-  names,
-  at,
-  read,
-  marked,
-  leave,
-}: Props & {
-  names: readonly string[];
-  at: number;
-  read(name: string): Promise<string | null>;
-  marked(name: string): number;
-  leave(): void;
-}) {
-  // The line can get more pictures meanwhile: these are the ones it had.
-  const [pictures] = useState(() => ({
-    at,
-    many: names.length,
-    read: (place: number) => read(names[place]!),
-    marked: (place: number) => marked(names[place]!),
-  }));
-  return (
-    <Walk agentId={agentId} pictures={pictures} theme={theme} compact={compact} leave={leave} />
-  );
-}
-
-/** On a phone, the sheet opens on this part of the window, and has its head and the arrows too. */
-const SHEET = { part: 0.65, rest: 180 };
-
-/** One picture, whole, in the room of the window. */
-function Large({ agentId, theme, compact, names, chat, version, at, go }: Shown) {
-  const { height } = useWindowDimensions();
-  const uri = useFile(agentId, names[at]!, true, chat, version);
-  const many = names.length;
-  const [pixels, setPixels] = useState<{ uri: string; width: number; height: number } | null>(null);
-  // Never over 100%, where each of its pixels is one of the screen.
-  const most =
-    pixels?.uri === uri && pixels?.width && pixels.height
-      ? {
-          maxWidth: pixels.width / PixelRatio.get(),
-          maxHeight: pixels.height / PixelRatio.get(),
-        }
-      : { opacity: 0 };
-  return (
-    <View style={{ gap: 12 }}>
-      <View
-        style={{
-          height: compact ? height * SHEET.part - SHEET.rest : height * 0.62,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        {uri ? (
-          <Image
-            accessibilityLabel={`Picture ${at + 1}`}
-            source={{ uri }}
-            resizeMode="contain"
-            onLoad={(event) =>
-              sizeOf(event, uri, (width, tall) => setPixels({ uri, width, height: tall }))
-            }
-            style={{ width: "100%", height: "100%", ...most }}
-          />
-        ) : null}
-      </View>
-      <View
-        style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}
-      >
-        {many > 1 ? (
-          <IconButton
-            icon="ChevronLeft"
-            label="The picture before"
-            theme={theme}
-            onPress={() => go((at + many - 1) % many)}
-          />
-        ) : null}
-        {many > 1 ? (
-          <IconButton
-            icon="ChevronRight"
-            label="The next picture"
-            theme={theme}
-            onPress={() => go((at + 1) % many)}
-          />
-        ) : null}
-      </View>
-    </View>
   );
 }

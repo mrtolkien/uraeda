@@ -3,7 +3,16 @@ import { actOf, type Name } from "../shared/acts.ts";
 import { keptComments, withPlaced } from "../shared/comment.ts";
 import { readFeature } from "../shared/feature.ts";
 import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow.ts";
-import { INBOX, type Item, kept, openQuestions, readItems } from "../shared/inbox.ts";
+import {
+  type Decision,
+  DECISIONS,
+  INBOX,
+  type Item,
+  kept,
+  openQuestions,
+  readDecisions,
+  readItems,
+} from "../shared/inbox.ts";
 import { type Progress, PROGRESS, readProgress } from "../shared/progress.ts";
 import type { Metadata } from "../shared/stored.ts";
 import { readTurn, type Turn, TURN } from "../shared/turn.ts";
@@ -85,6 +94,17 @@ export const changeInbox = (
     const { metadata } = await sessionOf(paseo, agentId);
     const waiting = new Set(openQuestions(metadata).map(({ id }) => id));
     await ref.setMetadata({ [INBOX]: kept(next(readItems(metadata), waiting), waiting) });
+  });
+
+export const changeDecisions = (
+  paseo: Paseo,
+  agentId: string,
+  next: (before: Decision[]) => Decision[],
+) =>
+  inTurn(agentId, async () => {
+    const ref = paseo.agents.ref(agentId);
+    const { metadata } = await sessionOf(paseo, agentId);
+    await ref.setMetadata({ [DECISIONS]: next(readDecisions(metadata)) });
   });
 
 /** What the human did on one of their devices. */

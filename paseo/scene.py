@@ -11,6 +11,9 @@ WIDE, TALL = 5120, 3200
 # A part of the size, to look at a change in seconds: PART=30
 PART = int(os.environ.get("PART", "100"))
 
+# How much the grain of the film moves a colour
+GRAIN = 0.04
+
 
 def noise(x, y, seed):
     """Smooth noise from -1 to 1: gradients on a grid, eased between its points."""
@@ -146,25 +149,46 @@ def picture(points):
     return image
 
 
-def bloom(path, much=0.55):
-    """Light runs over around what is bright, near it and far from it."""
+def film(path):
+    """What a lens in wet air and a fast film do to light: it spreads, turns red at its edge, and has grain."""
     image = bpy.data.images.load(path)
     wide, tall = image.size
     points = np.empty(wide * tall * 4, dtype=np.float32)
     image.pixels.foreach_get(points)
     points = points.reshape(tall, wide, 4)
-    bright = np.clip(points[..., :3] - 0.45, 0, 1) * 1.8
+    colors = points[..., :3]
     fy, fx = np.fft.fftfreq(tall)[:, None], np.fft.rfftfreq(wide)[None]
-    glow = 0
-    for reach, part in ((tall * 0.006, 0.5), (tall * 0.022, 0.6), (tall * 0.075, 0.7)):
-        way = np.exp(-2 * (np.pi * reach) ** 2 * (fx**2 + fy**2))
-        glow = glow + part * np.stack(
-            [
-                np.fft.irfft2(np.fft.rfft2(bright[..., c]) * way, (tall, wide))
-                for c in range(3)
-            ],
-            -1,
-        )
-    points[..., :3] = 1 - (1 - points[..., :3]) * (1 - np.clip(glow * much, 0, 1))
+    far = fx**2 + fy**2
+
+    def spread(what, *ways):
+        """Blurs of several reaches, in parts of the height, each with its own strength."""
+        way = sum(much * np.exp(-2 * (np.pi * reach * tall) ** 2 * far) for reach, much in ways)
+        parts = [np.fft.irfft2(np.fft.rfft2(what[..., c]) * way, (tall, wide)) for c in range(3)]
+        return np.stack(parts, -1).astype(np.float32)
+
+    over = lambda under, light: 1 - (1 - under) * (1 - np.clip(light, 0, 1))
+    bright = np.clip(colors - 0.4, 0, 1) * 1.7
+    # the air: all that is lit gives a veil, near it and far from it
+    veiled = colors * 0.8 + spread(colors, (0.004, 0.1), (0.03, 0.1))
+    veiled = over(veiled, spread(bright, (0.005, 0.24), (0.022, 0.34), (0.08, 0.5), (0.2, 0.35)))
+    # the film: light that passes through it comes back from behind, red
+    hot = np.clip(colors.max(-1, keepdims=True) - 0.62, 0, 1) * np.array([1.0, 0.24, 0.12])
+    veiled = over(veiled, spread(hot, (0.0045, 1.1), (0.012, 0.6)))
+    # the grain: clumps of silver, most of it in what is neither black nor white
+    roll, size = np.random.default_rng(3), 3.0 / 3200
+    clumps = np.exp(-2 * (np.pi * size * 0.42 * tall) ** 2 * far) * (1 - 0.8 * np.exp(-far * (tall * size * 6) ** 2))
+
+    def grain():
+        one = np.fft.irfft2(np.fft.rfft2(roll.normal(0, 1, (tall, wide))) * clumps, (tall, wide))
+        return one / one.std()
+
+    light = veiled @ np.array([0.2126, 0.7152, 0.0722])
+    much = GRAIN * (0.45 + 1.4 * np.sqrt(np.clip(light, 0, 1)) * (1 - 0.6 * light))
+    same = grain()
+    for c in range(3):
+        veiled[..., c] += much * (0.85 * same + 0.4 * grain())
+    y, x = np.meshgrid(np.linspace(-1, 1, tall), np.linspace(-1, 1, wide), indexing="ij")
+    veiled *= (1 - 0.16 * np.clip(np.hypot(x, y) - 0.55, 0, 1))[..., None]
+    points[..., :3] = np.clip(veiled, 0, 1)
     image.pixels.foreach_set(points.ravel())
     image.save()
