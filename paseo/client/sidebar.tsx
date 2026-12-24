@@ -14,15 +14,17 @@ import {
 import { Icon, ProjectIcon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Pressable, Text, View } from "react-native";
+import { Animated, AppState, Pressable, Text, View } from "react-native";
 import { doAct } from "../shared/acts.ts";
 import { type Kind, readProgress } from "../shared/progress.ts";
 import { isSettled } from "../shared/settled.ts";
+import { type Arrange, Grip, Names, useArrange, useOrder } from "./arrange.tsx";
 import { type Asks, useAsks } from "./asks.ts";
 import { hasFailed, kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
 import { SideButton } from "./lines.tsx";
 import { dotColor, type Press, size, thin } from "./look.ts";
+import { byPlace, NO_PROJECT } from "./order.ts";
 import { openProject } from "./pages.ts";
 import { openOverview } from "./overview-tab.ts";
 import { Row } from "./row.tsx";
@@ -62,40 +64,69 @@ const isOpen = ({ active }: Props, { ref, workspace }: PluginAgentSnapshot) =>
   active.agent ? active.agent.key === ref.key : active.workspace?.key === workspace.key;
 const stateWith = (asks: Asks) => (agent: PluginAgentSnapshot) => stateOf(agent, asks(agent));
 
-/** Paseo gives each session with no project a folder of its own: together, they are one group. */
-const NO_PROJECT = "none";
 /** The scope of the keys that need the sidebar. */
 export const SIDEBAR = "sidebar";
 /** Paseo's own icon for them, which it gives to no plugin by name. */
 const DOTTED_FOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6h3a2 2 0 0 1 2 2v2"/><path d="M22 14v4a2 2 0 0 1-2 2h-3"/><path d="M13 20h-2"/><path d="M7 20H4a2 2 0 0 1-2-2v-4"/><path d="M2 10V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.67.9l.81 1.2a2 2 0 0 0 1.69.9H13"/></svg>`;
-/** Sessions under their project. In a project, what waits for the user is at the top. */
-export function Sessions(view: Props) {
-  const groups = useWorkspaces({
-    orderBy: ["createdAt", "desc"],
+/** The projects, in the order that the user gave them. */
+function useProjects(order: readonly string[]) {
+  const compare = useMemo(() => byPlace(order), [order]);
+  return useWorkspaces({
+    orderBy: (a, b) => compare(a, b) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
     groupBy: (workspace) => workspace.projectId ?? NO_PROJECT,
   });
+}
+
+/** Sessions under their project. In a project, what waits for the user is at the top. */
+export function Sessions(view: Props) {
+  const placed = useOrder();
+  const groups = useProjects(placed.order);
   const asks = useAsks();
   const bare = useBare(groups);
   const some = useAgents({ where: shown }).length > 0 || bare.size > 0;
   const [height, setHeight] = useState(600);
+  const [room, setRoom] = useState(600);
   const walk = useWalk(view, groups);
+  const keys = groups.map(({ key }) => key);
+  const arrange = useArrange(keys, placed, room, view.layout.compact ? 48 : 36);
+  const nameOf = (id: string) => {
+    const first = groups.find(({ key }) => key === id)?.items[0];
+    return first ? <ProjectHead first={first} view={view} /> : null;
+  };
   return (
     <View style={{ flex: 1 }} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
       <Counts view={view} asks={asks} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
-        {some ? null : <NoSession view={view} all={groups.length > 0} />}
-        {groups.map((group) => (
-          <Project
-            key={group.key}
-            id={group.key}
-            workspaces={group.items}
-            bare={bare}
-            asks={asks}
-            view={view}
-            walk={walk}
-          />
-        ))}
-      </ScrollView>
+      <View
+        ref={arrange.box}
+        onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
+        style={{ flex: 1, overflow: "hidden" }}
+      >
+        <Animated.View style={{ flex: 1, opacity: arrange.rest }}>
+          <ScrollView
+            {...arrange.scroll}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingBottom: 12 }}
+          >
+            {some ? null : <NoSession view={view} all={groups.length > 0} />}
+            {/* Another order for a moment, before the user's own is read, would be a jump. */}
+            {placed.loaded
+              ? groups.map((group) => (
+                  <Project
+                    key={group.key}
+                    id={group.key}
+                    workspaces={group.items}
+                    bare={bare}
+                    asks={asks}
+                    view={view}
+                    walk={walk}
+                    arrange={arrange}
+                  />
+                ))
+              : null}
+          </ScrollView>
+        </Animated.View>
+        <Names arrange={arrange} view={view} draw={nameOf} />
+      </View>
       <Settled
         view={view}
         height={height}
@@ -175,6 +206,7 @@ function Project({
   asks,
   view,
   walk,
+  arrange,
 }: {
   id: string;
   workspaces: readonly WorkspaceRef[];
@@ -182,6 +214,7 @@ function Project({
   asks: Asks;
   view: Props;
   walk: Walk;
+  arrange: Arrange;
 }) {
   const entered = useEntered();
   const memory = `uraeda.fold.${id}`;
@@ -232,17 +265,16 @@ function Project({
       </View>
     </Slide>
   );
-  const many = (part: string) =>
-    calm.reduce(
-      (sum, { key, items }) => sum + (key.split(" ").includes(part) ? items.length : 0),
-      0,
-    );
+  const many = (part: string) => manyOf(calm, part);
   const empty = workspaces.filter(({ key }) => bare.has(key));
   // A project with nothing but settled sessions leaves the list, and slides away as a row does.
-  if (!agents.length && !empty.length) return <Smooth>{null}</Smooth>;
+  const [first] = workspaces;
+  if (!first || !(agents.length + empty.length)) return <Smooth>{null}</Smooth>;
   return (
     <Smooth>
-      {workspaces[0] ? <ProjectHead first={workspaces[0]} view={view} /> : null}
+      <Grip id={id} arrange={arrange}>
+        <ProjectHead first={first} view={view} arrange={arrange} />
+      </Grip>
       {alone.map(row)}
       {folds ? (
         <Slide key={FOLD} id={FOLD} order={order} heights={heights}>
@@ -267,6 +299,10 @@ function Project({
     </Smooth>
   );
 }
+
+/** How many of the folded sessions are of a kind, or in a state. */
+const manyOf = (calm: readonly { key: string; items: readonly unknown[] }[], part: string) =>
+  calm.reduce((sum, { key, items }) => sum + (key.split(" ").includes(part) ? items.length : 0), 0);
 
 const FOLD = "fold";
 const count = (many: number, one: string) => (many ? `${many} ${one}${many === 1 ? "" : "s"}` : "");
@@ -447,37 +483,39 @@ function Counts({ view, asks }: { view: Props; asks: Asks }) {
   );
 }
 
-function ProjectHead({ first, view }: { first: WorkspaceRef; view: Props }) {
+interface HeadProps {
+  view: Props;
+  /** Missing on the name that is in the hand, which has no buttons. */
+  arrange?: Arrange;
+}
+
+function ProjectHead({ first, ...rest }: HeadProps & { first: WorkspaceRef }) {
   const ref = useWorkspace(first, (workspace) => workspace.project);
-  if (!ref) return <Head name="No project" view={view} />;
-  return <NamedHead project={ref} view={view} />;
+  return ref ? <NamedHead project={ref} {...rest} /> : <Head name="No project" {...rest} />;
 }
 
 function NamedHead({
   project,
-  view,
-}: {
-  project: NonNullable<PluginWorkspaceSnapshot["project"]>;
-  view: Props;
-}) {
+  ...rest
+}: HeadProps & { project: NonNullable<PluginWorkspaceSnapshot["project"]> }) {
   const name = useProject(project, (item) => item.displayName) ?? "";
-  return <Head name={name} project={project} view={view} />;
+  return <Head name={name} project={project} {...rest} />;
 }
 
 function Head({
   name,
   project,
   view,
-}: {
+  arrange,
+}: HeadProps & {
   name: string;
   project?: NonNullable<PluginWorkspaceSnapshot["project"]>;
-  view: Props;
 }) {
   const { colors } = view.theme;
   const { compact } = view.layout;
   const [over, setOver] = useState(false);
   const open = () => {
-    if (!project) return;
+    if (!project || arrange?.busy()) return;
     openProject(project.id);
     view.dismiss();
   };
@@ -517,10 +555,10 @@ function Head({
       >
         {name}
       </Text>
-      {project && over && !compact ? (
+      {project && arrange && over && !compact ? (
         <SideButton icon="Ellipsis" label={`Open the page of ${name}`} view={view} onPress={open} />
       ) : null}
-      {project ? (
+      {project && arrange ? (
         <SideButton
           icon="Plus"
           label={`New session in ${name}`}

@@ -91,6 +91,8 @@ the last reply.
   even a count.
 - Sessions are "grouped by project" and "sorted by status inside the project", what needs the human
   first.
+- Projects stand where the human dragged them: "it's weird that they jump around. Just let me order
+  them manually, by dragging the project name." Nothing that happens in a project moves it.
 - A feature reads as a flow: "1 card per step, linking the artifacts, and flowing from one step to
   the other", what a step made above it, and its subagents under it. A card is a step, never a task,
   so a build of thirty tasks still reads at a glance.

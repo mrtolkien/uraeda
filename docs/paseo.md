@@ -31,6 +31,10 @@ row says what the session is for and what it does now, with its task while it bu
 - **Reports and jobs that ask for nothing fold into one line** per project. One that needs you
   leaves it.
 
+**Drag a project by its name to move it.** On a phone, hold the name first. The projects then stay
+where you put them, on all your devices, whatever starts or ends in them. One that you never moved
+comes at the end, by name.
+
 **Settle a session when you are done with it**: press the check on its row, or ⇧⌘S with the session
 open (Ctrl+Shift+S on Linux and Windows). On a phone, hold the row. Settling stops nothing and
 deletes nothing. A settled session moves to "Settled", the folded line at the bottom of the sidebar,

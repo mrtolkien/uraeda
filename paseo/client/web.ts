@@ -416,6 +416,18 @@ export async function squared(uri: string): Promise<string> {
   return canvas.toDataURL("image/png");
 }
 
+/** Keeps a finger that holds something from scrolling the page, or opening its menu. */
+export function holdPage(): () => void {
+  if (!page) return () => {};
+  const { document } = page;
+  const stay = (event: PageEvent) => event.preventDefault();
+  const names = ["touchmove", "contextmenu"];
+  for (const name of names) document.addEventListener(name, stay, { passive: false });
+  return () => {
+    for (const name of names) document.removeEventListener(name, stay);
+  };
+}
+
 /** What this device alone remembers. */
 export const remembered = (key: string) => page?.localStorage.getItem(key) ?? null;
 export const remember = (key: string, value: string) => page?.localStorage.setItem(key, value);

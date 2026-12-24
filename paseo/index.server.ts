@@ -15,6 +15,7 @@ import { recordSubagents } from "./server/subagents.ts";
 import { recordTurns } from "./server/turn.ts";
 import { comments } from "./shared/comment.ts";
 import { hello } from "./shared/hello.ts";
+import { projectOrder } from "./shared/order.ts";
 
 export default function contribute(server: PluginServerContext) {
   // From 0.22.4 on, Paseo takes back the client it gives a handler, and has one for the plugin.
@@ -29,6 +30,7 @@ export default function contribute(server: PluginServerContext) {
   answerReports(server);
   answerFiles(server);
   answerProjects(server);
+  server.registerSettings(projectOrder);
   server.handle(hello, async (_input, { paseo }) => {
     holdPaseo(paseo);
     return {};
