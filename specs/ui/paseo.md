@@ -128,6 +128,12 @@ the last reply.
   distracting": "one icon per group", the logo beside its first session. A line names them,
   "Working", as one names the settled, and folds them too: it alone carries the blue dot, and their
   count.
+- That list was "hard to read" while nothing stood between its rows: "each session should be
+  separated from the others, the pane shouldn't be per-project". Each one is a card with a faint
+  ground, and a wider gap parts the projects. "Make the card start after the 'icon column'": in it,
+  the logo would be the first session's alone, and beside the cards it names them all. Under a muted
+  title, what it does is smaller, and at rest on a dark theme fainter. Its platform, its severity,
+  its parts, and its bar stay: "I like stuff like this".
 - No row of the sidebar says how long ago something happened: "it's clutter".
 - A session that is written and not sent has a row, "like a workspace that hasn't started yet, and
   to which I could navigate, and which would stay as-is": its words, its project, and its model come

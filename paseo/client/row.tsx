@@ -7,9 +7,10 @@ import type { Kind, Progress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { Button } from "./controls.tsx";
 import { Dot } from "./dot.tsx";
+import { LIFT, SESSION } from "./glass.ts";
 import { allOver, KIND } from "./kinds.ts";
 import { SideButton } from "./lines.tsx";
-import { accentInk, dotColor, glowOf, hushed, inkColor, MONO, size, thin } from "./look.ts";
+import { accentInk, dotColor, glowOf, hushed, inkColor, MONO, size, thin, under } from "./look.ts";
 import { PartLights } from "./parts.tsx";
 import { Severity } from "./severity.tsx";
 import { Smooth } from "./smooth.tsx";
@@ -30,8 +31,8 @@ interface RowProps {
   kind?: Kind;
   progress?: Progress;
   /**
-   * The row is out of its project, among others that ask for nothing: it is lower and quieter. Only
-   * the first one of a project has its logo.
+   * The row is out of its project, among others that ask for nothing: it is quieter, on a card of
+   * its own. The logo of its project is beside the first card alone, for those under it too.
    */
   project?: { logo: ReactNode; name: string };
   active: boolean;
@@ -69,14 +70,37 @@ export const BOX = {
 } as const;
 
 /** On the row that is open. Our themes light it. */
-const BAR = {
-  position: "absolute",
-  left: 0,
-  top: 9,
-  bottom: 9,
-  width: 3,
-  borderRadius: 2,
-} as const;
+function Bar({ theme }: Pick<Props, "theme">) {
+  return (
+    <View
+      testID="uraeda-bar"
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 9,
+        bottom: 9,
+        width: 3,
+        borderRadius: 2,
+        backgroundColor: accentInk(theme),
+      }}
+    />
+  );
+}
+
+/** Where the words of the sidebar start, after the column of the dots and the logos. */
+const WORDS_AT = 36;
+
+/** What a session stands on among those of other projects: it holds the row, and what opens under it. */
+const cardOf = ({ theme }: Props) => ({
+  marginLeft: WORDS_AT,
+  marginRight: 6,
+  marginBottom: 4,
+  borderRadius: BOX.borderRadius,
+  backgroundColor: thin(theme.colors.foreground, SESSION.rest),
+});
+
+/** The bar of a build stands clear of the card's edge. */
+const inCard = (building: boolean) => ({ paddingLeft: 10, paddingBottom: building ? 14 : 8 });
 
 /** As long as a computer waits for the second press of a double click. */
 const TWICE = 400;
@@ -120,14 +144,16 @@ export function Row({
   const [room, setRoom] = useState(260);
   const [menu, setMenu] = useState(false);
   const words = project && !active ? { ...view, theme: hushed(view.theme) } : view;
+  const facts = project ? { ...view, theme: under(words.theme, !over && !active) } : view;
   const building = total > 0 && done < total;
+  const lift = project ? SESSION : LIFT;
   const { compact } = view.layout;
   const press = useTwice(onPress, compact ? undefined : overview);
   return (
     <View
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
-      style={{ paddingHorizontal: 6, paddingBottom: 2 }}
+      style={project ? cardOf(view) : { paddingHorizontal: 6, paddingBottom: 2 }}
     >
       <Pressable
         accessibilityRole="button"
@@ -138,14 +164,12 @@ export function Row({
         onLongPress={compact ? () => setMenu(!menu) : undefined}
         style={{
           ...BOX,
-          ...(project && !compact ? { paddingVertical: 5 } : null),
-          backgroundColor: thin(colors.foreground, active ? 0.09 : over ? 0.05 : 0),
+          ...(project ? inCard(building) : null),
+          backgroundColor: thin(colors.foreground, active ? lift.open : over ? lift.over : 0),
         }}
       >
-        {active ? (
-          <View testID="uraeda-bar" style={{ ...BAR, backgroundColor: accentInk(view.theme) }} />
-        ) : null}
-        <Side view={view} state={state} glows={glows} kind={kind} project={project} />
+        {active ? <Bar theme={view.theme} /> : null}
+        {project ? null : <Side view={view} state={state} glows={glows} kind={kind} />}
         <View
           onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
           style={{ flex: 1, minWidth: 0 }}
@@ -158,7 +182,7 @@ export function Row({
             buttons={over && !compact ? (settle ? 2 : 1) : 0}
           />
           <Facts
-            view={words}
+            view={facts}
             state={state}
             now={now}
             where={where}
@@ -169,14 +193,22 @@ export function Row({
           {parts.length && !allOver(parts) ? (
             <PartLights parts={parts} theme={words.theme} compact={view.layout.compact} />
           ) : null}
-          {building ? <Track done={done} total={total} live={live} view={view} /> : null}
+          <Track done={done} total={total} live={live} view={view} below={project ? 7 : 5} />
         </View>
       </Pressable>
       {over && !compact ? (
-        <Buttons view={view} title={title} settle={settle} more={() => setMenu(!menu)} />
+        <Buttons
+          view={view}
+          title={title}
+          settle={settle}
+          more={() => setMenu(!menu)}
+          right={project ? 4 : 10}
+        />
       ) : null}
+      <Beside logo={project?.logo} />
       <Menu
         view={view}
+        left={project ? 10 : 30}
         open={menu}
         close={() => setMenu(false)}
         overview={overview}
@@ -188,15 +220,19 @@ export function Row({
   );
 }
 
-/** Left of the words: its state and its kind. Out of its project, the logo alone, on the first row. */
+/** In the column of the logos, level with the title of the card. */
+function Beside({ logo }: { logo: ReactNode }) {
+  if (!logo) return null;
+  return <View style={{ position: "absolute", left: 12 - WORDS_AT, top: 10 }}>{logo}</View>;
+}
+
+/** Left of the words: its state and its kind. */
 function Side({
   view: { theme, layout },
   state,
   glows,
   kind,
-  project,
-}: Pick<RowProps, "view" | "state" | "glows" | "kind" | "project">) {
-  if (project) return <View style={{ paddingTop: 2, width: 16 }}>{project.logo}</View>;
+}: Pick<RowProps, "view" | "state" | "glows" | "kind">) {
   return (
     <View style={{ paddingTop: 2, alignItems: "center", gap: 3 }}>
       <Dot state={state} theme={theme} glows={glows} />
@@ -219,9 +255,10 @@ function Buttons({
   title,
   settle,
   more,
-}: Pick<RowProps, "view" | "title" | "settle"> & { more(): void }) {
+  right,
+}: Pick<RowProps, "view" | "title" | "settle"> & { more(): void; right: number }) {
   return (
-    <View style={{ position: "absolute", right: 10, top: 4, flexDirection: "row" }}>
+    <View style={{ position: "absolute", right, top: 4, flexDirection: "row" }}>
       {settle ? (
         <SideButton icon="Check" label={`Settle ${title}`} view={view} onPress={settle} />
       ) : null}
@@ -233,6 +270,7 @@ function Buttons({
 /** Under the row: a phone has no pointer, so it has the row's first button here too. */
 function Menu({
   view,
+  left,
   open,
   close,
   overview,
@@ -240,6 +278,8 @@ function Menu({
   works,
   workspace,
 }: Pick<RowProps, "view" | "overview" | "settle" | "works" | "workspace"> & {
+  /** Where the words of the row start. */
+  left: number;
   open: boolean;
   close(): void;
 }) {
@@ -255,10 +295,13 @@ function Menu({
   };
   return (
     <Smooth>
-      {works ? <Under view={view} words="Still working. Settle it once its turn ends." /> : null}
+      {works ? (
+        <Under view={view} left={left} words="Still working. Settle it once its turn ends." />
+      ) : null}
       {open ? (
         <Under
           view={view}
+          left={left}
           words={
             many > 1
               ? `Archive takes all ${many} sessions of this workspace, stops its terminals, and frees its folder.`
@@ -287,7 +330,7 @@ function Menu({
         </Under>
       ) : null}
       {refused ? (
-        <Under view={view} words={refused}>
+        <Under view={view} left={left} words={refused}>
           <Button label="Keep" tall={tall} theme={theme} onPress={keep} />
           <Button
             label="Archive anyway"
@@ -384,15 +427,17 @@ function small({ theme, layout }: Props) {
 /** Under the row: a few words, and what can be done. An archive that Paseo refuses says what it would lose. */
 export function Under({
   view,
+  left = 30,
   words,
   children,
 }: {
   view: Props;
+  left?: number;
   words: string;
   children?: ReactNode;
 }) {
   return (
-    <View style={{ paddingLeft: 30, paddingRight: 8, paddingTop: 4, paddingBottom: 8, gap: 8 }}>
+    <View style={{ paddingLeft: left, paddingRight: 8, paddingTop: 4, paddingBottom: 8, gap: 8 }}>
       <Text style={{ ...small(view).line, color: view.theme.colors.foregroundMuted }}>{words}</Text>
       {children ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{children}</View>
@@ -407,20 +452,30 @@ function Track({
   total,
   live,
   view,
+  below,
 }: {
   done: number;
   total: number;
   live: boolean;
   view: Props;
+  below: number;
 }) {
   const { colors } = view.theme;
+  if (done >= total) return null;
   const cells = Math.min(total, 24);
   const filled = Math.floor((done / total) * cells);
   const ink = dotColor(view.theme, live ? "working" : "quiet");
   return (
     <View
       accessibilityLabel={`${done} of ${total} tasks done`}
-      style={{ position: "absolute", left: 0, right: 0, bottom: -5, flexDirection: "row", gap: 2 }}
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: -below,
+        flexDirection: "row",
+        gap: 2,
+      }}
     >
       {Array.from({ length: cells }, (_, index) => (
         <View
