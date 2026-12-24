@@ -46,7 +46,7 @@ export const MOCHA: Palette = {
   lit: {
     light: ["#cba6f7", "#89b4fa"],
     glass: "#0e0e18",
-    pane: 0.48,
+    pane: 0.68,
     radius: 12,
     font: "slab",
   },
@@ -78,7 +78,7 @@ export const LATTE: Palette = {
   lit: {
     light: ["#8839ef", "#1e66f5"],
     glass: "#f7f8fc",
-    pane: 0.48,
+    pane: 0.68,
     radius: 12,
     font: "slab",
   },
@@ -109,7 +109,7 @@ const NEON: Palette = {
   lit: {
     light: ["#ff4fc3", "#27e3ff"],
     glass: "#05050c",
-    pane: 0.48,
+    pane: 0.68,
     radius: 4,
     font: "chamfer",
   },
@@ -140,7 +140,7 @@ const EMBER: Palette = {
   lit: {
     light: ["#ff7a8c", "#ffcb73"],
     glass: "#0f0806",
-    pane: 0.48,
+    pane: 0.68,
     radius: 14,
     font: "press",
   },
@@ -171,7 +171,7 @@ const SAKURA: Palette = {
   lit: {
     light: ["#ff8fb4", "#b49bff"],
     glass: "#100c1b",
-    pane: 0.48,
+    pane: 0.68,
     radius: 9,
     font: "neon",
   },
@@ -202,7 +202,7 @@ const RISO: Palette = {
   lit: {
     light: ["#ff48b0", "#3247d8"],
     glass: "#f6f8f5",
-    pane: 0.48,
+    pane: 0.68,
     radius: 6,
     font: "print",
   },

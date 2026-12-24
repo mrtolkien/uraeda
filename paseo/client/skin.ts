@@ -5,11 +5,18 @@ import { CARD, PILLS, ROW, sheenOf, tintOf } from "./glass.ts";
 import { CODE, fontOf, type Palette, PALETTES, washOf } from "./palettes.ts";
 
 /** The space around a pane, where the ground shows. */
-const GAP = 10;
+const GAP = 8;
+/** The middle of the head of a pane, from the top of the window. Paseo's heads are 36 high. */
+export const HEAD_LINE = GAP + 18;
+/** The animation of nothing that starts when a theme of ours comes in use. */
+export const DRESSED = "uraeda-dressed-";
 
-/** A little grain, so that the soft colours of the glass show no steps. */
+/**
+ * A little grain. A screen has 256 steps of each colour, and the glass has few of them: with none, each
+ * step shows as a line. So it lies under the tint, which rounds the colours once more.
+ */
 const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.5"/></filter><rect width="240" height="240" filter="url(#n)" opacity=".06"/></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.5"/></filter><rect width="240" height="240" filter="url(#n)" opacity=".06"/></svg>',
 )}")`;
 
 const inUse = ({ colors }: Palette) => `@container style(--colors-surface0: ${colors.background})`;
@@ -27,8 +34,10 @@ function tokens(palette: Palette) {
   const { colors, lit, status, appearance } = palette;
   const [one, other] = lit.light;
   const dark = appearance === "dark";
-  return `${inUse(palette)} {
+  return `@keyframes ${DRESSED}${palette.id} {}
+${inUse(palette)} {
   body {
+    animation: ${DRESSED}${palette.id} 1ms;
     --ura-lit: 1;
     --ura-dark: ${dark ? 1 : 0};
     --ura-page: ${colors.background};
@@ -78,8 +87,12 @@ const SLIDE = '[style^="background-color: rgb(242, 242, 242)"]';
 const SCREEN = `${SLIDE} > div > [style^="background-color"]`;
 const TITLE = 'div:has(+ [data-testid="new-workspace-ref-picker-row"]) > div';
 const COMPOSER = '[data-testid="message-input-root"] > div > div > div:first-child';
+/** On a Mac, Paseo lays the button of the sidebar over the page, beside the buttons of the window. */
+const TOGGLE = '[style*="display: contents"] > div:has(> [data-testid="menu-button"])';
 /** Every page of Paseo has one, also the pages that this sheet does not know. */
 const HEAD = '[data-testid="composer-dock-header"]';
+/** On a Mac, the button of the files lies over the page too, in the corner of the window. */
+const FILES = `div:not(${HEAD} *, ${SIDE} *):has(> [data-testid="workspace-explorer-toggle"])`;
 
 /** The panes of Paseo's other pages: the settings have two, and the others are one under their head. */
 const SETTINGS = '[data-testid="settings-sidebar"]';
@@ -118,7 +131,7 @@ const glass = (still: "fixed" | "scroll") => `
 /** A field on a pane, with the two lights in its border: the glass goes on in it, and hides them. */
 const FIELD = `
   background: linear-gradient(var(--ura-card), var(--ura-card)) padding-box,
-    linear-gradient(var(--ura-tint), var(--ura-tint)) padding-box, var(--ura-blur) center / cover fixed padding-box,
+    ${GRAIN} padding-box, linear-gradient(var(--ura-tint), var(--ura-tint)) padding-box, var(--ura-blur) center / cover fixed padding-box,
     linear-gradient(100deg, var(--ura-one), var(--ura-other)) border-box !important;`;
 const EDGE = `
   border-radius: var(--ura-radius);
@@ -175,6 +188,20 @@ ${ANY} ${PANE} > div:has(${TERMINAL}) { mix-blend-mode: var(--ura-blend); }
 ${SHELL} ${SIDEBAR} { padding: ${GAP}px 0 ${GAP}px ${GAP}px; }
 ${SHELL} ${SIDEBAR} > div {${glass("fixed")}${EDGE}
   overflow: hidden;
+}
+/* The panes are lower than Paseo's flat heads, and \`placeLights\` moves the buttons of the window as much. */
+${SHELL} ${TOGGLE} { margin-top: ${GAP - 1}px; }
+${SHELL} ${FILES} { translate: -${GAP}px ${GAP}px; }
+/* On the empty page no pane is under it once the sidebar is closed: it has a small one, with the window's buttons. */
+${SHELL}:has(${EMPTY}) ${TOGGLE}:has(> [aria-expanded="false"])::before {
+  content: "";
+  position: absolute;
+  inset: 0 4px 0 ${GAP}px;
+  z-index: -1;${glass("fixed")}${EDGE}
+}
+${SHELL} ${EMPTY} [data-testid="menu-button"] {${glass("fixed")}${EDGE}
+  left: ${GAP}px;
+  top: ${GAP}px;
 }
 ${SIDEBAR} > div, ${SIDEBAR} > div > div, ${SIDEBAR} > div > div > div { border-right-color: transparent; }
 /* The panel is wider than its form where there is room, and keeps the gap to the sidebar and the window's edge. */
