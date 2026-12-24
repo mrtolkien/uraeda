@@ -216,6 +216,17 @@ export const SCENES: Scene[] = [
           name: "Linux",
           state: "failed",
           now: "Does not start: `libssl` is not in the package",
+          log: [
+            "   Compiling todo-sync v2.4.0",
+            "   Compiling todo-app v2.4.0",
+            "    Finished release profile in 6m 12s",
+            "Packs todo_2.4.0_amd64.deb",
+            "Installs it on a clean machine",
+            "Starts todo",
+            "todo: error while loading shared libraries:",
+            "  libssl.so.3: cannot open shared object file",
+            "The package did not start (exit code 127)",
+          ].join("\n"),
           minutesAgo: [31, 6],
         },
         {

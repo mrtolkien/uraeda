@@ -23,6 +23,7 @@ that does not call the tools shows its title and its state alone.
 
 - The sidebar groups sessions by project, with what needs you first. Settle a session with ⇧⌘S.
 - Double-click a session to open its overview.
+- A project has a page, to set its icon and pull its main branch.
 - ⌘U opens the first unread session, and Ctrl+Tab the next one of the sidebar.
 - A picture that you paste is named in your message, as `[Image 1]`.
 - A comment on a paragraph, or on selected words with ⇧⌘L, leaves with your next message.

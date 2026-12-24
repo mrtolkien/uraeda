@@ -33,7 +33,7 @@ export const partInput = z.object({
     .string()
     .max(SHORT)
     .optional()
-    .describe("Its step now, or its result, about 40 characters"),
+    .describe("Its step now, its result, or the error that stopped it, about 40 characters"),
   link: z
     .string()
     .max(2000)
@@ -135,6 +135,8 @@ const partSchema = partInput.extend({
   /** When it started, and when it ended, written by the plugin. */
   from: z.string().optional(),
   to: z.string().optional(),
+  /** The last lines of what it wrote, when it failed. */
+  log: z.string().optional(),
 });
 export type Part = z.output<typeof partSchema>;
 
@@ -203,7 +205,7 @@ export function withSaid(
 /** The parts with their news: each keeps its place, and the time that it started and ended. */
 export function mergeParts(
   before: readonly Part[],
-  news: readonly z.output<typeof partInput>[],
+  news: readonly (z.output<typeof partInput> & Pick<Part, "log">)[],
   at: string,
 ): Part[] {
   const merged = new Map(before.map((part) => [part.name, part]));

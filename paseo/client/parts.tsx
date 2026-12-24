@@ -9,7 +9,9 @@ import { dotColor, inkColor, type Press, size, thin, type Theme, type } from "./
 import { openAddress } from "./links.ts";
 import { Marks } from "./marks.tsx";
 import { isAddress } from "./named.ts";
+import { Smooth } from "./smooth.tsx";
 import type { State } from "./state.ts";
+import { Fold } from "./tasks.tsx";
 
 type PartState = Part["state"];
 const STATE: Record<PartState, State> = {
@@ -157,6 +159,30 @@ export function PartBar({ parts, theme }: { parts: readonly Part[]; theme: Theme
   );
 }
 
+/** The lines of a log that are in sight at first: the error is at its end. */
+const LAST = 6;
+
+function Log({ text, theme }: { text: string; theme: Theme }) {
+  const [all, setAll] = useState(false);
+  const lines = text.split("\n");
+  const look = type(theme);
+  return (
+    <Smooth>
+      {lines.length > LAST ? (
+        <Fold
+          open={all}
+          press={() => setAll(!all)}
+          words={all ? "Show the end" : `${lines.length - LAST} lines before`}
+          theme={theme}
+        />
+      ) : null}
+      <Text selectable style={{ ...look.fact, color: theme.colors.foreground, paddingTop: 4 }}>
+        {(all ? lines : lines.slice(-LAST)).join("\n")}
+      </Text>
+    </Smooth>
+  );
+}
+
 const LEAST = 250;
 const GAP = 10;
 
@@ -181,7 +207,7 @@ export function PartBoard({
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, opacity: width ? 1 : 0 }}
     >
-      {parts.map(({ name, state, now: step, link: said, from, to }) => {
+      {parts.map(({ name, state, now: step, link: said, from, to, log }) => {
         const link = said && isAddress(said) ? said : null;
         const failed = state === "failed";
         const still = state === "waiting" || state === "skipped";
@@ -193,7 +219,8 @@ export function PartBoard({
             accessibilityLabel={`${name}: ${WORD[state]}${step ? `, ${step}` : ""}`}
             onPress={() => link && openAddress(link, { navigation, workspaceId })}
             style={({ hovered }: Press) => ({
-              width: each,
+              // The lines of a log need the room of two.
+              width: log ? width : each,
               flexDirection: "row",
               gap: 10,
               padding: 12,
@@ -238,6 +265,7 @@ export function PartBoard({
               >
                 <Marks text={step ?? WORD[state]} theme={theme} />
               </Text>
+              {log ? <Log text={log} theme={theme} /> : null}
             </View>
           </Pressable>
         );

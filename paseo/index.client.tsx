@@ -5,6 +5,8 @@ import { FirstTab } from "./client/first-tab.tsx";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
 import { Overview, ProgressPill } from "./client/overview.tsx";
 import { PALETTES } from "./client/palettes.ts";
+import { holdPages, PROJECT } from "./client/pages.ts";
+import { ProjectPage } from "./client/project.tsx";
 import { commentOnSelection, Reply, replySchema } from "./client/reply.tsx";
 import { SentComments } from "./client/sent.tsx";
 import { settleOpen } from "./client/settle.ts";
@@ -18,6 +20,12 @@ import { TOOL } from "./shared/progress.ts";
 export default function contribute(client: PluginClientContext) {
   client.rpc(hello, {}).catch((error) => console.error("The plugin was not greeted", error));
   client.addSidebarView({ id: "sessions", title: "Uraeda", Component: Sessions });
+  holdPages(client);
+  client.addScreen({
+    id: PROJECT,
+    title: "Project",
+    Component: ProjectPage,
+  });
   client.addAgentPanel({
     id: "overview",
     title: "Overview",

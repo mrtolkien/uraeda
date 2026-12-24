@@ -1,14 +1,16 @@
 import { constants, type FSWatcher, watch } from "node:fs";
 import { chmod, lstat, mkdir, open, readdir, rename, utimes, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { KINDS, mergeParts, NAME, partInput, type Progress, SHORT } from "../shared/progress.ts";
+import { PASEO_HOME } from "./home.ts";
 import { changeProgress, heldPaseo } from "./store.ts";
 
 /** A script finds the command here: `"${URAEDA_PROGRESS:-true}" Android working "Builds"`. */
 export const COMMAND = "URAEDA_PROGRESS";
 /** Every session runs the command, so it is where no session's sandbox writes: Paseo's own folder. */
-const HOME = join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "uraeda");
+const HOME = join(PASEO_HOME, "plugin-data", "uraeda");
 /** What scripts say is in the temporary folder, which can be written from inside a sandbox. */
 export const SAID = join(tmpdir(), `uraeda-said-${process.getuid?.() ?? 0}`);
 /** macOS clears its temporary folder of what nothing used for three days, and a turn can last longer. */
@@ -17,15 +19,29 @@ const KEEP_EVERY = 6 * 60 * 60 * 1000;
 const LONGEST = 1_000_000;
 export const SCRIPT = join(HOME, "progress");
 
+/** The end of a log that a script names: the error is there, and every device reads all of it. */
+const LINES = 20;
+const ENDS = 3000;
+/** What takes the place of the ends of its lines, in the one line that is written. */
+const BREAK = "\u001e";
+
 const TEXT = `#!/bin/sh
 # Shows where a script stands, in the sidebar and in the overview of the session that runs it.
 #   progress <platform> waiting|working|done|failed|skipped [what it does now] [link]
+#   progress <platform> failed [the error in a few words] [the path of its log]
 #   progress --now <words>    progress --title <words>    progress --kind <kind>
 # It never fails, and does nothing outside of a session.
 [ -n "$PASEO_AGENT_ID" ] && [ "$#" -gt 1 ] || exit 0
 said='${SAID.replaceAll("'", `'\\''`)}'
 line=$(date +%s)
+log=
+# Only the end of the log, read now: a script can delete it a moment later.
+if [ -n "$4" ] && [ -f "$4" ]; then
+  log=$(tail -n ${LINES} "$4" 2>/dev/null | tail -c ${ENDS} | tr '\\t\\n' ' \\036')
+  set -- "$1" "$2" "$3" ""
+fi
 for word in "$@"; do line="$line	$(printf '%s' "$word" | tr '\\t\\n' '  ')"; done
+[ -z "$log" ] || line="$line	$log"
 { printf '%s\\n' "$line" >> "$said/$PASEO_AGENT_ID"; } 2>/dev/null
 exit 0
 `;
@@ -40,7 +56,7 @@ const STATES: Record<string, string> = {
 };
 
 function withLine(before: Progress, line: string): Progress {
-  const [time, name = "", value = "", now, link] = line.split("\t");
+  const [time, name = "", value = "", now, link, log = ""] = line.split("\t");
   const when = new Date(Number(time) * 1000);
   if (!time || Number.isNaN(when.getTime())) return before;
   if (name === "--now") return { ...before, now: value.slice(0, SHORT) };
@@ -56,8 +72,13 @@ function withLine(before: Progress, line: string): Progress {
     ...(link ? { link } : {}),
   });
   if (!data) return before;
-  return { ...before, parts: mergeParts(before.parts ?? [], [data], when.toISOString()) };
+  const news = { ...data, ...(log ? { log: plain(log) } : {}) };
+  return { ...before, parts: mergeParts(before.parts ?? [], [news], when.toISOString()) };
 }
+
+/** A log without the colours of a terminal, and without empty lines at its end. */
+const plain = (log: string) =>
+  stripVTControlCharacters(log.slice(-ENDS)).replaceAll(BREAK, "\n").replaceAll("\r", "").trimEnd();
 
 /** Reads what scripts say as they say it. An agent that waits for one says nothing itself. */
 export function followScripts() {

@@ -23,6 +23,7 @@ import { hasFailed, kindOf } from "./kinds.ts";
 import { change } from "./kept.ts";
 import { SideButton } from "./lines.tsx";
 import { dotColor, type Press, size, thin } from "./look.ts";
+import { openProject } from "./pages.ts";
 import { openOverview } from "./overview-tab.ts";
 import { Row } from "./row.tsx";
 import { onSettled, settle, useAct } from "./settle.ts";
@@ -473,15 +474,24 @@ function Head({
   view: Props;
 }) {
   const { colors } = view.theme;
+  const { compact } = view.layout;
+  const [over, setOver] = useState(false);
+  const open = () => {
+    if (!project) return;
+    openProject(project.id);
+    view.dismiss();
+  };
   return (
     <View
+      onPointerEnter={() => setOver(true)}
+      onPointerLeave={() => setOver(false)}
       style={{
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
         paddingLeft: 12,
         paddingRight: 4,
-        minHeight: view.layout.compact ? 44 : 30,
+        minHeight: compact ? 44 : 30,
       }}
     >
       {project ? (
@@ -495,16 +505,21 @@ function Head({
       <Text
         accessibilityRole="header"
         numberOfLines={1}
+        // A phone has no pointer to show the button: the name itself opens the page.
+        onPress={compact && project ? open : undefined}
         style={{
           flex: 1,
           color: colors.foreground,
-          fontSize: size(view.theme).base + (view.layout.compact ? 2 : 0),
+          fontSize: size(view.theme).base + (compact ? 2 : 0),
           lineHeight: 20,
           fontWeight: "700",
         }}
       >
         {name}
       </Text>
+      {project && over && !compact ? (
+        <SideButton icon="Ellipsis" label={`Open the page of ${name}`} view={view} onPress={open} />
+      ) : null}
       {project ? (
         <SideButton
           icon="Plus"

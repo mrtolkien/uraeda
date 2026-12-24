@@ -59,6 +59,22 @@ test("a script's words reach the parts", async () => {
   assert.equal(progress().title, "Release Todo 2.4");
 });
 
+test("a part that failed shows the end of its log, which can be gone by then", async () => {
+  const log = join(folder, "mac.log");
+  const lines = Array.from({ length: 50 }, (_, at) => `line ${at}`);
+  writeFileSync(log, `${lines.join("\n")}\n\u001b[31merror\u001b[0m:\tno signature\n\n`);
+  say("a", "Watch", "failed", "Not signed", log);
+  rmSync(log);
+  await until(() => part("Watch") !== undefined, "the failure");
+  const { log: shown = "", link, now } = part("Watch")!;
+  assert.deepEqual([now, link], ["Not signed", undefined]);
+  assert.equal(shown.split("\n").at(-1), "error: no signature");
+  assert.equal(shown.split("\n").length, 19);
+  say("a", "Watch", "working", "Again");
+  await until(() => part("Watch")?.state === "working", "a second try");
+  assert.equal(part("Watch")?.log, undefined);
+});
+
 test("a state that means nothing is left out, and what follows it is read", async () => {
   say("a", "Linux", "perhaps");
   say("a", "--kind", "party");

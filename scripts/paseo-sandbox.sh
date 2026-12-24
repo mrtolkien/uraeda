@@ -48,8 +48,8 @@ home=$folder/home
 for kept in server-id daemon-keypair.json push-tokens.json; do
   [ ! -e "$home/$kept" ] || { mkdir -p "$folder/kept" && cp -p "$home/$kept" "$folder/kept/"; }
 done
-rm -rf "$home" "$folder/projects" "$folder/sessions.log"
-mkdir -p "$home" "$folder/projects"
+rm -rf "$home" "$folder/projects" "$folder/remotes" "$folder/sessions.log"
+mkdir -p "$home" "$folder/projects" "$folder/remotes"
 [ ! -d "$folder/kept" ] || cp -p "$folder/kept/"* "$home/"
 
 # Each folder of a sample project is a branch: `main`, and the others on top of it.
@@ -60,6 +60,16 @@ for sample in "$root"/paseo/samples/projects/*; do
   cp -R "$sample/main/." "$project/"
   git -C "$project" add -A
   git -C "$project" commit -qm "The project"
+  # Its remote has some commits more, for the project's page to pull.
+  remote=$folder/remotes/$(basename "$sample").git
+  git clone -q --bare "$project" "$remote"
+  tree=$(git -C "$remote" rev-parse 'main^{tree}')
+  for title in "Shows the day in full" "Keeps the order of the list" "Reads long names whole"; do
+    git -C "$remote" update-ref refs/heads/main \
+      "$(git -C "$remote" commit-tree -p main -m "$title" "$tree")"
+  done
+  git -C "$project" remote add origin "$remote"
+  git -C "$project" fetch -q origin
   for branch in "$sample"/2*; do
     [ -d "$branch" ] || continue
     git -C "$project" switch -qc "$(basename "$branch")" main

@@ -52,13 +52,46 @@ interface Selection {
   focusNode: unknown;
   toString(): string;
 }
+interface Picker {
+  type: string;
+  accept: string;
+  files: ArrayLike<object> | null;
+  onchange: () => void;
+  oncancel: () => void;
+  click(): void;
+}
+interface Drawing {
+  width: number;
+  height: number;
+  getContext(kind: "2d"): {
+    drawImage(image: object, x: number, y: number, width: number, height: number): void;
+  } | null;
+  toDataURL(type: string): string;
+}
+interface Loaded {
+  src: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  decode(): Promise<void>;
+}
 interface Page {
+  Image: new () => Loaded;
+  FileReader: new () => {
+    result: string;
+    onload(): void;
+    onerror(): void;
+    readAsDataURL(file: object): void;
+  };
   KeyboardEvent: new (name: string, options: object) => object;
   Event: new (name: string) => object;
   WheelEvent: new (name: string, options: object) => object;
   ResizeObserver: new (sized: () => void) => { observe(node: PageNode): void; disconnect(): void };
   getComputedStyle(node: PageNode): { overflowY: string };
-  document: PageNode & { execCommand(name: string, ui: boolean, words?: string): boolean };
+  document: PageNode & {
+    execCommand(name: string, ui: boolean, words?: string): boolean;
+    createElement(name: "input"): Picker;
+    createElement(name: "canvas"): Drawing;
+  };
   getSelection(): Selection | null;
   localStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
 }
@@ -322,6 +355,48 @@ export function onWheel(
   };
   node.addEventListener("wheel", listener, { passive: false });
   return () => node.removeEventListener("wheel", listener);
+}
+
+/** Paseo's own app on a phone gives a plugin no way to choose a file, nor to draw a picture. */
+export const picksPictures = page !== null;
+
+/** Asks for a picture of this device, as a `data:` address. Null when none is chosen. */
+export function choosePicture(): Promise<string | null> {
+  if (!page) return Promise.resolve(null);
+  const { document, FileReader } = page;
+  return new Promise((done, fail) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.oncancel = () => done(null);
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return done(null);
+      const reader = new FileReader();
+      reader.onload = () => done(reader.result);
+      reader.onerror = () => fail(new Error("The file cannot be read"));
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  });
+}
+
+const SQUARE = 256;
+
+/** The whole picture in the middle of a small square, as a PNG: nothing of it is cut. */
+export async function squared(uri: string): Promise<string> {
+  if (!page) return uri;
+  const image = new page.Image();
+  image.src = uri;
+  await image.decode();
+  // A drawing that names no size of its own fills the square.
+  const [width, height] = [image.naturalWidth || SQUARE, image.naturalHeight || SQUARE];
+  const scale = SQUARE / Math.max(width, height);
+  const canvas = page.document.createElement("canvas");
+  canvas.width = canvas.height = SQUARE;
+  const [wide, tall] = [width * scale, height * scale];
+  canvas.getContext("2d")?.drawImage(image, (SQUARE - wide) / 2, (SQUARE - tall) / 2, wide, tall);
+  return canvas.toDataURL("image/png");
 }
 
 /** What this device alone remembers. */

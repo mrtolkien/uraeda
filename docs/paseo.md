@@ -53,6 +53,16 @@ Ctrl+Tab for its own tabs.
 "Archive" is behind the row's "…". It is Paseo's own archive, which stops the session's terminals
 and frees its worktree. It takes every session of the workspace.
 
+## A project's page
+
+**Press the "…" that shows over a project's name in the sidebar**, or on a phone the name itself:
+
+- **Its icon**, from a picture of yours or one of the project. Paseo then shows it everywhere. In
+  Paseo's own app on a phone, only the project's square PNG pictures can be chosen.
+- **Its main branch**: the commits that the remote has and this computer does not, and "Pull". It
+  works as `git pull` does with your settings, in the folder where the branch is checked out. When
+  your own changes are in the way, everything stays as it was, and the page says why.
+
 ## Comments inside a reply
 
 Press the button beside a paragraph, or select a few words and press ⇧⌘L, and write. The comment
@@ -119,7 +129,7 @@ say() { "${URAEDA_PROGRESS:-true}" "$@" 2>/dev/null || true; }  # outside of Pas
 
 say Android working "Builds"                # a part, its state, and what it does now
 say Android done "In review" https://example.com/app
-say Linux failed "libssl is missing"
+say Linux failed "libssl is missing" build/linux.log   # its last lines are shown too
 say --now "Waits for the stores"            # the session's own line
 ```
 

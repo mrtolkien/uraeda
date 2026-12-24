@@ -5,6 +5,7 @@ import { markFeatures } from "./server/feature.ts";
 import { answerFiles } from "./server/files.ts";
 import { askTool, closeTool, INBOX_INSTRUCTIONS, messageTool } from "./server/inbox.ts";
 import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress.ts";
+import { answerProjects } from "./server/project.ts";
 import { answerReading } from "./server/reading.ts";
 import { answerReports } from "./server/report.ts";
 import { COMMAND, followScripts } from "./server/script.ts";
@@ -27,6 +28,7 @@ export default function contribute(server: PluginServerContext) {
   answerReading(server);
   answerReports(server);
   answerFiles(server);
+  answerProjects(server);
   server.handle(hello, async (_input, { paseo }) => {
     holdPaseo(paseo);
     return {};
