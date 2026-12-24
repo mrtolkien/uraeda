@@ -33,6 +33,8 @@ that does not call the tools shows its title and its state alone.
 - Double-click a session to open its overview.
 - A project has a page, to set its icon and pull its main branch.
 - ⌘U opens the first unread session, and Ctrl+Tab the next one of the sidebar.
+- A session with a reply that you have not read opens at the first line of that reply, not at its
+  end.
 - A picture that you paste is named in your message, as `[Image 1]`.
 - Every picture that you open, in a chat, the overview, or a tab, is ready for notes: click a place,
   or drag a box, and write. The list of notes stands on the right, and the picture goes in your
@@ -78,6 +80,7 @@ that starts while it is installed.
 - Unsent sessions stay on the device where you write them, and Paseo's app on a phone has none.
 - Another plugin that redraws replies can hide the comments.
 - In Paseo's app on a phone, a video of a report shows its name alone.
+- In Paseo's app on a phone, a chat opens at its end, unread or not.
 - In Paseo's app on a phone, a theme is its colours alone: the wallpaper, the glass, and the letters
   need a page, on a computer or in a browser.
 - It was not tried on Linux or Windows yet.

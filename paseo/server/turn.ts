@@ -1,22 +1,35 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { readProgress } from "../shared/progress.ts";
-import { readTurn, saidIn, withAsk, withEnd, withStart, type Work } from "../shared/turn.ts";
+import {
+  lastReply,
+  readTurn,
+  saidIn,
+  withAsk,
+  withEnd,
+  withStart,
+  type Work,
+} from "../shared/turn.ts";
 import { sessionOf } from "./session.ts";
 import { changeTurn, type Paseo } from "./store.ts";
 
-async function workOf(paseo: Paseo, agentId: string): Promise<Work> {
+/** The rows of the turn that just ended, or null when they cannot be read. */
+const rowsOf = (paseo: Paseo, agentId: string) =>
+  paseo.agents
+    .ref(agentId)
+    .timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true })
+    .then(
+      ({ entries }) => entries,
+      () => null,
+    );
+type Rows = Awaited<ReturnType<typeof rowsOf>>;
+
+async function workOf(paseo: Paseo, agentId: string, rows: Rows): Promise<Work> {
   const { metadata, running } = await sessionOf(paseo, agentId);
   const { waits: said } = readProgress(metadata);
   if (!said || saidIn(readTurn(metadata)?.from ?? "", said))
     return { running, ...(said ? { said } : {}) };
   // A job that ends starts a turn without a message. One that cannot be read shows the session.
-  const asked = await paseo.agents
-    .ref(agentId)
-    .timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true })
-    .then(
-      ({ entries }) => entries.some(({ item }) => item.type === "user_message"),
-      () => true,
-    );
+  const asked = rows?.some(({ item }) => item.type === "user_message") ?? true;
   return { running, said, asked };
 }
 
@@ -30,8 +43,10 @@ export function recordTurns(server: PluginServerContext) {
   server.addHook("agent.turn.after", async ({ agent }, { paseo }) => {
     if (agent.background) return;
     const at = new Date().toISOString();
-    const work = await workOf(paseo, agent.id);
-    await changeTurn(paseo, agent.id, (last) => withEnd(last, at, work));
+    const rows = await rowsOf(paseo, agent.id);
+    const work = await workOf(paseo, agent.id, rows);
+    const reply = lastReply(rows ?? []);
+    await changeTurn(paseo, agent.id, (last) => withEnd(last, at, work, reply));
   });
   server.addHook("agent.permission.before", async ({ agent, request }, { paseo }) => {
     if (agent.background) return;

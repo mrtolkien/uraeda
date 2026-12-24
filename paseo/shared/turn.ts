@@ -16,6 +16,8 @@ const turnSchema = z.object({
   waits: z.boolean().optional(),
   /** How many commands it had left running for the human, such as a preview: none of them is the job. */
   left: z.number().optional(),
+  /** Paseo's name of the reply that it ended with, which an unread chat opens at. */
+  reply: z.string().optional(),
 });
 export type Turn = z.output<typeof turnSchema>;
 
@@ -23,9 +25,24 @@ export const readTurn = (metadata: Metadata): Turn | null =>
   turnSchema.safeParse(metadata[TURN]).data ?? null;
 
 /** An end with no start is a turn that failed to start: it is a turn too. */
-export function withEnd(last: Turn | null, at: string, work: Work = { running: 0 }): Turn {
+export function withEnd(
+  last: Turn | null,
+  at: string,
+  work: Work = { running: 0 },
+  reply: string | null = null,
+): Turn {
   const from = startOf(last, at);
-  return { from, to: at, ...waitOf(work, from, last?.left ?? 0) };
+  return { from, to: at, ...waitOf(work, from, last?.left ?? 0), ...(reply ? { reply } : {}) };
+}
+
+/** The name of the reply that a chat ends with. None when nothing was said since the last message to it. */
+export function lastReply(
+  entries: readonly { item: { type: string; messageId?: string } }[],
+): string | null {
+  const last = entries.findLast(
+    ({ item }) => item.type === "assistant_message" || item.type === "user_message",
+  );
+  return last?.item.type === "assistant_message" ? (last.item.messageId ?? null) : null;
 }
 
 const startOf = (last: Turn | null, at: string) => (last && !last.to ? last.from : at);

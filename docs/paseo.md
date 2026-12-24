@@ -79,6 +79,12 @@ the shortcuts of Paseo's settings:
 In Paseo's app, Ctrl+Tab then takes the place of its list of recent workspaces. A browser keeps
 Ctrl+Tab for its own tabs, and ⌘N for its own windows.
 
+**A reply that you have not read opens at its first line.** When you go to a session that finished
+with a long reply, its chat stands at the start of that reply, and you read down. Nothing is marked
+as read by that. The chat opens at its end as before when the reply fits the pane, when you have
+read it, while the session works, and when you left the chat scrolled up. It needs a page, on a
+computer or in a browser.
+
 "Archive" is behind the row's "…". It is Paseo's own archive, which stops the session's terminals
 and frees its worktree. It takes every session of the workspace.
 

@@ -218,6 +218,10 @@ the last reply.
 - **A question starts unfolded in the chat.** "It should start unfolded in the chat, not in the
   inbox/overview": while it waits, all of it is open under the last reply, on a phone too, and a
   press on its title folds it. The inbox's list and the overview keep it short.
+- **An unread reply is read from its start.** A session with a finished reply that the human did not
+  read opens with the first line of that reply at the top of its chat. A reply that fits the pane, a
+  read session, a turn that runs, and a chat left scrolled up open as before. It is no setting, and
+  it marks nothing as read.
 - **The views know no project.** "Should be pretty agnostic to the project": the names of platforms,
   steps, and parts are the agent's words, never a list in the plugin.
 

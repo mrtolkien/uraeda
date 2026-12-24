@@ -98,7 +98,7 @@ function hold(node: PageNode, scroller: PageNode, from: Page, end?: { room(): Pa
     if (own.left !== null) return;
     if (moves) return note();
     const now = look();
-    const byHand = Date.now() - scrolledAt < SCROLLS || justSent() || isGoing();
+    const byHand = isByHand() || justSent() || isGoing();
     if (byHand) own.put = false;
     const room = end?.room() ?? null;
     // The card folds once it is answered, and the room that kept it in place folds with it.
@@ -211,6 +211,8 @@ function sends({ target, key }: PageEvent) {
 const SCROLLS = 150;
 const KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 let scrolledAt = 0;
+/** Whether a scroll that happens now is the user's own. */
+export const isByHand = () => Date.now() - scrolledAt < SCROLLS;
 function scrolls({ isTrusted, type, key, buttons, target }: PageEvent) {
   if (!isTrusted || (type === "pointermove" && !buttons)) return;
   if (type === "keydown" && (!KEYS.has(key) || isField(target) || target.isContentEditable)) return;

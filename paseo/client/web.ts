@@ -358,6 +358,8 @@ let brought = 0;
 const GOES = 1000;
 /** Whether the chat goes to a view now, which the user asked for. */
 export const isGoing = () => Date.now() - brought < GOES;
+/** Says so of a move that the caller makes itself, so that nothing moves the chat back. */
+export const goes = () => void (brought = Date.now());
 
 /** How many frames a view may take to have its height. */
 const LOOKS = 40;

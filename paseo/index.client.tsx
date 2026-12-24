@@ -7,6 +7,7 @@ import { DraftPlace, DraftWords } from "./client/draft-items.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
 import { addMentions } from "./client/mentions.tsx";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
+import { OpenAtReply } from "./client/open-at-reply.tsx";
 import { Overview, ProgressPill } from "./client/overview.tsx";
 import { PALETTES } from "./client/palettes.ts";
 import { holdPages, PROJECT, SIDEBAR_VIEW } from "./client/pages.ts";
@@ -69,6 +70,7 @@ export default function contribute(client: PluginClientContext) {
 
   drawTimeline(client);
   client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
+  client.addChatFooterItem({ id: "open-at-reply", Component: OpenAtReply });
   client.addComposerPillItem({ id: "progress", title: "Progress", Component: ProgressPill });
   client.addComposerPillItem({ id: "inbox", title: "Inbox", Component: InboxPill });
   client.addComposerPillItem({ id: "decided", title: "Decided for you", Component: DecidedPill });
