@@ -23,6 +23,8 @@ with its pull request.
 - `ui/`: for a project with a UI, its guides, free form: how its views read and behave, which every
   view follows
 - `guides/`: the guides of other areas, free form
+- `apps/<app>/`: only in a repository with several apps: the constitution, the decisions, and the
+  guides that bind one app alone. The files above then bind every app and their common code
 - `done/YYYY-MM-DD-<slug>.md`: the record of a merged feature or change, written in place of its
   folder in the last commit of its branch: what it does and why, each question with its answer, and
   the changes made after approval. The folder's files stay in git: `git log -- specs/<folder>/`

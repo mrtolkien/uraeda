@@ -98,6 +98,9 @@ question goes to the human.
 make room. A new file is the last resort, for a topic no decision covers. Which file holds a rule is
 yours to settle: never ask the human.
 
+In a repository with several apps, a rule about common code is global, and one about an app's own
+code goes in `specs/apps/<app>/`, as [where a rule goes](apps.md#where-a-rule-goes) says.
+
 Name decisions after the question, not the answer: `due-dates.md`, not
 `due-dates-are-calendar-days.md`.
 

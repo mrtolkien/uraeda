@@ -150,6 +150,7 @@ specs/
   decisions/                   # decision ledger, one file per topic
   ui/                          # the UI's guides, free form
   guides/                      # the guides of other areas, free form
+  apps/<app>/                  # with several apps: the constitution, decisions, guides of one
   done/                        # one record per merged feature or change, in place of its folder
   changes/YYYY-MM-DD-<slug>/   # a change: your proposal, and the questions it needed
   2026-10-06-recurring-tasks/  # one folder per feature, dated the day it starts

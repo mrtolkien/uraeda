@@ -194,9 +194,9 @@ it will merge.
    remote, use the local default branch.
 2. **Read the new rules**:
    `git diff <merge-base> origin/<default> -- specs/decisions/ specs/CONSTITUTION.md`, and the
-   project's guides the same way. One that applies to what the branch touches is followed, with the
-   fix commits it needs. One that conflicts with the spec or the code built is a reason to
-   [stop](#when-you-must-stop).
+   project's guides the same way, with `specs/apps/` when there are [several apps](apps.md). One
+   that applies to what the branch touches is followed, with the fix commits it needs. One that
+   conflicts with the spec or the code built is a reason to [stop](#when-you-must-stop).
 3. **Rebase the branch** on the default branch. When it is on the remote, first
    `git pull --rebase origin <branch>`, and push later with `--force-with-lease`, never `--force`.
    Resolve conflicts within the spec and the default branch's decisions:

@@ -94,8 +94,9 @@ specs/
   README.md                 # layout and conventions, links to this skill
   CONSTITUTION.md           # project principles, by priority: always binding
   decisions/                # one file per topic: due-dates.md
-  ui/                       # the UI's guides, free form: read before designing a view
-  guides/                   # the guides of other areas, free form: git, runs, the toolchain
+  ui/                       # the UI's guides, free form: read before a view
+  guides/                   # the guides of other areas, free form: git, the toolchain
+  apps/<app>/               # with several: one app's rules
   done/YYYY-MM-DD-<slug>.md # the record of a merged feature or change
   changes/YYYY-MM-DD-<slug>/ # one folder per change, as a feature's, without spec or plan
   YYYY-MM-DD-feature-slug/  # one folder per feature, dated the day it starts
@@ -116,15 +117,16 @@ specs/
 
 A started feature lives only on its branch: the default branch gets its folder, as a record, with
 the merge. Later rounds are new files, `discovery-02.md` and `clarifications-02.md`. The spec and
-the plan are single files, amended in place, the source of truth for the build.
+the plan are amended in place.
 
 Before any step, read `specs/CONSTITUTION.md`, the decisions whose **Applies to** covers your work,
 and the project's guides for the area. The constitution wins over decisions, and decisions over
-specs and plans. A decision on the default branch is in force. A branch that creates or changes one
-edits it in place: the difference is its proposal, approved with the spec and brought in by the
-merge. Templates for every file are in `assets/templates/specs/`, at the same paths, and
-`assets/example/specs/` holds a filled-in project: `2026-10-06-recurring-tasks/` shows every file of
-a feature. The human's notes have both too, in `assets/*/notes/`.
+specs and plans. With a `specs/apps/` folder, read those of [each app reached](references/apps.md)
+too. A decision on the default branch is in force. A branch that creates or changes one edits it in
+place: the difference is its proposal, approved with the spec and brought in by the merge. Templates
+for every file are in `assets/templates/specs/`, at the same paths, and `assets/example/specs/`
+holds a filled-in project: `2026-10-06-recurring-tasks/` shows every file of a feature. The human's
+notes have both too, in `assets/*/notes/`.
 
 ## The human's notes
 
@@ -273,6 +275,7 @@ When the human talks with you, the same habits hold, in a smaller form: see
 - [Conventions](references/conventions.md): markdown, status fields, review files, branches, and
   commits. Read it before writing or committing a workflow file.
 - [Notes](references/notes.md): the human's notes, the wiki, the research recap, agents' notes.
+- [Several apps](references/apps.md): global rules, and each app's.
 - [Projects](references/projects.md): setting a project up, and starting, postponing, or dropping a
   feature.
 - [The `ura` CLI](references/cli.md): the commands. Without `ura`, every mechanical step is in

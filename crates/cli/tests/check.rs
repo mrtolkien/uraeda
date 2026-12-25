@@ -19,6 +19,17 @@ fn the_skill_example_has_no_problems() {
     assert_eq!(output.code, 0);
 }
 
+// A repository with several apps keeps the rules of each under `specs/apps/<app>/`.
+#[test]
+fn the_skill_example_of_two_apps_has_no_problems() {
+    let example = "skills/uraeda/assets/example-apps/specs";
+
+    let output = ura_in(&repository(), &["check", example], &[]);
+
+    assert_eq!(output.stdout, format!("{example}/: no problems\n"));
+    assert_eq!(output.code, 0);
+}
+
 #[test]
 fn problems_exit_with_one() {
     let repo = TestRepo::new();

@@ -32,6 +32,7 @@ pub(super) fn check_folder_names(root: &Path, dir: &Path, problems: &mut Vec<Pro
             "done",
             "ui",
             "guides",
+            "apps",
         ]
     } else if here == "changes" && parent == "specs" {
         &[]

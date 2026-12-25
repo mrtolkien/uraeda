@@ -73,6 +73,7 @@ paseo:
 specs:
     cargo run -q -p uraeda-cli -- check specs
     cargo run -q -p uraeda-cli -- check skills/uraeda/assets/example/specs
+    cargo run -q -p uraeda-cli -- check skills/uraeda/assets/example-apps/specs
 
 # `ura serve` over sample projects, to try the pages: `ura sandbox`, at http://127.0.0.1:4420, its
 # state in `.sandbox/` until `just sandbox --reset`; Ctrl+C stops it. `ura sandbox`'s flags,

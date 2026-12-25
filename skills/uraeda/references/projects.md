@@ -15,6 +15,9 @@ When the human keeps notes, make the project's folder there, `projects/<reposito
 `proposals/` and `research/`, as [Notes](notes.md#the-layout) says, and say in the project's agent
 instructions where the notes are, so an agent without `ura` finds them.
 
+In a repository with several apps, each app gets a folder in `specs/apps/`, with a constitution of
+its own, as [Several apps](apps.md) says. The root one is then optional, and binds them all.
+
 The constitution is the human's: help them write it by asking about the project's goals and
 constraints, and propose principles with recommended wording. Keep it to what they would refuse to
 give up. A principle that names a measure, like "size never goes up", blocks work the first time a

@@ -60,6 +60,7 @@ editing it.
   - `assets/templates/`: artifact skeletons, `specs/` at the same paths as in a user's `specs/`
     folder, and `notes/` for the human's notes
   - `assets/example/`: a filled-in example project (todo app), its `specs/` and its `notes/`
+  - `assets/example-apps/`: the `specs/` of a repository with two apps, its rules alone
 - `specs/`: Uraeda's own workflow files. Not the templates installed in users' projects.
 - `crates/`: Rust, in one cargo workspace
   - `core/` (`uraeda-core`): the workflow logic, parsing, validation, and states, the settings, and
