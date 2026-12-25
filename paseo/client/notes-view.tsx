@@ -21,22 +21,32 @@ import {
 } from "./web-annotate.ts";
 import { hasKeyboard } from "./web.ts";
 
-/** ⌘↵ sends, Esc leaves, and ← → go to another picture. A note's field has its own keys. */
+/** ↵ adds to the message, ⌘↵ sends, Esc leaves, and ← → go to another picture. A field has its own keys. */
 function useKeys(
   page: React.RefObject<View | null>,
   open: number | null,
   /** `where` it is drawn: another place has another view in it. */
   {
     where,
+    add,
     send,
     leave,
     go,
-  }: { where: Place; send(): void; leave: (() => void) | null; go: Others["go"] | undefined },
+  }: {
+    where: Place;
+    add(): void;
+    send(): void;
+    leave(): void;
+    go: Others["go"] | undefined;
+  },
 ) {
   const keys = (event: Keys) => {
     if (event.inField) return;
-    if (event.key === "Escape" && leave) leave();
+    // On a wide page, Paseo's dialog takes Esc when it has the focus: see `Over`.
+    if (event.key === "Escape" && (where === "narrow" || event.outside)) leave();
     else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) send();
+    // One that is held down was for the field of a note, and a button that Tab reached has its own ↵.
+    else if (event.key === "Enter" && !event.shiftKey && !event.onButton) event.repeat || add();
     else if (go && !event.metaKey && !event.ctrlKey && event.key === "ArrowLeft") go(-1);
     else if (go && !event.metaKey && !event.ctrlKey && event.key === "ArrowRight") go(1);
     else return;
@@ -103,19 +113,26 @@ function useNotes(job: Job, others: Others | undefined, done: () => void) {
   const waiting = (others?.all() ?? []).filter(
     (other) => other !== job && other.changed && written(other.kept ?? []).length,
   );
+  const empty = !pins.length && !waiting.length;
+  /** It is in the message box as it is seen here: there is nothing to add. */
+  const inBox = empty && job.place !== null && !notes.changed;
   const leave = (to = done) => {
     if (busy) return;
-    if (leaving) setLeaving(null);
+    // Esc once more, with the question on the screen, is a yes.
+    if (leaving) leaving();
     else if ((notes.changed && pins.length) || waiting.length) setLeaving(() => to);
     else to();
   };
   const finish = async (sends: boolean) => {
     // They go in the order of the arrows, this one in its place. One with nothing new goes when it
     // is the only one, to be in the box once more.
+    // One with no notes goes as it is, when it is all that there is to add.
+    const goes = pins.length ? job.changed || !waiting.length : !sends && !waiting.length;
     const all = (others?.all() ?? [job]).filter((each) =>
-      each === job ? pins.length && (job.changed || !waiting.length) : waiting.includes(each),
+      each === job ? goes : waiting.includes(each),
     );
     if (busy || !all.length) return;
+    if (inBox) return done();
     setBusy(true);
     setWrong("");
     try {
@@ -152,7 +169,7 @@ function useNotes(job: Job, others: Others | undefined, done: () => void) {
     ...{ leave, keep, back, beside, send },
     add: () => void finish(false),
     stay: () => setLeaving(null),
-    empty: !pins.length && !waiting.length,
+    ...{ empty, inBox },
   };
 }
 
@@ -201,9 +218,7 @@ function Page({
     others && others.many > 1
       ? { ...others, go: (by: 1 | -1) => (work.busy ? undefined : others.go(by)) }
       : undefined;
-  // On a wide page, Paseo's dialog takes Esc: see `Over`.
-  const esc = where === "narrow" ? back : null;
-  useKeys(page, notes.open, { where, send, leave: esc, go: arrows?.go });
+  useKeys(page, notes.open, { where, add: work.add, send, leave: back, go: arrows?.go });
   const hint = work.more || (compact && !notes.pins.length ? howTo() : "");
   const shared = { notes, first, keep, send, theme };
   return (
@@ -221,6 +236,7 @@ function Page({
         finish={work.add}
         send={send}
         empty={work.empty}
+        inBox={work.inBox}
         busy={work.busy}
       />
       <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
@@ -350,6 +366,7 @@ function Bar({
   finish,
   send,
   empty,
+  inBox,
   busy,
 }: {
   theme: Theme;
@@ -367,11 +384,13 @@ function Bar({
   send(): void;
   /** Nothing is written: there is only a picture to look at. */
   empty: boolean;
+  /** The message box has it already, as it is. */
+  inBox: boolean;
   busy: boolean;
 }) {
   const { colors } = theme;
   const words = type(theme);
-  const off = empty || busy;
+  const keyed = !compact && hasKeyboard();
   const cancel = empty ? "Close" : "Cancel";
   return (
     <View
@@ -416,16 +435,17 @@ function Bar({
           ) : null}
           <Button
             label="Send"
-            hint={!compact && hasKeyboard() ? "⌘↵" : undefined}
+            hint={keyed ? "⌘↵" : undefined}
             theme={theme}
-            off={off}
+            off={empty || busy}
             onPress={send}
           />
           <Button
             label={compact ? "Add" : "Add to message"}
+            hint={keyed ? "↵" : undefined}
             strong
             theme={theme}
-            off={off}
+            off={inBox || busy}
             onPress={finish}
           />
         </>

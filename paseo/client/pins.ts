@@ -1,4 +1,4 @@
-import { imageMark, notesHead, notesOf } from "./image-marks.ts";
+import { imageMark, marksFor, notesHead, notesOf } from "./image-marks.ts";
 
 export interface Point {
   x: number;
@@ -184,18 +184,30 @@ export function pinsWith(had: Noted, now: Lines | null): Noted {
  * The name of a picture with notes. It says how many they are: that is all that is left to know
  * them by once the app has started again, and the next number comes after them.
  */
-export const nameOf = (notes: number) => `annotated-${notes}.png`;
+export const nameOf = (notes: number) => (notes ? `annotated-${notes}.png` : "picture.png");
 export const pinsIn = (name: string) => Number(/annotated-(\d+)\.png/.exec(name)?.[1] ?? 0);
 
-/** The words of the message box with the notes. `had` is the place that the picture had there before. */
-export function wordsWith(words: string, place: number, text: string, had?: number): string {
-  const moved = had
+/** The words once the picture at `had` is at `place`, after the others. */
+const movedTo = (words: string, place: number, had: number | undefined) =>
+  had
     ? words.replace(/\[Image (\d+)\]/g, (mark, digits: string) => {
         const own = Number(digits);
         if (own === had) return imageMark(place);
         return own > had ? imageMark(own - 1) : mark;
       })
     : words;
+
+/** The words of the message box with a picture that has no notes: it is named as a paste names it. */
+export function wordsWithout(words: string, place: number, had?: number): string {
+  const moved = movedTo(words, place, had);
+  const old = notesOf(place).exec(moved)?.[0].trim();
+  if (old) return moved.replace(old, () => imageMark(place));
+  return moved.includes(imageMark(place)) ? moved : moved + marksFor(place - 1, 1, moved);
+}
+
+/** The words of the message box with the notes. `had` is the place that the picture had there before. */
+export function wordsWith(words: string, place: number, text: string, had?: number): string {
+  const moved = movedTo(words, place, had);
   const old = notesOf(place).exec(moved)?.[0].trim();
   if (old) return moved.replace(old, () => text);
   const kept = moved.trim() === imageMark(place) ? "" : moved.trimEnd();

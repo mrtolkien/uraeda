@@ -160,8 +160,10 @@ name away. Paseo's own app on a phone does not name them.
 **Every picture that you open is ready for notes**, from the chat, the message box, the overview, or
 a file's tab: click a place, or drag a box around one, and write. Enter keeps the note. Every note
 is in a list on the right, with its number: press one to change it. On a narrow window a note is at
-its place instead. "Add to message" puts the picture in the message box, with its numbers and boxes
-on it, and ⌘Enter sends it at once. Esc, or a click beside the picture, closes it.
+its place instead. "Add to message", or Enter once no note is open, puts the picture in the message
+box, with its numbers and boxes on it, or as it is when you wrote no note. ⌘Enter sends your notes
+at once. Esc, or a click beside the picture, closes it. With notes that are not in the message box,
+Esc asks first, and Esc once more leaves without them.
 
 **The other pictures are one arrow away.** On a picture of a chat, of a report, or of a step, press
 the arrows beside it, or ← and →. A chat's pictures are those that you attached, those that a tool

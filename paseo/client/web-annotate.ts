@@ -10,6 +10,7 @@ import {
   radiusFor,
   type Size,
   wordsWith,
+  wordsWithout,
 } from "./pins.ts";
 import { COMPOSER, FOLDED, type PageNode, page } from "./web.ts";
 import { boxIn, focusBox, pasteOf, select, wordsOf, write } from "./web-box.ts";
@@ -562,9 +563,11 @@ export async function putInBox(
     if (replaced) place -= 1;
   }
   fold();
+  const old = had && replaced ? had : undefined;
+  if (!lines.length) return writeAll(wordsWithout(words, place, old));
   // What is typed next is not a part of the last note.
   const text = notesText(place, size, lines, first);
-  writeAll(`${wordsWith(words, place, text, had && replaced ? had : undefined).trimEnd()}\n\n`);
+  writeAll(`${wordsWith(words, place, text, old).trimEnd()}\n\n`);
 }
 
 /** Sends the message once the editor is gone: it held the focus, which says whose message it is. */
@@ -575,10 +578,19 @@ export async function sendAfter(editor: unknown, composer: PageNode) {
   pressSend();
 }
 
+const REACHED = "button:focus-visible, [role=button]:focus-visible";
+
 export interface Keys {
   key: string;
   metaKey: boolean;
   ctrlKey: boolean;
+  shiftKey: boolean;
+  /** It is held down. */
+  repeat: boolean;
+  /** Tab brought the user to a button. One that was clicked has the focus too, and does not count. */
+  onButton: boolean;
+  /** What is under the view has the focus, such as the message box: Paseo's dialog hears no Esc. */
+  outside: boolean;
   /** The key is in the field of a note. */
   inField: boolean;
   /** Paseo does not see it. */
@@ -587,7 +599,8 @@ export interface Keys {
 
 /**
  * Puts a view over the whole page, or over its own tab, and gives it the keys: a text field keeps
- * them to itself. In Paseo's app, the top of the page moves the window otherwise.
+ * them to itself. Over the page it has them wherever the focus is: Paseo's own view of the picture can
+ * give it back to the message box late, where ↵ would send. In Paseo's app, the top of the page moves the window otherwise.
  */
 export function fillPage(view: unknown, over: boolean, press: (event: Keys) => void) {
   if (!web || !view) return () => {};
@@ -604,20 +617,24 @@ export function fillPage(view: unknown, over: boolean, press: (event: Keys) => v
     setTimeout(() => node.contains(web.document.activeElement) || node.focus(), 60);
   }
   const listener = (event: Parameters<Parameters<PageNode["addEventListener"]>[1]>[0]) => {
-    const { key } = event as unknown as { key: string };
+    const outside = !node.contains(event.target);
+    const { key, repeat } = event as unknown as { key: string; repeat: boolean };
     press({
-      key,
+      ...{ key, repeat, outside },
       metaKey: event.metaKey,
       ctrlKey: event.ctrlKey,
-      inField: (event.target as Element).selectionStart !== undefined,
+      shiftKey: event.shiftKey,
+      onButton: !outside && event.target.closest(REACHED) !== null,
+      inField: !outside && (event.target as Element).selectionStart !== undefined,
       take() {
         event.preventDefault();
         event.stopPropagation();
       },
     });
   };
-  node.addEventListener("keydown", listener, { capture: true });
-  return () => node.removeEventListener("keydown", listener, { capture: true });
+  const heard = (over ? web : node) as Pick<PageNode, "addEventListener" | "removeEventListener">;
+  heard.addEventListener("keydown", listener, { capture: true });
+  return () => heard.removeEventListener("keydown", listener, { capture: true });
 }
 
 /** Out of the field of a note. */

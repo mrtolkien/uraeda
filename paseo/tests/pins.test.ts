@@ -17,6 +17,7 @@ import {
   pinsWith,
   radiusFor,
   wordsWith,
+  wordsWithout,
 } from "../client/pins.ts";
 
 const size = { width: 1000, height: 500 };
@@ -161,6 +162,17 @@ test("a picture that gets notes keeps its name in the words, and the others foll
     `[Image 1] before, [Image 3] now, [Image 2] later\n\n${notes}`,
   );
   assert.equal(wordsWith("[Image 1] ", 1, text(1, "(1, 2) Here"), 1), text(1, "(1, 2) Here"));
+});
+
+test("a picture with no notes is only named, and one that lost its notes keeps its name", () => {
+  assert.equal(wordsWithout("", 1), "[Image 1] ");
+  assert.equal(wordsWithout("Look at this", 2), "Look at this [Image 2] ");
+  assert.equal(
+    wordsWithout(`See\n\n${text(1, "(1, 2) Here")}\n\nThen this.`, 1, 1),
+    "See\n\n[Image 1]\n\nThen this.",
+  );
+  assert.equal(wordsWithout("[Image 1] and [Image 2] ", 2, 1), "[Image 2] and [Image 1] ");
+  assert.equal(pinsIn(nameOf(0)), 0);
 });
 
 test("new notes take the place of the old ones, also when those were changed by hand", () => {
