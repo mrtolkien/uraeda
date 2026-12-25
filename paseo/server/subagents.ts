@@ -1,5 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { open, stat } from "node:fs/promises";
+import { open, readFile, stat } from "node:fs/promises";
 import { readSubagents, type Subagent, type SubagentNews, withNews } from "../shared/flow.ts";
 import { changeSubagents, heldPaseo, holdPaseo, type Paseo } from "./store.ts";
 
@@ -18,9 +18,24 @@ interface Call {
 }
 
 /** Claude's own answer to a call that starts a subagent in the background, with the log it writes to. */
-const LAUNCHED = /Async agent launched/;
+const LAUNCHED = /Async agent launched|Workflow launched in/;
 const LOG = /output_file: (\/[^\s"\\]+\.output)/;
-const CLAUDE = new Set(["Agent", "Task"]);
+/** A workflow runs many agents, and is one subagent here. Its record is written once it is over. */
+const RUN = /Transcript dir: (\/[^\n"\\]+)\/subagents\/workflows\/(wf_[\w-]+)/;
+const RECORD = /\/workflows\/wf_[\w-]+\.json$/;
+const SUMMARY = /^Summary: (.+)$/m;
+const CLAUDE = new Set(["Agent", "Task", "Workflow"]);
+
+/** The words that a tool answered, which Paseo can give in an object. */
+function wordsOf(output: unknown): string {
+  const words = (output as { output?: unknown } | null | undefined)?.output ?? output ?? "";
+  return typeof words === "string" ? words : JSON.stringify(words);
+}
+
+function logOf(answer: string): string | undefined {
+  const [, session, run] = RUN.exec(answer) ?? [];
+  return run ? `${session}/workflows/${run}.json` : LOG.exec(answer)?.[1];
+}
 
 /** What an event of the chat says of a subagent, or null when it says nothing of one. */
 function newsOf({ type, name, callId: id, status, detail }: Call): SubagentNews | null {
@@ -28,21 +43,33 @@ function newsOf({ type, name, callId: id, status, detail }: Call): SubagentNews 
   const card = detail.type === "sub_agent";
   if (!card && !(detail.type === "unknown" && name && CLAUDE.has(name))) return null;
   const { description } = (detail.input ?? detail) as { description?: unknown };
-  const task = typeof description === "string" ? description : detail.subAgentType;
+  const answer = card ? "" : wordsOf(detail.output);
+  const about = name === "Workflow" ? (SUMMARY.exec(answer)?.[1] ?? name) : detail.subAgentType;
+  const task = typeof description === "string" ? description : about;
   const news = { id, ...(task ? { task } : {}) };
   if (status === "failed" || status === "canceled") return { ...news, state: "failed" };
   if (status !== "completed") return card ? { ...news, state: "working" } : null;
-  const answer = card ? "" : JSON.stringify(detail.output ?? "");
   if (!LAUNCHED.test(answer)) return { ...news, state: "done" };
-  const log = LOG.exec(answer)?.[1];
+  const log = logOf(answer);
   return { ...news, ...(log ? { state: "working", log } : { state: "apart" }) };
 }
 
 const TAIL = 256_000;
 const ENDS = new Set(["end_turn", "stop_sequence", "max_tokens", "refusal"]);
+const GOES_ON = new Set(["pending", "running", "paused"]);
+
+/** How a subagent ended, and when. */
+type End = Required<Pick<Subagent, "state" | "to">>;
+
+/** The end of a workflow, from its record. One that is resumed still has the record of its last run. */
+async function endOfRun(record: string, since: string): Promise<End | null> {
+  const { status, timestamp: to } = JSON.parse(await readFile(record, "utf8"));
+  if (!to || Date.parse(to) < Date.parse(since) || GOES_ON.has(status)) return null;
+  return { state: status === "completed" ? "done" : "failed", to };
+}
 
 /** When a subagent gave its answer, from the end of its log. Nothing else of the log is used. */
-async function endOf(log: string): Promise<string | null> {
+async function endOf(log: string): Promise<End | null> {
   const file = await open(log);
   try {
     const { size } = await file.stat();
@@ -55,7 +82,8 @@ async function endOf(log: string): Promise<string | null> {
       try {
         const { type, timestamp, message } = JSON.parse(line);
         if (type === "user") return null;
-        if (type === "assistant") return ENDS.has(message?.stop_reason) ? timestamp : null;
+        if (type === "assistant")
+          return ENDS.has(message?.stop_reason) ? { state: "done", to: timestamp } : null;
       } catch {
         // The first line is cut, and the last one can still be written.
       }
@@ -70,36 +98,64 @@ const EVERY = 4000;
 
 const report = (error: unknown) => console.error("A subagent was not recorded", error);
 
+/** A session, as what follows its subagents needs it. */
+interface Owner {
+  id: string;
+  workspaceId?: string | null | undefined;
+}
+
+/** Whether nothing runs in its workspace. Paseo counts the subagents and the workflows there alone. */
+async function isStill(paseo: Paseo, { workspaceId }: Owner): Promise<boolean> {
+  if (!workspaceId) return false;
+  const status = (await paseo.workspaces.ref(workspaceId).refresh())?.status;
+  return status !== "running" && status !== "waiting";
+}
+
 /** Follows the logs of the subagents that run in the background, and records the end of each. */
 function followLogs() {
-  /** With the session of each, and its last change. */
-  const logs = new Map<string, { paseo: Paseo; agentId: string; id: string; changed: number }>();
+  interface Watched {
+    paseo: Paseo;
+    owner: Owner;
+    id: string;
+    /** When it was started. */
+    since: string;
+    /** The last change of its log. */
+    changed: number;
+  }
+  const logs = new Map<string, Watched>();
+  const endIn = async (log: string, watched: Watched): Promise<End | null> => {
+    const changed = await stat(log).then(
+      // Only a file: anything else could keep the read waiting.
+      (found) => (found.isFile() ? found.mtimeMs : 0),
+      () => 0,
+    );
+    if (changed === watched.changed) return null;
+    watched.changed = changed;
+    if (!changed) return null;
+    return (RECORD.test(log) ? endOfRun(log, watched.since) : endOf(log)).catch(() => null);
+  };
   const look = async () => {
     for (const [log, watched] of logs) {
-      const changed = await stat(log).then(
-        // Only a file: anything else could keep the read waiting.
-        (found) => (found.isFile() ? found.mtimeMs : 0),
-        () => 0,
-      );
-      if (changed === watched.changed) continue;
-      watched.changed = changed;
-      const to = changed ? await endOf(log).catch(() => null) : null;
-      if (!to) continue;
+      const { paseo, owner, id } = watched;
+      let end = await endIn(log, watched);
+      // A workflow that is stopped may leave no record, and no turn comes to say that it is over.
+      if (!end && RECORD.test(log) && (await isStill(paseo, owner).catch(() => false)))
+        end = { state: "done", to: new Date().toISOString() };
+      if (!end || logs.get(log) !== watched) continue;
+      const over = end;
       logs.delete(log);
-      await changeSubagents(watched.paseo, watched.agentId, (before) =>
-        before.map((one) =>
-          one.id === watched.id && one.state === "working" ? { ...one, state: "done", to } : one,
-        ),
+      await changeSubagents(paseo, owner.id, (before) =>
+        before.map((one) => (one.id === id && one.state === "working" ? { ...one, ...over } : one)),
       );
     }
   };
   const timer = setInterval(() => void look().catch(report), EVERY);
   return {
-    add(paseo: Paseo, agentId: string, id: string, log: string) {
-      logs.set(log, { paseo, agentId, id, changed: 0 });
+    add(paseo: Paseo, owner: Owner, id: string, log: string, since: string) {
+      logs.set(log, { paseo, owner, id, since, changed: 0 });
     },
     forget(agentId: string) {
-      for (const [log, watched] of logs) if (watched.agentId === agentId) logs.delete(log);
+      for (const [log, { owner }] of logs) if (owner.id === agentId) logs.delete(log);
     },
     stop: () => clearInterval(timer),
   };
@@ -110,13 +166,14 @@ export function recordSubagents(server: PluginServerContext) {
   const followed = new Map<string, () => void>();
   const logs = followLogs();
   let stopped = false;
-  const follow = (paseo: Paseo, agentId: string) => {
+  const follow = (paseo: Paseo, owner: Owner) => {
+    const agentId = owner.id;
     if (stopped || followed.has(agentId)) return;
     const stop = paseo.agents.ref(agentId).timeline.subscribe(({ event }) => {
       const news = event.type === "timeline" ? newsOf(event.item as Call) : null;
       if (!news) return;
       const at = new Date().toISOString();
-      if (news.log) logs.add(paseo, agentId, news.id, news.log);
+      if (news.log) logs.add(paseo, owner, news.id, news.log, at);
       changeSubagents(paseo, agentId, (before, stage) => withNews(before, news, at, stage)).catch(
         report,
       );
@@ -155,15 +212,13 @@ export function recordSubagents(server: PluginServerContext) {
   server.addHook("agent.turn.before", async ({ agent }, { paseo }) => {
     holdPaseo(paseo);
     if (agent.background) return;
-    follow(paseo, agent.id);
+    follow(paseo, agent);
     await child(paseo, agent, "working");
   });
   server.addHook("agent.turn.after", async ({ agent, outcome }, { paseo }) => {
     if (agent.background) return;
     await child(paseo, agent, outcome.kind === "failed" ? "failed" : "done");
-    if (!agent.workspaceId) return;
-    const status = (await paseo.workspaces.ref(agent.workspaceId).refresh())?.status;
-    if (status === "running" || status === "waiting") return;
+    if (!(await isStill(paseo, agent))) return;
     // Nothing runs in the workspace any more: the subagents that did not say so are over too.
     logs.forget(agent.id);
     const to = new Date().toISOString();
@@ -182,9 +237,9 @@ export function recordSubagents(server: PluginServerContext) {
       const { entries } = await paseo.agents.list();
       if (stopped) return;
       for (const { agent } of entries) {
-        if (agent.status === "running") follow(paseo, agent.id);
-        for (const { id, state, log } of readSubagents(agent.metadata ?? {}))
-          if (log && state === "working") logs.add(paseo, agent.id, id, log);
+        if (agent.status === "running") follow(paseo, agent);
+        for (const { id, state, log, at } of readSubagents(agent.metadata ?? {}))
+          if (log && state === "working") logs.add(paseo, agent, id, log, at);
       }
     })
     .catch(report);

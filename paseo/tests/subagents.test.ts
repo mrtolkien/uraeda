@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { recordSubagents } from "../server/subagents.ts";
-import { readSubagents } from "../shared/flow.ts";
+import type { PluginAgentSnapshot } from "@getpaseo/plugin";
+import { stateOf } from "../client/state.ts";
+import { readSubagents, SUBAGENTS } from "../shared/flow.ts";
 import { PROGRESS } from "../shared/progress.ts";
+import { TURN } from "../shared/turn.ts";
 import { fakePaseo } from "./paseo.ts";
 import { fakeServer, until } from "./server.ts";
 
@@ -27,6 +30,8 @@ async function session(context: TestContext) {
     run,
     agent,
     all,
+    folder,
+    say: (item: object) => fake.say("a", item),
     setWorkspace: fake.setWorkspace,
     log: join(folder, "one.output"),
     one: (id: string) => all().find((subagent) => subagent.id === id),
@@ -126,4 +131,74 @@ test("an agent of Paseo's own works again with each of its turns", async (contex
     [one("c")?.state, one("c")?.to, one("c")?.stage],
     ["working", undefined, "Build"],
   );
+});
+
+/** Starts a workflow as Claude answers it in Paseo, and gives the record that its end writes. */
+async function workflow(context: TestContext) {
+  const all = await session(context);
+  const { folder, say, one } = all;
+  mkdirSync(join(folder, "workflows"));
+  const record = join(folder, "workflows", "wf_1a-2.json");
+  const words = [
+    "Workflow launched in background. Task ID: w1",
+    "Summary: Score the apps",
+    `Transcript dir: ${folder}/subagents/workflows/wf_1a-2`,
+    `Script file: ${folder}/workflows/scripts/score-wf_1a-2.js`,
+  ].join("\n");
+  const detail = { type: "unknown", input: { script: "…" }, output: { output: words } };
+  const start = async () => {
+    say({ type: "tool_call", name: "Workflow", callId: "1", status: "completed", detail });
+    await until(() => one("1")?.log === record, "it starts");
+  };
+  const ends = (status: string, timestamp = new Date(Date.now() + 1000).toISOString()) =>
+    writeFileSync(record, JSON.stringify({ status, timestamp }));
+  const still = async (why: string) => {
+    all.look();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(one("1")?.state, "working", why);
+  };
+  return { ...all, start, ends, still };
+}
+
+test("a session that waits for a workflow is at work until the workflow is over", async (context) => {
+  const { start, ends, still, look, one, all } = await workflow(context);
+  const state = () =>
+    stateOf(
+      {
+        status: "idle",
+        requiresAttention: true,
+        backgroundWork: { count: 0 },
+        metadata: { [TURN]: { from: "", to: "", waits: true }, [SUBAGENTS]: all() },
+      } as unknown as PluginAgentSnapshot,
+      false,
+    );
+  await start();
+  assert.equal(one("1")?.task, "Score the apps");
+  assert.equal(state(), "working");
+  await still("it has no record yet");
+  ends("running");
+  await still("its record says that it runs");
+  ends("completed");
+  look();
+  await until(() => one("1")?.state === "done", "its end is seen");
+  assert.equal(state(), "ready");
+});
+
+test("a workflow that is resumed is not over by the record of its last run", async (context) => {
+  const { start, ends, still, look, one } = await workflow(context);
+  ends("completed", "2026-12-01T10:00:00Z");
+  await start();
+  await still("the record is older than its start");
+  ends("failed");
+  look();
+  await until(() => one("1")?.state === "failed", "its own end is seen");
+});
+
+test("a workflow that is stopped without a record is over when nothing runs any more", async (context) => {
+  const { start, still, look, one, setWorkspace } = await workflow(context);
+  await start();
+  await still("the workspace runs");
+  setWorkspace("done");
+  look();
+  await until(() => one("1")?.state === "done", "its end is seen");
 });

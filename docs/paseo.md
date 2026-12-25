@@ -30,9 +30,10 @@ what the session is for and what it does now, with its task while it builds.
 
 - **A glow means that you have not looked yet.** It ends when you open the session. The colour stays
   until you answer or the session goes on.
-- **A session that waits for its own job is still at work.** When its turn ends only for a build or
-  tests to finish, it stays blue, and goes on by itself. One that left a preview running for you is
-  done, so it is green. The agent says which it is, and one that says nothing is green.
+- **A session that waits for its own job is still at work.** When its turn ends only for a build,
+  tests, or a workflow of subagents to finish, it stays blue, and goes on by itself. One that left a
+  preview running for you is done, so it is green. The agent says which it is, and one that says
+  nothing is green.
 - **The counts at the top open the next session** of that state at each press.
 - **A release shows its platforms** until all are out, with the reason under them when one fails.
 - **A row ends with the pull request of its branch**, such as `#136`, until it is merged or closed.
