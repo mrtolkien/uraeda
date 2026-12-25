@@ -277,6 +277,13 @@ request to open it on GitHub. The tasks come first, under the title, then what f
   the cause and the fix.
 - **A job or a question**: its parts, or the answer.
 
+**A workflow of Claude Code says how far it is** on its line among the subagents, since it runs many
+agents as one. While it runs: the phases that agents are at work in, how many are done out of those
+that started, how many failed, and a bar with one cell for each, green once done, red when it
+failed, and blue at work. More can still start, so the number that started is not a total. Past 60
+agents, the bar is one stretch for each state. Once it is over, how many agents it ran, or how many
+of them failed, stays under its name.
+
 Below, "Pictures" has the latest eight pictures of the chat in one line. A first tile, such as "+5",
 holds the older ones. Press a picture to open it.
 

@@ -1,6 +1,13 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { open, readFile, stat } from "node:fs/promises";
-import { readSubagents, type Subagent, type SubagentNews, withNews } from "../shared/flow.ts";
+import {
+  type Run,
+  readSubagents,
+  type Subagent,
+  type SubagentNews,
+  withNews,
+} from "../shared/flow.ts";
+import { followJournal, journalOf, runOfRecord } from "./runs.ts";
 import { changeSubagents, heldPaseo, holdPaseo, type Paseo } from "./store.ts";
 
 interface Call {
@@ -58,14 +65,19 @@ const TAIL = 256_000;
 const ENDS = new Set(["end_turn", "stop_sequence", "max_tokens", "refusal"]);
 const GOES_ON = new Set(["pending", "running", "paused"]);
 
-/** How a subagent ended, and when. */
-type End = Required<Pick<Subagent, "state" | "to">>;
+/** How a subagent ended, and when, with how its agents did when it is a workflow. */
+type End = Required<Pick<Subagent, "state" | "to">> & Pick<Subagent, "run">;
 
 /** The end of a workflow, from its record. One that is resumed still has the record of its last run. */
-async function endOfRun(record: string, since: string): Promise<End | null> {
-  const { status, timestamp: to } = JSON.parse(await readFile(record, "utf8"));
+async function endOfRun(
+  record: string,
+  since: string,
+  failed: ReadonlySet<string>,
+): Promise<End | null> {
+  const { status, timestamp: to, workflowProgress } = JSON.parse(await readFile(record, "utf8"));
   if (!to || Date.parse(to) < Date.parse(since) || GOES_ON.has(status)) return null;
-  return { state: status === "completed" ? "done" : "failed", to };
+  const run = runOfRecord(workflowProgress, failed);
+  return { state: status === "completed" ? "done" : "failed", to, ...(run ? { run } : {}) };
 }
 
 /** When a subagent gave its answer, from the end of its log. Nothing else of the log is used. */
@@ -121,38 +133,65 @@ function followLogs() {
     since: string;
     /** The last change of its log. */
     changed: number;
+    /** Of a workflow, and what was last written of it. */
+    journal?: ReturnType<typeof followJournal> | undefined;
+    run?: string;
   }
   const logs = new Map<string, Watched>();
-  const endIn = async (log: string, watched: Watched): Promise<End | null> => {
+  /** `again` reads it even when it did not change since the last look. */
+  const endIn = async (log: string, watched: Watched, again = false): Promise<End | null> => {
     const changed = await stat(log).then(
       // Only a file: anything else could keep the read waiting.
       (found) => (found.isFile() ? found.mtimeMs : 0),
       () => 0,
     );
-    if (changed === watched.changed) return null;
+    if (changed === watched.changed && !again) return null;
     watched.changed = changed;
     if (!changed) return null;
-    return (RECORD.test(log) ? endOfRun(log, watched.since) : endOf(log)).catch(() => null);
+    const { journal, since } = watched;
+    const end = journal ? endOfRun(log, since, journal.failed) : endOf(log);
+    return end.catch(() => null);
+  };
+  /** How far a workflow is, when that changed. */
+  const newsOfRun = async (watched: Watched): Promise<Run | null> => {
+    const run = await watched.journal?.run();
+    const written = run && JSON.stringify(run);
+    if (!run || written === watched.run) return null;
+    watched.run = written!;
+    return run;
+  };
+  const write = (log: string, { paseo, owner, id }: Watched, news: Partial<Subagent>) =>
+    changeSubagents(paseo, owner.id, (before) =>
+      before.map((one) => (one.id === id && one.state === "working" ? { ...one, ...news } : one)),
+    );
+  /** Records what is new of one, and stops following it once it is over. */
+  const lookAt = async (log: string, watched: Watched, over: boolean) => {
+    const { paseo, owner } = watched;
+    const run = await newsOfRun(watched);
+    let end = await endIn(log, watched, over);
+    // A workflow that is stopped may leave no record, and no turn comes to say that it is over.
+    if (!end && watched.journal && (over || (await isStill(paseo, owner).catch(() => false))))
+      end = { state: "done", to: new Date().toISOString() };
+    if (logs.get(log) !== watched || (!end && !run)) return;
+    if (end) logs.delete(log);
+    await write(log, watched, { ...(run ? { run } : {}), ...end });
   };
   const look = async () => {
-    for (const [log, watched] of logs) {
-      const { paseo, owner, id } = watched;
-      let end = await endIn(log, watched);
-      // A workflow that is stopped may leave no record, and no turn comes to say that it is over.
-      if (!end && RECORD.test(log) && (await isStill(paseo, owner).catch(() => false)))
-        end = { state: "done", to: new Date().toISOString() };
-      if (!end || logs.get(log) !== watched) continue;
-      const over = end;
-      logs.delete(log);
-      await changeSubagents(paseo, owner.id, (before) =>
-        before.map((one) => (one.id === id && one.state === "working" ? { ...one, ...over } : one)),
-      );
-    }
+    for (const [log, watched] of logs) await lookAt(log, watched, false);
   };
   const timer = setInterval(() => void look().catch(report), EVERY);
   return {
     add(paseo: Paseo, owner: Owner, id: string, log: string, since: string) {
-      logs.set(log, { paseo, owner, id, since, changed: 0 });
+      const journal = RECORD.test(log) ? followJournal(journalOf(log)) : undefined;
+      logs.set(log, { paseo, owner, id, since, changed: 0, journal });
+    },
+    /** A last look at the workflows of a session where nothing runs any more, before it forgets them. */
+    async finish(agentId: string) {
+      for (const [log, watched] of logs) {
+        if (watched.owner.id !== agentId) continue;
+        if (watched.journal) await lookAt(log, watched, true).catch(report);
+        if (logs.get(log) === watched) logs.delete(log);
+      }
     },
     forget(agentId: string) {
       for (const [log, { owner }] of logs) if (owner.id === agentId) logs.delete(log);
@@ -220,7 +259,7 @@ export function recordSubagents(server: PluginServerContext) {
     await child(paseo, agent, outcome.kind === "failed" ? "failed" : "done");
     if (!(await isStill(paseo, agent))) return;
     // Nothing runs in the workspace any more: the subagents that did not say so are over too.
-    logs.forget(agent.id);
+    await logs.finish(agent.id);
     const to = new Date().toISOString();
     const open = ({ state, own }: Subagent) => !own && (state === "apart" || state === "working");
     await changeSubagents(paseo, agent.id, (before) =>

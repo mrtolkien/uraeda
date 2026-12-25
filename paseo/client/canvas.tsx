@@ -2,7 +2,7 @@ import { type PluginAgentPanelProps, useRpc, useWorkspaceLayout } from "@getpase
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useRef, useState } from "react";
 import { Animated, type ImageLoadEvent, Pressable, Text, View } from "react-native";
-import { readPicture, type Subagent } from "../shared/flow.ts";
+import { overWords, readPicture, runWords, type Subagent, tallyOf } from "../shared/flow.ts";
 import type { Progress } from "../shared/progress.ts";
 import { unmarked } from "./blocks.ts";
 import { lasted } from "./kinds.ts";
@@ -10,6 +10,7 @@ import {
   cardColor,
   accentInk,
   dotColor,
+  failedInk,
   inkColor,
   nativeDriver,
   type Press,
@@ -20,6 +21,7 @@ import {
 import { Gallery } from "./gallery.tsx";
 import { shapeOf } from "./picture.ts";
 import { openAddress } from "./links.ts";
+import { RunProgress } from "./run.tsx";
 import { Smooth } from "./smooth.tsx";
 import type { State } from "./state.ts";
 import { ALONE, type Made, type Mark, type Step } from "./steps.ts";
@@ -661,6 +663,9 @@ function Count({
 
 const CREW = 4;
 const RANK: Record<Subagent["state"], number> = { failed: 0, working: 1, apart: 2, done: 3 };
+/** A workflow that is over with an agent that failed comes before what went well. */
+const rankOf = ({ state, run }: Subagent) =>
+  state === "done" && run && tallyOf(run).failed ? RANK.done - 0.5 : RANK[state];
 
 /** The subagents of a step: first those that failed or run, then the newest. */
 function Crew({
@@ -675,53 +680,13 @@ function Crew({
   few?: boolean;
   press?(): void;
 }) {
-  const { theme, compact, now, openSubagent } = shared;
-  const look = type(theme);
-  const ranked = [...subagents].sort(
-    (a, b) => RANK[a.state] - RANK[b.state] || b.at.localeCompare(a.at),
-  );
+  const { theme } = shared;
+  const ranked = [...subagents].sort((a, b) => rankOf(a) - rankOf(b) || b.at.localeCompare(a.at));
   const shown = few && ranked.length > CREW + 1 ? ranked.slice(0, CREW) : ranked;
   return (
     <View>
       {shown.map((one) => (
-        <Pressable
-          key={one.id}
-          accessibilityRole="button"
-          accessibilityLabel={`${one.task}. ${WORD[one.state]}. Opens its chat`}
-          onPress={() => openSubagent(one)}
-          style={({ hovered }: Press) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            minHeight: compact ? 40 : 26,
-            paddingHorizontal: 4,
-            marginLeft: -4,
-            borderRadius: 6,
-            backgroundColor: hovered ? thin(theme.colors.foreground, 0.06) : "transparent",
-          })}
-        >
-          <Icon name="Bot" size={14} color={crewColor(theme, one.state)} />
-          <Text
-            numberOfLines={1}
-            style={{
-              ...look.meta,
-              flex: 1,
-              color: one.state === "done" ? theme.colors.foregroundMuted : theme.colors.foreground,
-            }}
-          >
-            {one.task}
-          </Text>
-          {one.state === "done" ? (
-            <Icon name="Check" size={13} color={inkColor(theme, "ready")} />
-          ) : one.state === "failed" ? (
-            <Icon name="X" size={13} color={inkColor(theme, "failed")} />
-          ) : null}
-          <Text style={look.fact}>
-            {one.state === "apart"
-              ? "background"
-              : lasted(one.at, one.to ? Date.parse(one.to) : now)}
-          </Text>
-        </Pressable>
+        <Member key={one.id} one={one} shared={shared} />
       ))}
       {ranked.length > shown.length && press ? (
         <Count
@@ -734,6 +699,70 @@ function Crew({
     </View>
   );
 }
+
+/** One subagent: a workflow that runs says how far it is under its name, and one that is over, how many it ran. */
+function Member({ one, shared }: { one: Subagent; shared: Shared }) {
+  const { theme, compact, now, openSubagent } = shared;
+  const look = type(theme);
+  const { state, run } = one;
+  const running = state === "working" ? run : undefined;
+  const over = state === "done" || state === "failed" ? run && overWords(run) : undefined;
+  const far = running ? runWords(running) : undefined;
+  const said = far
+    ? [running!.phases, far.words, far.failed].filter(Boolean).join(", ")
+    : over?.words;
+  // Under the name: beside it, on a phone, the counts would cut it.
+  const under = running ? (
+    <RunProgress run={running} theme={theme} />
+  ) : over ? (
+    <Text style={over.failed ? { ...look.fact, color: failedInk(theme) } : look.fact}>
+      {over.words}
+    </Text>
+  ) : null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${one.task}. ${WORD[state]}${said ? `, ${said}` : ""}. Opens its chat`}
+      onPress={() => openSubagent(one)}
+      style={({ hovered }: Press) => ({
+        justifyContent: "center",
+        minHeight: compact ? 40 : 26,
+        paddingHorizontal: 4,
+        paddingVertical: under ? 4 : 0,
+        marginLeft: -4,
+        borderRadius: 6,
+        backgroundColor: hovered ? thin(theme.colors.foreground, 0.06) : "transparent",
+      })}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Icon name="Bot" size={ICON} color={crewColor(theme, state)} />
+        <Text
+          numberOfLines={1}
+          style={{
+            ...look.meta,
+            flex: 1,
+            color: state === "done" ? theme.colors.foregroundMuted : theme.colors.foreground,
+          }}
+        >
+          {one.task}
+        </Text>
+        {state === "done" && (over?.whole ?? true) ? (
+          <Icon name="Check" size={13} color={inkColor(theme, "ready")} />
+        ) : state === "failed" ? (
+          <Icon name="X" size={13} color={inkColor(theme, "failed")} />
+        ) : null}
+        <Text style={look.fact}>
+          {state === "apart" ? "background" : lasted(one.at, one.to ? Date.parse(one.to) : now)}
+        </Text>
+      </View>
+      {under ? (
+        <View style={{ paddingLeft: ICON + 8, paddingTop: 2, paddingBottom: 2 }}>{under}</View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const ICON = 14;
 
 const WORD: Record<Subagent["state"], string> = {
   working: "Working",

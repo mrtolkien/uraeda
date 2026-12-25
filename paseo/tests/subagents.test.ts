@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test";
 import { recordSubagents } from "../server/subagents.ts";
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { stateOf } from "../client/state.ts";
-import { readSubagents, SUBAGENTS } from "../shared/flow.ts";
+import { overWords, readSubagents, runWords, SUBAGENTS } from "../shared/flow.ts";
 import { PROGRESS } from "../shared/progress.ts";
 import { TURN } from "../shared/turn.ts";
 import { fakePaseo } from "./paseo.ts";
@@ -201,4 +201,127 @@ test("a workflow that is stopped without a record is over when nothing runs any 
   setWorkspace("done");
   look();
   await until(() => one("1")?.state === "done", "its end is seen");
+});
+
+/** The journal of the workflow above, a line for each thing that happens in it. */
+function journalIn(folder: string) {
+  const run = join(folder, "subagents", "workflows", "wf_1a-2");
+  mkdirSync(run, { recursive: true });
+  const path = join(run, "journal.jsonl");
+  const add = (...lines: object[]) =>
+    appendFileSync(path, lines.map((one) => `${JSON.stringify(one)}\n`).join(""));
+  return {
+    path,
+    add,
+    starts: (call: string, phase: string, id = call) =>
+      add({ type: "started", key: call, agentId: id, label: "Read the secret plan", phase }),
+    ends: (call: string, type: "result" | "failed", id = call) =>
+      add({ type, key: call, agentId: id, result: "A secret answer" }),
+  };
+}
+
+test("a workflow that runs says how far its agents are, and the phase that they are in", async (context) => {
+  const { start, look, one, folder } = await workflow(context);
+  const journal = journalIn(folder);
+  await start();
+  const sees = async (agents: string, phases: string, why: string) => {
+    look();
+    await until(() => one("1")?.run?.agents === agents, why);
+    assert.equal(one("1")?.run?.phases, phases, why);
+  };
+  journal.add({ type: "launched" });
+  journal.starts("a", "Review");
+  journal.starts("b", "Review");
+  await sees("ww", "Review", "two started");
+  journal.ends("a", "result");
+  journal.ends("b", "failed");
+  journal.starts("c", "Verify");
+  await sees("dfw", "Verify", "one done, one failed, and the next phase");
+  journal.starts("d", "Review");
+  await sees("dfww", "Verify · Review", "two phases at once");
+  // One that is run again keeps its place, and the end of its first try is not its own.
+  journal.starts("b", "Review", "b2");
+  journal.ends("b", "failed", "b");
+  journal.ends("c", "result");
+  journal.ends("d", "result");
+  await sees("dwdd", "Review", "the failed one is at work again");
+  appendFileSync(journal.path, '{"type":"result","key":"b","agen');
+  journal.add();
+  look();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(one("1")?.run?.agents, "dwdd", "its line is still being written");
+  appendFileSync(journal.path, 'tId":"b2","result":"…"}\n');
+  await sees("dddd", "Review", "the last one ends");
+  assert.equal(one("1")?.state, "working");
+  assert.doesNotMatch(JSON.stringify(one("1")), /secret/i);
+});
+
+test("a workflow that is over counts its agents from its record, and keeps those that failed", async (context) => {
+  const { start, look, one, folder } = await workflow(context);
+  const journal = journalIn(folder);
+  await start();
+  journal.starts("a", "Review");
+  journal.starts("b", "Review");
+  journal.starts("c", "Check");
+  journal.ends("a", "result");
+  journal.ends("b", "failed");
+  // An agent whose answer does not fit is failed in the journal, and done in the record.
+  journal.ends("c", "failed");
+  const agent = (agentId: string, state: string) => ({ type: "workflow_agent", agentId, state });
+  writeFileSync(
+    join(folder, "workflows", "wf_1a-2.json"),
+    JSON.stringify({
+      status: "completed",
+      timestamp: new Date(Date.now() + 1000).toISOString(),
+      workflowProgress: [
+        { type: "workflow_phase", title: "Review" },
+        agent("a", "done"),
+        agent("b", "error"),
+        agent("c", "done"),
+        agent("resumed", "done"),
+        agent("stopped", "progress"),
+      ],
+    }),
+  );
+  look();
+  await until(() => one("1")?.state === "done", "its end is seen");
+  assert.deepEqual(one("1")?.run, { agents: "dffdw" });
+});
+
+test("a workflow is read once more when nothing runs any more", async (context) => {
+  const { start, one, folder, run, agent, setWorkspace } = await workflow(context);
+  const journal = journalIn(folder);
+  await start();
+  journal.starts("a", "Review");
+  journal.ends("a", "result");
+  setWorkspace("done");
+  await run("agent.turn.after", { agent, outcome: { kind: "completed" } });
+  assert.equal(one("1")?.state, "done");
+  assert.equal(one("1")?.run?.agents, "d");
+});
+
+test("a failed run stays failed when the last look finds its record", async (context) => {
+  const { start, one, folder, run, agent, setWorkspace } = await workflow(context);
+  await start();
+  writeFileSync(
+    join(folder, "workflows", "wf_1a-2.json"),
+    JSON.stringify({ status: "failed", timestamp: new Date(Date.now() + 1000).toISOString() }),
+  );
+  setWorkspace("done");
+  await run("agent.turn.after", { agent, outcome: { kind: "completed" } });
+  assert.equal(one("1")?.state, "failed");
+});
+
+test("the number of agents that started is never said to be all of them while it runs", () => {
+  const run = { agents: "ddfww" };
+  assert.deepEqual(runWords(run), { words: "2 done of 5 started", failed: "1 failed" });
+  assert.deepEqual(runWords({ agents: "w" }), { words: "0 done of 1 started", failed: "" });
+  assert.deepEqual(overWords(run), { words: "1 of 5 agents failed", failed: true, whole: false });
+  assert.deepEqual(overWords({ agents: "ddw" }), {
+    words: "2 of 3 done",
+    failed: false,
+    whole: false,
+  });
+  assert.deepEqual(overWords({ agents: "ddd" }), { words: "3 agents", failed: false, whole: true });
+  assert.deepEqual(overWords({ agents: "d" }), { words: "1 agent", failed: false, whole: true });
 });

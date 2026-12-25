@@ -136,26 +136,52 @@ export function PartLights({
   );
 }
 
-/** One cell for each part, in its state's colour. */
-export function PartBar({ parts, theme }: { parts: readonly Part[]; theme: Theme }) {
+interface Cell {
+  key: string;
+  color: string;
+  label?: string;
+  /** How much of the bar it takes, against the others. */
+  flex?: number;
+}
+
+/** A bar in cells, side by side. */
+export function Cells({
+  cells,
+  height,
+  gap,
+}: {
+  cells: readonly Cell[];
+  height: number;
+  gap: number;
+}) {
   return (
-    <View style={{ flexDirection: "row", gap: 3 }}>
-      {parts.map(({ name, state }) => (
+    <View style={{ flexDirection: "row", gap }}>
+      {cells.map(({ key, color, label, flex = 1 }) => (
         <View
-          key={name}
-          accessibilityLabel={`${name}: ${WORD[state]}`}
-          style={{
-            flex: 1,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor:
-              state === "waiting" || state === "skipped"
-                ? thin(theme.colors.foreground, 0.12)
-                : dotColor(theme, STATE[state]),
-          }}
+          key={key}
+          accessibilityLabel={label}
+          style={{ flex, minWidth: 2, height, borderRadius: height / 2, backgroundColor: color }}
         />
       ))}
     </View>
+  );
+}
+
+/** One cell for each part, in its state's colour. */
+export function PartBar({ parts, theme }: { parts: readonly Part[]; theme: Theme }) {
+  return (
+    <Cells
+      height={6}
+      gap={3}
+      cells={parts.map(({ name, state }) => ({
+        key: name,
+        label: `${name}: ${WORD[state]}`,
+        color:
+          state === "waiting" || state === "skipped"
+            ? thin(theme.colors.foreground, 0.12)
+            : dotColor(theme, STATE[state]),
+      }))}
+    />
   );
 }
 

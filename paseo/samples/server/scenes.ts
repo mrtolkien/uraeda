@@ -44,6 +44,8 @@ export interface Scene {
     own?: boolean;
     /** When it started, and when it ended. */
     minutesAgo: number[];
+    /** Of a workflow: a letter for each agent that it started, done, failed, or at work. */
+    run?: { agents: string; phases?: string };
   }[];
   /** Its turn ended only to wait for its subagents. */
   waits?: boolean;
@@ -252,6 +254,19 @@ const subagent = (
   state: "working" | "apart" | "done" | "failed",
   ...minutesAgo: number[]
 ) => ({ stage, task, state, minutesAgo });
+
+/** A workflow, which is one subagent with many agents. */
+const workflow = (
+  stage: string,
+  task: string,
+  state: "working" | "done" | "failed",
+  agents: string,
+  phases: string,
+  ...minutesAgo: number[]
+) => ({
+  ...subagent(stage, task, state, ...minutesAgo),
+  run: { agents, ...(phases ? { phases } : {}) },
+});
 
 const DELETED = {
   hoursAgo: 0,
@@ -473,8 +488,11 @@ export const SCENES: Scene[] = [
     subagents: [
       subagent("Questions", "How other apps repeat a task", "done", 4480, 4466),
       subagent("Questions", "What a calendar file can say", "done", 4480, 4471),
+      workflow("Questions", "Compare six repeat menus", "done", "dddddd", "", 4478, 4460),
       subagent("Build", "Review the next day's rule", "done", 210, 196),
       subagent("Build", "Try reminders on three time zones", "working", 9),
+      workflow("Build", "Check reminders in 12 time zones", "done", "dddddddfdddd", "", 64, 41),
+      workflow("Build", "Review the repeat rules", "working", "dddddfdwww", "Verify", 23),
     ],
     progress: {
       title: "Add recurring tasks",
@@ -710,6 +728,18 @@ Two devices already work together, and they catch up after a lost connection:
     end: "completed",
     waits: true,
     subagents: [
+      {
+        ...workflow(
+          "",
+          "Look for broken links in every recipe",
+          "working",
+          `${"d".repeat(31)}f${"d".repeat(6)}wwwwdwwd`,
+          "Open the links · Try the archive",
+          12,
+        ),
+        // Paseo counts a workflow that runs as work, which a made-up one is not.
+        own: true,
+      },
       { stage: "", task: "Open 240 recipes", state: "working", own: true, minutesAgo: [4] },
     ],
     progress: {

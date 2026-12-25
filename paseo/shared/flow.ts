@@ -5,6 +5,51 @@ import { listOf, type Metadata } from "./stored.ts";
 /** The subagents of a session, recorded by the server while it runs. */
 export const SUBAGENTS = "uraeda.subagents";
 
+/**
+ * How far a workflow is. `agents` has a letter for each agent that it started, in that order: done,
+ * failed, or with no end. `phases` names those that agents are at work in, while it runs.
+ */
+const runSchema = z.object({ agents: z.string(), phases: z.string().optional() });
+export type Run = z.output<typeof runSchema>;
+/** The letters of `agents`. */
+export const DONE = "d";
+export const FAILED = "f";
+export const OPEN = "w";
+
+export interface Tally {
+  started: number;
+  done: number;
+  failed: number;
+}
+export const tallyOf = ({ agents }: Run): Tally => ({
+  started: agents.length,
+  done: agents.split(DONE).length - 1,
+  failed: agents.split(FAILED).length - 1,
+});
+
+/** What runs: more agents can still start, so their number is never given as a total. */
+export function runWords(run: Run): { words: string; failed: string } {
+  const { started, done, failed } = tallyOf(run);
+  return {
+    words: `${done} done of ${started} started`,
+    failed: failed ? `${failed} failed` : "",
+  };
+}
+
+/** What is left to say of one that is over, in a few words. */
+export function overWords(run: Run): {
+  words: string;
+  failed: boolean;
+  /** Each of its agents is done: it earns its tick. */
+  whole: boolean;
+} {
+  const { started, done, failed } = tallyOf(run);
+  const whole = done === started;
+  if (failed) return { words: `${failed} of ${started} agents failed`, failed: true, whole };
+  if (!whole) return { words: `${done} of ${started} done`, failed: false, whole };
+  return { words: `${started} agent${started === 1 ? "" : "s"}`, failed: false, whole };
+}
+
 const subagentSchema = z.object({
   id: z.string(),
   task: z.string(),
@@ -18,6 +63,8 @@ const subagentSchema = z.object({
   log: z.string().optional(),
   /** An agent of Paseo's own, with a chat of its own. */
   own: z.boolean().optional(),
+  /** Of a workflow, which runs many agents. */
+  run: runSchema.optional(),
 });
 export type Subagent = z.output<typeof subagentSchema>;
 

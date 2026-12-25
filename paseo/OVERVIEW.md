@@ -54,6 +54,9 @@ that does not call the tools shows its title and its state alone.
   message that you did not read, and says which.
 - The overview shows a feature step by step, with its files, pictures, and subagents. Features come
   from a [Uraeda](https://github.com/mrtolkien/uraeda) `specs/` folder, or from what the agent says.
+- A workflow of Claude Code says how far it is, among the subagents of the overview: its phase, how
+  many of the agents that it started are done, which failed, and a bar with a cell for each. Once
+  over, it keeps their number.
 - Mermaid blocks are drawn as diagrams.
 - Six themes put a wallpaper behind the whole window, and draw Paseo in panes of glass over it. A
   picture of yours can take its place.
@@ -65,12 +68,14 @@ that does not call the tools shows its title and its state alone.
 The plugin keeps its data on Paseo's sessions, on your machine, and your unsent sessions in the app.
 It sends nothing to any service of its own. It reads files of the session's folder, the
 `AGENTS.local.md` of its main checkout, the folder of a report that an agent names, and the end of
-Claude Code's own logs, for when a subagent ended. It shows a picture outside the feature's folder
-only when the chat holds it: you attached it, a tool showed it, or the agent read, wrote, or named
-it. It runs `git` to find the session's branch and, when the pointer rests on the link of a GitHub
-pull request, `gh` to read its title, if you have it. The pull request on a row and an overview is
-what Paseo already knows about the workspace: Paseo asks GitHub for it with your `gh`, and the
-plugin makes no request of its own.
+Claude Code's own logs, for when a subagent ended. Of a workflow, it reads the journal and the
+record that Claude Code writes, for its phases and how many agents are done, failed, or at work, and
+keeps none of their prompts or results. It shows a picture outside the feature's folder only when
+the chat holds it: you attached it, a tool showed it, or the agent read, wrote, or named it. It runs
+`git` to find the session's branch and, when the pointer rests on the link of a GitHub pull request,
+`gh` to read its title, if you have it. The pull request on a row and an overview is what Paseo
+already knows about the workspace: Paseo asks GitHub for it with your `gh`, and the plugin makes no
+request of its own.
 
 It writes one folder in the system's temporary folder, which only your account can open: the command
 for scripts, and what they said. The permission to run its five tools is saved with each session
