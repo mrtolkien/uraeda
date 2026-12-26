@@ -15,6 +15,7 @@ import { holdPages, PROJECT, SIDEBAR_VIEW } from "./client/pages.ts";
 import { mendPaste } from "./client/paste.ts";
 import { ProjectPage } from "./client/project.tsx";
 import { Reply, replySchema } from "./client/reply.tsx";
+import { RunPanel, runParams } from "./client/run-panel.tsx";
 import { SentComments } from "./client/sent.tsx";
 import { settleOpen } from "./client/settle.ts";
 import { DRESSED, HEAD_LINE, sheet } from "./client/skin.ts";
@@ -58,6 +59,14 @@ export default function contribute(client: PluginClientContext) {
     locations: ["workspace", "explorer"],
     minWidth: 340,
     Component: Overview,
+  });
+  client.addAgentPanel({
+    id: "run",
+    title: "Workflow",
+    icon: "Bot",
+    params: runParams,
+    identity: ({ agentId, run }) => `${agentId} ${run}`,
+    Component: RunPanel,
   });
   client.addWorkspacePanel({
     id: "diagram",

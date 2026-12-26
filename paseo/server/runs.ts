@@ -1,9 +1,10 @@
-import { open, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { DONE, FAILED, OPEN, type Run } from "../shared/flow.ts";
+import { runFiles } from "../shared/run.ts";
+import { lineSplitter, readPieces } from "./lines.ts";
 
 /** A workflow writes a line as each of its agents starts and ends, beside the record of its end. */
-export const journalOf = (record: string) =>
-  record.replace(/\/workflows\/(wf_[\w-]+)\.json$/, "/subagents/workflows/$1/journal.jsonl");
+export const journalOf = (record: string) => `${runFiles(record)?.folder}/journal.jsonl`;
 
 type Letter = typeof DONE | typeof FAILED | typeof OPEN;
 interface Agent {
@@ -12,7 +13,6 @@ interface Agent {
   end: Letter;
 }
 
-const CHUNK = 1_000_000;
 /** The most phases that are named at once. */
 const PHASES = 3;
 
@@ -27,8 +27,6 @@ export function followJournal(path: string) {
   const failed = new Set<string>();
   let read = 0;
   let file = 0;
-  /** The line that is still being written. */
-  let cut: Buffer[] = [];
 
   const take = (line: string) => {
     let entry: Record<string, unknown>;
@@ -51,6 +49,9 @@ export function followJournal(path: string) {
     if (agent?.id === id) agent.end = type === "result" ? DONE : FAILED;
   };
 
+  /** Keeps the line that is still being written. */
+  let split = lineSplitter(take);
+
   const more = async () => {
     const found = await stat(path).catch(() => null);
     // Only a file: anything else could keep the read waiting.
@@ -58,30 +59,12 @@ export function followJournal(path: string) {
     if (found.ino !== file || found.size < read) {
       agents.clear();
       failed.clear();
-      cut = [];
+      split = lineSplitter(take);
       read = 0;
       file = found.ino;
     }
     if (found.size === read) return;
-    const handle = await open(path);
-    try {
-      while (read < found.size) {
-        const length = Math.min(CHUNK, found.size - read);
-        const { buffer, bytesRead } = await handle.read(Buffer.alloc(length), 0, length, read);
-        if (!bytesRead) return;
-        read += bytesRead;
-        let from = 0;
-        const piece = buffer.subarray(0, bytesRead);
-        for (let end = piece.indexOf(10); end >= 0; end = piece.indexOf(10, from)) {
-          take(Buffer.concat([...cut, piece.subarray(from, end)]).toString("utf8"));
-          cut = [];
-          from = end + 1;
-        }
-        if (from < piece.length) cut.push(piece.subarray(from));
-      }
-    } finally {
-      await handle.close();
-    }
+    read = await readPieces(path, read, found.size, split);
   };
 
   let reading = Promise.resolve();

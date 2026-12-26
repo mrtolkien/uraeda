@@ -7,6 +7,7 @@ import {
   type SubagentNews,
   withNews,
 } from "../shared/flow.ts";
+import { runFiles } from "../shared/run.ts";
 import { followJournal, journalOf, runOfRecord } from "./runs.ts";
 import { changeSubagents, heldPaseo, holdPaseo, type Paseo } from "./store.ts";
 
@@ -29,7 +30,6 @@ const LAUNCHED = /Async agent launched|Workflow launched in/;
 const LOG = /output_file: (\/[^\s"\\]+\.output)/;
 /** A workflow runs many agents, and is one subagent here. Its record is written once it is over. */
 const RUN = /Transcript dir: (\/[^\n"\\]+)\/subagents\/workflows\/(wf_[\w-]+)/;
-const RECORD = /\/workflows\/wf_[\w-]+\.json$/;
 const SUMMARY = /^Summary: (.+)$/m;
 const CLAUDE = new Set(["Agent", "Task", "Workflow"]);
 
@@ -182,7 +182,7 @@ function followLogs() {
   const timer = setInterval(() => void look().catch(report), EVERY);
   return {
     add(paseo: Paseo, owner: Owner, id: string, log: string, since: string) {
-      const journal = RECORD.test(log) ? followJournal(journalOf(log)) : undefined;
+      const journal = runFiles(log) ? followJournal(journalOf(log)) : undefined;
       logs.set(log, { paseo, owner, id, since, changed: 0, journal });
     },
     /** A last look at the workflows of a session where nothing runs any more, before it forgets them. */

@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Animated, type ImageLoadEvent, Pressable, Text, View } from "react-native";
 import { overWords, readPicture, runWords, type Subagent, tallyOf } from "../shared/flow.ts";
 import type { Progress } from "../shared/progress.ts";
+import { runFiles } from "../shared/run.ts";
 import { unmarked } from "./blocks.ts";
 import { lasted } from "./kinds.ts";
 import {
@@ -86,14 +87,17 @@ export function Canvas({
       else openAddress(target, { navigation, workspaceId });
     },
     show: (pictures, at) => setShown({ names: pictures.map(({ target }) => target), at }),
-    openSubagent({ id, own }) {
+    openSubagent({ id, own, log }) {
+      // A workflow runs many agents, which Paseo does not list: it has a tab of the plugin's own.
       layout.open(
-        own
-          ? { panelId: "paseo/agent", params: { agentId: id } }
-          : {
-              panelId: "paseo/subagent",
-              params: { parentAgentId: rest.agentId, subagentId: id },
-            },
+        runFiles(log)
+          ? { panelId: "run", params: { agentId: rest.agentId, run: id } }
+          : own
+            ? { panelId: "paseo/agent", params: { agentId: id } }
+            : {
+                panelId: "paseo/subagent",
+                params: { parentAgentId: rest.agentId, subagentId: id },
+              },
         beside,
       );
     },
@@ -722,7 +726,7 @@ function Member({ one, shared }: { one: Subagent; shared: Shared }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${one.task}. ${WORD[state]}${said ? `, ${said}` : ""}. Opens its chat`}
+      accessibilityLabel={`${one.task}. ${WORD[state]}${said ? `, ${said}` : ""}. ${runFiles(one.log) ? "Opens its agents" : "Opens its chat"}`}
       onPress={() => openSubagent(one)}
       style={({ hovered }: Press) => ({
         justifyContent: "center",

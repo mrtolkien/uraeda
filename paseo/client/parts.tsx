@@ -31,7 +31,7 @@ const WORD: Record<PartState, string> = {
 const ICON: Partial<Record<PartState, string>> = { done: "Check", failed: "X", skipped: "Minus" };
 
 /** Read without its colour too: a tick, a cross, a full dot, or an empty ring. */
-function Mark({ state, box, theme }: { state: PartState; box: number; theme: Theme }) {
+export function Mark({ state, box, theme }: { state: PartState; box: number; theme: Theme }) {
   const color = dotColor(theme, STATE[state]);
   const icon = ICON[state];
   const large = box > 16;

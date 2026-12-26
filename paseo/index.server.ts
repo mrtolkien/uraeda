@@ -19,6 +19,7 @@ import { PROGRESS_INSTRUCTIONS, progressTool } from "./server/progress.ts";
 import { answerProjects } from "./server/project.ts";
 import { answerReading } from "./server/reading.ts";
 import { answerReports } from "./server/report.ts";
+import { answerRuns } from "./server/run-view.ts";
 import { COMMAND, followScripts } from "./server/script.ts";
 import { holdPaseo, type Paseo } from "./server/store.ts";
 import { showComments } from "./server/sent.ts";
@@ -41,6 +42,7 @@ export default function contribute(server: PluginServerContext) {
   showComments(server);
   answerReading(server);
   answerReports(server);
+  answerRuns(server);
   answerFiles(server);
   answerPictures(server);
   answerProjects(server);

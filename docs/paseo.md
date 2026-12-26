@@ -284,6 +284,16 @@ failed, and blue at work. More can still start, so the number that started is no
 agents, the bar is one stretch for each state. Once it is over, how many agents it ran, or how many
 of them failed, stays under its name.
 
+**Press a workflow to open its agents** in a tab of its own, beside the overview on a computer. They
+are listed by phase, in the order that they started, each with its state and its time, then what it
+does now or why it failed. Press one to read what it was asked, its steps, and its answer, while it
+runs and after. Press a step to see what was given and what came back.
+
+- The answer of an agent that is over comes first. For one that you watch at work, it comes under
+  the steps, so nothing that you read moves.
+- Of a very long agent, the last 300 steps are shown.
+- The tab reads the files that Claude Code writes for the run. Once those are gone, it says so.
+
 Below, "Pictures" has the latest eight pictures of the chat in one line. A first tile, such as "+5",
 holds the older ones. Press a picture to open it.
 

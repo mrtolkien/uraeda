@@ -1,6 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { resolve } from "node:path";
 import { stageProvider } from "./server/provider.ts";
+import { writeRun } from "./server/runs.ts";
 import { SCENES } from "./server/scenes.ts";
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
@@ -43,14 +44,12 @@ export default function contribute(server: PluginServerContext) {
       },
       ...(scene.subagents
         ? {
-            "uraeda.subagents": scene.subagents.map(
-              ({ minutesAgo: [from, to], ...one }, index) => ({
-                id: `made-up-subagent-${index}`,
-                ...one,
-                at: ago(from! / 60),
-                ...(to ? { to: ago(to / 60) } : {}),
-              }),
-            ),
+            "uraeda.subagents": scene.subagents.map(({ minutesAgo: [from, to], ...one }, index) => {
+              const times = { at: ago(from! / 60), ...(to ? { to: ago(to / 60) } : {}) };
+              // A workflow has its files, for its agents to be opened.
+              const log = one.run && writeRun(one.task, { ...times, letters: one.run.agents });
+              return { id: `made-up-subagent-${index}`, ...one, ...times, ...(log ? { log } : {}) };
+            }),
           }
         : {}),
       ...(scene.decisions
