@@ -176,7 +176,7 @@ const lastFold = (scroller: PageNode) => Array.from(scroller.querySelectorAll(FO
  * the last reply, with the field in it: the fold is opened again, and the user goes on.
  */
 export function holdWriting(view: unknown): () => void {
-  const node = view ? (view as PageNode).closest(PARAGRAPH) : null;
+  const node = page && view ? (view as PageNode).closest(PARAGRAPH) : null;
   const scroller = page && node ? scrollerOf(node, page) : null;
   if (!page || !node || !scroller) return () => {};
   const { own, leave, topOf } = hold(node, scroller, page);
