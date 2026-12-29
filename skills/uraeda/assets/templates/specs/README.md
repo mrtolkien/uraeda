@@ -43,8 +43,8 @@ with its pull request.
   - `clarifications-NN.md`: the questions only a human can decide, with their answers
   - `views.md`: for a feature with `ui: true`, the views the human looks at before the spec, with
     what to look at first, and approved when they say the views are right
-  - `spec.md`: what the human approves, amended in place: what you approve, your last review
-    answered, the decisions, the user stories, then how it is built and its limits
+  - `spec.md`: what the human approves, amended in place: a page with what changes, the decisions,
+    what was chosen for you, and what is unproven, then `## For the build`, the agents' part
   - `spec-review.md`, `plan-review.md`: a human's review comments, when the latest review has any
   - `plan.md`: the implementation tasks, with the files and tests of each, amended in place
   - `rulings.md`: what the build settled that users will notice, or a test it removed

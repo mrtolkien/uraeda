@@ -62,13 +62,9 @@ pub fn items(doc: &Document) -> SpecItems {
     let parts = parts::parts(doc);
     let (block, minutes, approve) = parts::block(doc);
     let (units, tradeoffs) = parts::architecture(doc, parts::part(&parts, "Architecture"));
-    let stories = stories(doc);
     SpecItems {
-        mockups: stories
-            .iter()
-            .flat_map(|story| story_mockups(doc, story))
-            .collect(),
-        stories,
+        mockups: mockups(doc),
+        stories: stories(doc),
         criteria: criteria(doc),
         risk_tier: None,
         plan_review: None,
@@ -96,8 +92,8 @@ pub(crate) fn unread_items(doc: &Document) -> (Vec<u32>, Vec<u32>) {
     )
 }
 
-/// The stories, `### US1: Title (P1)`, with their "Why this priority" paragraph, their mockup, and
-/// their key and more scenarios.
+/// The stories, `### US1: Title (P1)`, with their "Why this priority" paragraph, and their key and
+/// more scenarios.
 fn stories(doc: &Document) -> Vec<Story> {
     let mut stories = Vec::new();
     for (index, level, text) in headings(doc) {
@@ -110,10 +106,6 @@ fn stories(doc: &Document) -> Vec<Story> {
             .iter()
             .copied()
             .find(|&id| doc.text(id).starts_with("Why this priority"));
-        let mockup = blocks
-            .iter()
-            .copied()
-            .find(|&id| alone_mockup(&doc.blocks[id as usize]));
         let (key, key_blocks) = scenarios(doc, &blocks, "Key scenarios:");
         let (more, more_blocks) = scenarios(doc, &blocks, "More scenarios:");
         stories.push(Story {
@@ -122,7 +114,6 @@ fn stories(doc: &Document) -> Vec<Story> {
             priority,
             heading_block: doc.blocks[index].id,
             why,
-            mockup,
             key,
             key_blocks,
             more,
@@ -200,16 +191,6 @@ fn trim_step(spans: &mut Vec<Span>) {
     spans.retain(|span| !span.text.is_empty() || span.image.is_some());
 }
 
-/// Whether a block is a paragraph holding only one link, to a story or an HTML mockup.
-fn alone_mockup(block: &Block) -> bool {
-    let Some(link) = block.spans.first().and_then(|s| s.link.as_ref()) else {
-        return false;
-    };
-    block.kind == BlockKind::Paragraph
-        && block.spans.iter().all(|s| s.link.as_ref() == Some(link))
-        && mockup(link).is_some()
-}
-
 /// Spans without the first `count` bytes of their text, nor the blanks after them. `count` falls
 /// after an ASCII character, so on a character's boundary.
 fn spans_after(spans: &[Span], count: usize) -> Vec<Span> {
@@ -272,17 +253,11 @@ fn criteria(doc: &Document) -> Vec<Criterion> {
         .collect()
 }
 
-/// The story and HTML mockups a story links, in order, each with the block a review comment on it
-/// lands on: its blocks, nested ones included, up to the next heading of level 3 or above. A link
-/// whose text has several marks, several spans, is one.
-fn story_mockups(doc: &Document, story: &Story) -> Vec<MockupLink> {
-    let start = story.heading_block as usize + 1;
-    let end = doc.blocks[start..]
-        .iter()
-        .position(|b| b.kind == BlockKind::Heading && b.level.unwrap_or(1) <= 3)
-        .map_or(doc.blocks.len(), |at| start + at);
+/// The story and HTML mockups the spec links, in order, each with the block a review comment on it
+/// lands on. A link whose text has several marks, several spans, is one.
+fn mockups(doc: &Document) -> Vec<MockupLink> {
     let mut links: Vec<MockupLink> = Vec::new();
-    for block in &doc.blocks[start..end] {
+    for block in &doc.blocks {
         let mut previous = None;
         for span in &block.spans {
             let link = span.link.as_ref();

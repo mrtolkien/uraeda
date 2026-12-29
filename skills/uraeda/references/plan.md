@@ -110,7 +110,7 @@ A task is the smallest unit that carries its own tests and is worth reviewing.
 
 **The first task proves what the rest relies on.** Three cases:
 
-- **Outside behaviour the spec marks unverified**: a test through the real library, browser, or
+- **Outside behaviour under the spec's `## Unproven`**: a test through the real library, browser, or
   tool.
 - **A success criterion that is a number**: measure it on one real slice before building the rest.
 - **A feature that deletes or rewrites most of an area**: prove the approach on one slice, and
@@ -155,10 +155,11 @@ say.
   why it is needed and the simpler alternative rejected.
 - **Review comments**, only when the spec was approved with comments: each comment, named by its
   subject, and the task that carries it out.
-- **Test map**: each scenario, edge case, and success criterion of the spec, with the task and the
-  test that own it, or "none" and why: [how many](code-quality.md#how-many) decides. It opens with
-  how the tests run. Add `contracts/` when the feature exposes an interface to users or other
-  systems, in the format the project already uses.
+- **Test map**: what the spec changes, by story and choice, and each scenario, edge case, and
+  success criterion, with the task and the test that own it, or "none" and why:
+  [how many](code-quality.md#how-many) decides. It opens with how the tests run. Add `contracts/`
+  when the feature exposes an interface to users or other systems, in the format the project already
+  uses.
 
 ## Task structure
 
@@ -188,8 +189,9 @@ cases", "add appropriate validation", a type no task defines.
 
 Read the spec again, check the plan against it, and fix what you find:
 
-1. **Coverage**: each user story, key scenario, high edge case, success criterion, and approval
-   comment has a task and a check that owns it, exact text and values included.
+1. **Coverage**: each change and choice on the spec's page, key scenario, high edge case, success
+   criterion, and approval comment has a task and a check that owns it, exact text and values
+   included.
 2. **Tests**: the test map follows [how many](code-quality.md#how-many), and each test names its
    break.
 3. **Interfaces**: the names and types later tasks consume match what earlier tasks produce.

@@ -18,8 +18,8 @@ The spec is the workflow's main review: once approved, most features reach the p
 the human. What it leaves vague, a later agent decides alone. What it gets wrong, the human finds in
 the built feature, when it costs most.
 
-Decide the design, do not list possibilities. The round settled what needed the human: settle and
-state the rest, so they can object. Every part of the design serves a user story or an answer.
+Decide the design, do not list possibilities: the round settled what needed the human, so settle the
+rest, and say it where they can object. Every part of the design serves a user story or an answer.
 
 ## Read the human's words
 
@@ -36,8 +36,8 @@ Build the spec on everything the human wrote for this feature, not the answers a
   [UI iteration](ui.md): the spec quotes each one that decides something.
 
 When an answer has readings that differ a lot, start a new round, with your reading as the
-recommended option. When they differ little, pick one, and give the block an item the human flips in
-a word: "Read as X. The other reading, Y, would [cost]."
+recommended option. When they differ little, pick one, and say so under [Chosen for you](#the-page):
+"Read as X. The other reading, Y, would [cost]."
 
 Turn the answered round's block into a note, as [the block](writing.md#the-block) says, in the
 spec's commit, after the human's answers were
@@ -78,8 +78,8 @@ Everything else has another home:
 Test a rule before writing it:
 
 1. **Is it the human's?** It comes from their words: an answer, a note, a comment, the proposal, a
-   message, and says no more than they said. A rule drawn from your reading, or a point you settled,
-   is an assumption of the spec.
+   message, and says no more than they said: "no export for now" forbids nothing later. A rule drawn
+   from your reading, or a point you settled, goes under [Chosen for you](#the-page).
 2. **Is it a boundary?** It says what is never done, or what everything is built on. If it says how
    something should look, feel, or flow, it is a guide's.
 3. **Would it still be true, word for word, if the code it governs were rewritten?** A flag, a
@@ -121,18 +121,13 @@ cuts as edits on its branch, and ask one question per merge or removal.
 
 ### Writing a decision
 
-An agent reads a decision alone, before a task, and the human approves each line.
 [A decision](writing.md#a-decision) gives its shape: the human's words first, a few rules with an
-example each, and why.
+example each, and why. Beyond it:
 
-- **The quote**: the principle, in the human's own words, from where they said it. When they never
-  said it in one sentence, quote the closest, and add a sentence of context. Never write a quote for
-  them.
-- **Rules**: each a boundary, in one plain sentence, followed by "_So:_" and one case it settles,
-  which lets an agent apply the rule to cases it does not name.
-- **Why**: the reason, in the present tense. Its one link points to the spec until the feature is
+- **The quote** comes from where they said it. When they never said it in one sentence, quote the
+  closest, and add a sentence of context. Never write a quote for them.
+- **The link of the Why** points to the spec until the feature is
   [finished](finish.md#rewrite-the-links), then to the record.
-- **Applies to**: the folders and kinds of features it governs.
 - **Alternatives considered** and **Revisit when** are optional: a choice the human reversed, and
   the condition or date that ends a temporary decision.
 
@@ -144,71 +139,57 @@ with examples from the product and those it follows, and tables where things com
 habit and what is a rule. Every feature that learns something about the area edits its guide, and a
 taste the human states in a review goes into it in the same commit.
 
-## Spec document
+## The page
 
 Use [the template](../assets/templates/specs/YYYY-MM-DD-feature-slug/spec.md): its frontmatter and
-its sections, in its order. `## Your review` is left out at revision 1, and `## History` until a
-revision has an earlier review to keep. Write as [Writing for the human](writing.md) and
-[a spec](writing.md#a-spec) say.
+its sections, in its order. A spec is a page the human reviews, then `## For the build`, and under
+it what the agents need. Write the page as [a spec](writing.md#a-spec) says. In order:
 
-In order, the human reads:
+- **The block**: the review's time, then "You approve", what users get and what cannot be undone,
+  then the one choice most open to dispute. On a revision, what changed since their last review.
+  Only when there is one, a relaxed guard, as what an attacker could then do, a cost, a tension with
+  the constitution, or a `medium` or `high` [risk tier](#what-closes-the-spec), with its reason and
+  whether the plan waits for their review.
+- **`## Your review`**, on a [revision](#revising).
+- **`## What changes`**: a paragraph per story, opening with its title in bold: what people see,
+  press, read, or lose that differs from today. Its [mockup](#mockups) follows, alone in its
+  paragraph. One that shows a choice stands beside that choice instead.
+- **`## Decisions`**: [the rules](#the-specs-decisions) later features must follow.
+- **`## Chosen for you`**: every choice they did not make and could want otherwise, the biggest
+  consequence first: what, what lost, and what each costs. It holds each number, colour, name, and
+  order, each new page, service, or dependency, each answer read one way among several, each
+  difference from the product the proposal names as its model, and a change to a view they agreed
+  to. What you were unsure of stands here with your answer in it.
+- **`## Unproven`**: what the spec relies on and nobody has seen work: what was tried, and what
+  happens to people if it fails. The plan's first tasks check what can be checked.
 
-- **The block**: the time it takes, "You approve", and what you chose for them.
-- **Their last review, answered**, on a revision.
-- **The decisions**, first because they outlive the feature.
-- **The user stories**: what users get, each with its mockup and key scenarios.
-- **The behaviour it replaces**, if any.
-- **How it is built, and its limits**: the architecture's units, the edge cases, the success
-  criteria, and the assumptions.
-- **The constitution check and the risk tier**, then the history of earlier reviews.
-
-Components, error handling, tests, and file-by-file changes are the plan's.
-
-## The block
-
-[The block](writing.md#the-block) opens with the review's time, then "You approve" and what
-approving commits to. Then, most important first:
-
-- every answer you read one way among several, written to be flipped in a word;
-- **every default and assumption that changes what users get**, said as what happens to them: what
-  is on unless turned off, what happens when something was missed, what a save does;
-- each difference from the product the proposal names as its model;
-- the new, changed, and removed decisions;
-- outside behaviour not verified yet, with what the plan's first task checks and what happens to the
-  story if the check fails;
-- a relaxed guard, as what an attacker could then do;
-- the risk tier, and whether the plan waits for their review;
-- a tension with the constitution, a cost, or a migration.
-
-A behaviour the human did not ask for is never left to the scenarios or assumptions alone, where
-they find it on the third read, or in the product.
+Then `## For the build` links the proposal, the discovery, and the clarifications, and has a table
+of the decisions the spec relies on, each linked, with what it means here. The sections after it
+hold what the page leaves unsaid, for the build. A choice, or a change people will meet, is never
+only there. Components, error handling, tests, and file-by-file changes are the plan's.
 
 ## The spec's decisions
 
-`## Decisions` lists the decisions this spec creates, changes, or removes, one item each:
+`## Decisions` has one item per decision the spec creates, changes, or removes:
 
 ```markdown
-- **New: [Due dates](../decisions/due-dates.md)**. Due dates are calendar days, without a time.
-- **Changed: [Task storage](../decisions/task-storage.md)**. An upgrade keeps every earlier version.
+- **New: [Due dates](../decisions/due-dates.md)**. "A task due Monday stays due Monday, wherever I
+  am." A due date is a calendar day, for every feature with dates.
 - **Removed: Sync** (`sync.md`). The app stays local-only, as you chose.
 ```
 
-The sentence gives the rule itself, in the decision's words, for a new or changed one, and why for a
-removed one: the human approves rules, not a summary. Only these items count as listed.
-
-Then the paragraph "Relied on:", and a two-column table of the decisions the spec follows: the
-decision, linked, and what it means for this spec.
+It quotes the human's exact words, then gives each rule that changes, in the decision's words, and
+what a changed one said before: never "a few rules", nor a summary. Say how far a rule holds when
+they said it, or when it is hard to undo.
 
 ## User stories
 
-Stories are ranked by priority (P1, P2, ...), each a slice a user gets value from on its own. A
-story holds, in order:
+Stories are ranked by priority (P1, P2, ...), each a slice a user gets value from on its own. What a
+story changes is on the page. Under `## User stories`, it holds, in order:
 
-- **Its journey**: the user's path, in plain language, in one or two sentences.
-- **Its mockup**: for a story with UI work, alone in its paragraph. See [Mockups](#mockups).
 - **"Why this priority:"**: only when the order is not obvious.
 - **"Key scenarios:"**: the few scenarios that show the story best.
-- **"More scenarios:"**: optional, the others, outside the reviewed part.
+- **"More scenarios:"**: optional, the rarer ones.
 
 Scenarios are short **Given** / **When** / **Then**, with exact values: "a weekly task due Monday
 the 5th", never "the next week". **A scenario's Then is what the user came for**: the text is
@@ -218,17 +199,15 @@ shows up in a scenario.
 
 ## Mockups
 
-Any UI work requires mockups: a new screen, a new control, or a visible change to one. The human
-approves what users will see, and looks at mockups before anything else in the spec.
+Any UI work requires mockups: a new screen, a new control, or a visible change to one.
 
 **When the discovery says `ui: true`, the mockups are settled before the spec is written**, with the
 human, live, in the [UI iteration](ui.md): run it first. The spec links the views they agreed to,
-says so under each story's mockup ("Agreed in the session on 2026-10-09"), and asks nothing more
-about them. That step draws by the rules below, and you check them again before linking a view.
+says when under `## For the build`, and asks nothing more about them. That step draws by the rules
+below, and you check them again before linking a view.
 
-**A small UI change has no such step**: you draw its mockups by the rules below, as part of the
-spec, and the human looks at them in the spec's review, with everything else. They are not marked
-agreed. A comment on a mockup is answered in the spec's revision, like any other.
+**A small UI change has no such step**: you draw its mockups by the rules below, and the human looks
+at them in the spec's review, with everything else.
 
 - **Read first**: the project's guides and look decisions, if any, and what the human said about
   earlier mockups, in the records of `specs/done/`. Without a guide, the existing views are the
@@ -263,8 +242,8 @@ spec's links name its mockups: the approval deletes the other files.
 
 ## Replaced behaviour
 
-Optional, between the stories and the architecture: today's behaviour that the feature removes or
-changes, each with the tests that guard it, which the discovery found:
+Optional: today's behaviour that the feature removes or changes, each with the tests that guard it,
+which the discovery found:
 
 ```markdown
 - **A completed task gets no next date.** Guarded by `tests/tasks/complete-a-task.test.tsx`.
@@ -276,16 +255,17 @@ behaviour costs a ruling later: read the discovery's list again.
 
 ## Architecture
 
-What the human approves of the build: the big picture, never the components' details. It opens with
-the chosen approach and why, in a few sentences. Then one item per unit, its name in bold, saying
-what it does and the rules it owns ([one home per rule](code-quality.md#one-home-per-rule)):
+The big picture of the build, for the agents, never the components' details. It opens with the
+chosen approach and why, in a few sentences. Then one item per unit, its name in bold, saying what
+it does and the rules it owns ([one home per rule](code-quality.md#one-home-per-rule)):
 
 ```markdown
 - **The repeat rule** computes the next due date from a pattern. It owns the month-end rule.
 ```
 
-Then the paragraph "Tradeoffs:", and one item per cost the approach accepts. Follow the patterns the
-discovery found, and include the targeted improvement a unit in the way needs
+Then the paragraph "Tradeoffs:", and one item per cost the approach accepts. One that the human
+could want otherwise is under `## Chosen for you` too. Follow the patterns the discovery found, and
+include the targeted improvement a unit in the way needs
 ([extract, don't grow](code-quality.md#extract-dont-grow)), never unrelated refactoring.
 
 ## Edge cases and success criteria
@@ -310,12 +290,12 @@ from the project, and says which: made-up data hides the real case.
 - **SC-001** (two clicks): Setting a preset repeat takes two clicks from the open task.
 ```
 
-## What the human weighs last
+## What closes the spec
 
 - **Assumptions**: a sentence linking the points settled in the round, which hold as written there,
   naming only those an answer or a note changed. Then "Settled while writing this spec:", and what
-  you settled yourself. One that changes what users get is also an item of the block. A feature that
-  is only a look has no round to link: it links its [views](ui.md), and says what you settled.
+  you settled that decides nothing for the human. A feature that is only a look has no round to
+  link: it links its [views](ui.md).
 - **Constitution check**: a one-row table, one column per principle, each ✅ or ⚠️, then one line
   per tension. A conflict goes back to the human as a new round.
 - **Risk tier**: `low` with no data format change and no new interface, `medium` for small data
@@ -328,25 +308,30 @@ from the project, and says which: made-up data hides the real case.
 `data-model.md` is written from
 [its template](../assets/templates/specs/YYYY-MM-DD-feature-slug/data-model.md) whenever the feature
 adds or changes stored data or a file format: one section per entity, a table of its fields, and a
-diagram only for relationships between three or more entities. The human reviews it with the spec.
+diagram only for relationships between three or more entities. What people would notice of it is on
+the page too.
 
 ## Self-review
 
-Before committing, read the spec again, and fix what you find:
+Before committing, check the page three times. Give the first two to two fresh agents, which have
+not seen your session, or do them yourself, one read each:
 
-1. **The human's words**: reread the proposal, every answer and note, the review comments, and the
-   session. Nothing in the spec, mockups included, contradicts one. Each difference from a product
-   the proposal names as its model is in the block.
-2. **What you chose for them**: every default, limit, and behaviour they did not ask for is in the
-   block, said as what happens to them.
-3. **Acts and states**: every act a story adds has a scenario whose Then is its effect. Every view
-   is shown or described at its narrowest, empty, and overfull.
-4. **Decisions**: none, unless a rule passes the three tests. Each opens with the human's words, and
-   each rule says no more than they said, with its example. How an area should feel went to its
-   guide.
-5. **One reading**: no placeholder, no requirement that reads two ways, no section that contradicts
-   another, each thing said once.
-6. **Risks**: every unverified outside behaviour and every relaxed guard is in the block.
+1. **Cut**, line by line, as the human reads it, with the proposal, the rounds, and their words in
+   the session at hand:
+   - "I knew that", "I said that", "who would do otherwise?": delete the line.
+   - "How many?", "Compared with what?": give the value or the case.
+   - "I never said that strongly": go back to the strength of their words.
+   - "And so?": say the consequence, or move the line under `## For the build`.
+   - "You said that above": keep the better one.
+2. **Compare**, with only the page and what stands under `## For the build`, its data model and
+   mockups included. For each thing people will see, press, read, or lose that differs from today,
+   find its line on the page. When there is none, or only a picture shows it, add one plain
+   sentence, unless an answer or a settled point of a round already says it. The fresh agent only
+   lists what it finds: it has not read the rounds.
+3. **Check** it against the sources. Reread the proposal, every answer and note, the review
+   comments, and the session: nothing in the spec or its mockups contradicts one, and no requirement
+   reads two ways. Every act a story adds has a scenario whose Then is its effect. Every view is
+   shown or described at its narrowest, empty, and overfull.
 
 With `ura`, run `ura check` on the folder.
 
@@ -359,9 +344,9 @@ The spec is amended in place, as the single source of truth.
   only the human can settle, start a new round. Otherwise:
   - **Make the smallest change that satisfies each comment.** A comment on one view changes that
     view. When a comment could reach beyond its lines, say in the block how far you took it.
-  - **Then remove the old behaviour everywhere**: search the block, stories, scenarios, mockups,
-    assumptions, and decisions for what you replaced. One stale sentence is read as "the opposite of
-    what I asked".
+  - **Then remove the old behaviour everywhere**: search the page, scenarios, mockups, assumptions,
+    and decisions for what you replaced. One stale sentence is read as "the opposite of what I
+    asked".
   - **A comment that states a taste beyond this view**, "nothing round", "no layout shift", goes
     into the project's guide for that area in the same commit, or starts one with the comment as its
     first line, in `specs/ui/` for a look. Otherwise the next review file replaces it, and the taste

@@ -196,7 +196,7 @@ fn a_spec_has_its_stories_and_criteria() {
             (s.number, block.start_line, block.end_line)
         })
         .collect();
-    assert_eq!(scenarios, [(1, 86, 87), (2, 88, 89)]);
+    assert_eq!(scenarios, [(1, 119, 120), (2, 121, 122)]);
     assert_eq!(spec.criteria[0].id, "SC-001");
 }
 
@@ -226,8 +226,7 @@ fn spec_of(text: &str) -> (SpecItems, document::Document) {
     (items("spec.md", text, &doc).spec.unwrap(), doc)
 }
 
-/// US3 1: a story's key scenarios and its more scenarios are two lists, and its mockup the
-/// paragraph holding only its story link.
+/// US3 1: a story's key scenarios and its more scenarios are two lists.
 #[test]
 fn a_story_has_its_key_and_more_scenarios() {
     let (_, items, doc) = example("spec.md");
@@ -236,10 +235,8 @@ fn a_story_has_its_key_and_more_scenarios() {
     let us2 = &spec.stories[1];
     assert_eq!((us2.key.len(), us2.more.len()), (2, 2));
     let line = |block: u32| doc.blocks[block as usize].start_line;
-    assert_eq!(line(us2.more[0].block), 93);
+    assert_eq!(line(us2.more[0].block), 126);
     assert_eq!(us2.more[1].number, 2);
-    assert_eq!(line(us2.mockup.unwrap()), 80);
-    assert!(spec.stories[3].mockup.is_none());
 
     let text = "# Spec: X\n\n## User stories\n\n### US1: Y (P1)\n\nKey scenarios:\n\n\
         1. **Given** a, **When** b, **Then** c.\n";
@@ -303,7 +300,7 @@ fn a_revision_has_its_answers_parts_and_history() {
     let titles: Vec<&str> = spec.parts.iter().map(|p| p.title.as_str()).collect();
     assert_eq!(titles.first(), Some(&"Your review"));
     assert_eq!(titles.last(), Some(&"History"));
-    assert_eq!(titles.len(), 10);
+    assert_eq!(titles.len(), 14);
     let stories = spec
         .parts
         .iter()
@@ -387,17 +384,12 @@ fn edge_cases_criteria_architecture_and_principles() {
     let spec = items.spec.unwrap();
 
     let importance: Vec<&str> = spec.edges.iter().map(|e| e.importance.as_str()).collect();
-    assert_eq!(
-        importance,
-        [
-            "high", "high", "normal", "normal", "normal", "niche", "niche"
-        ]
-    );
+    assert_eq!(importance, ["high", "normal", "normal", "niche"]);
     let cells: Vec<String> = doc
         .children(spec.edges[0].row)
         .map(|c| plain(&c.spans))
         .collect();
-    assert!(cells[1].contains("not a date"), "{cells:?}");
+    assert!(cells[1].contains("moved due date fails"), "{cells:?}");
     assert_eq!(spec.criteria[0].measure.as_deref(), Some("two clicks"));
     assert_eq!(spec.criteria[2].measure.as_deref(), Some("every phrase"));
     let starts = |ids: &[u32]| -> Vec<String> {
@@ -415,7 +407,7 @@ fn edge_cases_criteria_architecture_and_principles() {
         starts(&spec.units),
         ["Date helpers", "Repeat rules", "The task", "The edit"]
     );
-    assert_eq!(starts(&spec.tradeoffs), ["One task", "Due dates"]);
+    assert_eq!(starts(&spec.tradeoffs), ["The rules"]);
     let principles: Vec<(&str, bool)> = spec
         .principles
         .iter()
@@ -497,10 +489,10 @@ fn the_block_gives_its_minutes_and_what_you_approve() {
     assert_eq!(doc.text(spec.approve.unwrap()), "You approve it all.");
 }
 
-/// US3 3: the mockups are the story and HTML links found in the stories, each with the block a
-/// comment on it lands on.
+/// US3 3: the mockups are the story and HTML links of the spec, wherever they stand, each with the
+/// block a comment on it lands on.
 #[test]
-fn the_mockups_are_found_in_the_stories() {
+fn the_mockups_are_found_anywhere_in_the_spec() {
     let (_, example, doc) = example("spec.md");
     let mockups = example.spec.unwrap().mockups;
 
@@ -524,7 +516,7 @@ fn the_mockups_are_found_in_the_stories() {
     let block = &doc.blocks[mockups[0].block as usize];
     assert_eq!(
         (block.start_line, block.heading.as_deref()),
-        (59, Some("US1: Make a task repeat (P1)"))
+        (34, Some("What changes"))
     );
 
     let text = "# Spec: X\n\n[Outside](mockups/z.html)\n\n## User stories\n\n### US1: Y (P1)\n\n\
@@ -539,6 +531,7 @@ fn the_mockups_are_found_in_the_stories() {
     assert_eq!(
         links,
         [
+            ("mockups/z.html".into(), "Outside".into(), false),
             ("mockups/b.html".into(), "Big board".into(), false),
             (
                 "packages/web/src/SidebarHandle.stories.tsx".into(),

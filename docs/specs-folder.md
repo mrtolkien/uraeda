@@ -98,12 +98,14 @@ tasks feature went through the whole workflow:
    A feature that is only a look has no questions at all, and starts here. A small UI change skips
    this step: its mockups come with the spec, and you review them there.
 5. **It writes the
-   [spec](../skills/uraeda/assets/example/specs/2026-10-06-recurring-tasks/spec.md)**: what you
-   approve first, then two new decisions,
+   [spec](../skills/uraeda/assets/example/specs/2026-10-06-recurring-tasks/spec.md)**: one page for
+   you, then the line "For the build", and under it the scenarios, the architecture, and the edge
+   cases, which you need not read. The page holds what you could not have predicted: what changes,
+   with its mockups, then two new decisions,
    [due dates](../skills/uraeda/assets/example/specs/decisions/due-dates.md) and
-   [repeating tasks](../skills/uraeda/assets/example/specs/decisions/repeating-tasks.md), the user
-   stories with their key scenarios, and the architecture. The build details go to the plan. You
-   approve it, and its decisions with it: the merge brings them in.
+   [repeating tasks](../skills/uraeda/assets/example/specs/decisions/repeating-tasks.md), then each
+   choice made for you with what lost, and what is unproven. You approve it, and its decisions with
+   it: the merge brings them in.
 6. **It writes the
    [plan](../skills/uraeda/assets/example/specs/2026-10-06-recurring-tasks/plan.md)**, in the style
    of superpowers: tasks with the files they touch, their interfaces, and their failing tests
@@ -124,18 +126,13 @@ look at first. Its spec opened like this when it was submitted:
 ```md
 > [!IMPORTANT]
 >
-> Spec to review, about 20 minutes.
+> Spec to review, about 10 minutes.
 >
-> - You approve tasks that repeat from a menu, a custom screen, or a phrase at the end of their
->   title. Completing one moves it to its next due date, and keeps no history of completions.
-> - Two new decisions: repeating tasks, one task whose due date moves, with no history of
->   completions; and due dates, calendar days for every feature with dates.
-> - Every saved due date is converted once, when users get the new version. [...]
-> - Your answer said rules are typed "when editing the task's title". This spec reads every title
->   typed, when a task is created or edited, like Todoist. Say so if you meant editing only.
-> - A "weekends" preset is added next to "weekdays", for your weekdays against weekends need.
-> - Risk tier `high`, because of the upgrade of every saved due date: the plan waits for your
->   review.
+> - You approve tasks that repeat from a menu, a custom screen, or the end of their title, and an
+>   upgrade of every saved due date with no way back.
+> - Most open to dispute: a repeat phrase is read in every title, a new task's too. You said "when
+>   editing the task's title".
+> - Risk tier `high`, because of the upgrade: the plan waits for your review.
 ```
 
 Once you approved, the block stayed as a record, "Approved on 2026-10-09", so later readers see what
@@ -158,7 +155,7 @@ specs/
     discovery-01.md            # agent: what the round's questions rely on, and the map of the code
     clarifications-01.md       # agent: questions; you: answers
     views.md                   # agent: the views of a feature with UI work; you: your "ok"
-    spec.md                    # agent: decisions, stories, architecture; you: approval
+    spec.md                    # agent: a page to review, then the build's part; you: approval
     spec-review.md             # you: comments on the spec, with your verdict
     plan.md                    # agent: implementation tasks and tests
     rulings.md                 # agent: what the build settled that you will notice

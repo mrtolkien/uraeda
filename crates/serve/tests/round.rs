@@ -13,7 +13,7 @@ const EXAMPLE: &str = include_str!(
     "../../../skills/uraeda/assets/example/specs/2026-10-06-recurring-tasks/clarifications-01.md"
 );
 
-/// The example's round, waiting for answers, with Q4 answered "A" and Q5 blank.
+/// The example's round, waiting for answers, with Q5 answered "A".
 fn waiting_round() -> String {
     EXAMPLE.replacen("status: answered", "status: awaiting-human", 1)
 }
@@ -80,7 +80,7 @@ fn an_answer_is_written_at_once_and_nothing_is_committed() {
     let server = Server::with(settings(&f));
     let answer = server.write(
         &format!("{}/answer", base()),
-        r#"{"id":"Q4","letters":["B"],"comment":"UTC is fine.","previous":"A"}"#,
+        r#"{"id":"Q5","letters":["B"],"comment":"UTC is fine.","previous":"A"}"#,
     );
     assert_eq!(answer.status(), 200);
     let body = answer.into_body().read_to_string().unwrap();
@@ -95,7 +95,7 @@ fn an_answer_over_one_that_changed_is_refused() {
     let server = Server::with(settings(&f));
     let answer = server.write(
         &format!("{}/answer", base()),
-        r#"{"id":"Q4","letters":["B"],"comment":"","previous":"C"}"#,
+        r#"{"id":"Q5","letters":["B"],"comment":"","previous":"C"}"#,
     );
     assert_eq!(answer.status(), 409);
     assert!(on_disk(&f).contains("**Answer:** A\n"));
@@ -108,7 +108,7 @@ fn a_write_from_another_site_is_refused() {
     let answer = server.post(
         &format!("{}/answer", base()),
         &[("origin", "https://evil.example")],
-        r#"{"id":"Q4","letters":["B"],"previous":"A"}"#,
+        r#"{"id":"Q5","letters":["B"],"previous":"A"}"#,
     );
     assert_eq!(answer.status(), 403);
 }
@@ -120,14 +120,14 @@ fn sending_the_answers_records_the_round_answered_without_a_commit() {
     let server = Server::with(settings(&f));
     let blank = server.write(
         &format!("{}/answer", base()),
-        r#"{"id":"Q4","letters":[],"comment":"","previous":"A"}"#,
+        r#"{"id":"Q5","letters":[],"comment":"","previous":"A"}"#,
     );
     assert_eq!(blank.status(), 200);
     let refused = server.write(&format!("{}/submit", base()), "{}");
-    assert_eq!(refused.status(), 422, "Q4 has no answer");
+    assert_eq!(refused.status(), 422, "Q5 has no answer");
     let filled = server.write(
         &format!("{}/answer", base()),
-        r#"{"id":"Q4","letters":["A"],"comment":"","previous":""}"#,
+        r#"{"id":"Q5","letters":["A"],"comment":"","previous":""}"#,
     );
     assert_eq!(filled.status(), 200);
     let sent = server.write(&format!("{}/submit", base()), "{}");
