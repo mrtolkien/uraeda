@@ -173,8 +173,14 @@ export function withDraft(read: Read, id: string, draft: Draft | null): Read {
 
 /** The answer left with a message, or came back with one that failed: the question then waits again. */
 export function withAnswer(read: Read, id: string, answer: string | null, at: string): Read {
-  const { [id]: _, ...others } = read.answers;
-  if (answer === null) return { ...read, answers: others };
+  const { [id]: last, ...others } = read.answers;
+  if (answer === null) {
+    // It was the answer to the same question of a later reply too: see `withEnds`.
+    const left = Object.entries(others).filter(
+      ([, one]) => one.at !== last?.at || one.answer !== last.answer,
+    );
+    return { ...read, answers: Object.fromEntries(left) };
+  }
   return {
     ...withDraft(withSeen(read, [id]), id, null),
     answers: { ...others, [id]: { answer, at } },

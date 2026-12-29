@@ -3,9 +3,16 @@ import { test } from "node:test";
 import { blocks, plain } from "../client/blocks.ts";
 import { changeKept } from "../server/store.ts";
 import { recordTurns } from "../server/turn.ts";
-import { type End, withEnds } from "../shared/asked.ts";
-import { answerTo, keptComments } from "../shared/comment.ts";
-import { openQuestions, READ, readDecisions, readItems, readRead } from "../shared/inbox.ts";
+import { type End, toNow, withEnds } from "../shared/asked.ts";
+import { answerTo, type Comment, keptComments, writtenFor } from "../shared/comment.ts";
+import {
+  openQuestions,
+  READ,
+  readDecisions,
+  readItems,
+  readRead,
+  withAnswer,
+} from "../shared/inbox.ts";
 import type { Metadata } from "../shared/stored.ts";
 import { TURN } from "../shared/turn.ts";
 import { fakePaseo } from "./paseo.ts";
@@ -19,6 +26,7 @@ const end = (name: string, text: string, from = "10:00", more: Partial<End> = {}
   text,
   at: clock(from),
   from: clock(from),
+  heard: clock(from),
   ...more,
 });
 const after = (metadata: Metadata, ...ends: End[]): Metadata => ({
@@ -37,8 +45,24 @@ test("an answer that was given while the turn ran is one to the same question of
   const next = after(given, end("two", SHIP, "11:00"));
   assert.deepEqual(ids(next), []);
   assert.equal(readRead(next).answers["reply:two:0"]?.answer, "B. Later");
-  // One from before the turn was read by the agent, who asks once more.
-  assert.deepEqual(ids(after(given, end("two", SHIP, "11:10"))), ["reply:two:0"]);
+  // Its message came back: neither has an answer.
+  const back = withAnswer(readRead(next), "reply:one:0", null, "");
+  assert.deepEqual(ids({ ...next, [READ]: back }), ["reply:one:0", "reply:two:0"]);
+});
+
+test("a question that is asked again after the user's words waits for an answer", async () => {
+  const first = after({}, end("one", SHIP));
+  // The device says it a moment after Paseo has the message.
+  const answer = { answer: "What does Later cost?", at: "2026-12-01T11:00:02Z" };
+  const answers = { "reply:one:0": answer };
+  const rows = (time: string) => [
+    row("user_message", "10:30", "two"),
+    row("user_message", time, "two"),
+    row("assistant_message", "11:05", "two", SHIP, "two"),
+  ];
+  const read = { ...first, [READ]: { seen: [], answers } };
+  assert.deepEqual(ids(await ended(rows("11:00"), { turnId: "two" }, read)), ["reply:two:0"]);
+  assert.deepEqual(ids(await ended(rows("10:40"), { turnId: "two" }, read)), []);
 });
 
 test("what a device still writes to a question that was asked again is said of the one that waits", async () => {
@@ -72,11 +96,36 @@ test("an answer that waits is no answer to a question with other choices, and it
     words: "After the feast",
   });
   assert.deepEqual(said(waits("After the feast")), [["reply:two:0", "After the feast"]]);
+  const late = (text: string) => toNow(next, "finish", [answerTo(ship!, text)])[0] as Comment;
+  assert.equal(late("B. Later").text, "");
+  assert.equal(late("After the feast").text, "After the feast");
 });
 
 test("two questions with the same words in one reply both wait", () => {
   const text = `${ask("Which look?", "Round", "Square")}\n\n${ask("Which look?", "Dark", "Light")}`;
-  assert.deepEqual(ids(after({}, end("one", text))), ["reply:one:0", "reply:one:1"]);
+  const first = after({}, end("one", text));
+  assert.deepEqual(ids(first), ["reply:one:0", "reply:one:1"]);
+  const [round, dark] = openQuestions(first);
+  const waits = [answerTo(round!, "A. Round"), answerTo(dark!, "B. Light")];
+  const next = after({ ...first, [keptComments.name]: waits }, end("two", text, "11:00"));
+  assert.deepEqual(said(next), [
+    ["reply:two:0", "A. Round"],
+    ["reply:two:1", "B. Light"],
+  ]);
+  assert.deepEqual(toNow(next, "remove", [["answer-reply:one:0", "answer-reply:one:1"]]), [
+    ["answer-reply:two:0", "answer-reply:two:1"],
+  ]);
+});
+
+test("words that are being written about an answer that waits go on with it", () => {
+  const first = after({}, end("one", SHIP));
+  const now = answerTo(openQuestions(first)[0]!, "A. Now");
+  const field = { ...now, id: "f", text: "A. Now\n\nOn the Mac", open: "box", changes: now.id };
+  const next = after({ ...first, [keptComments.name]: [now, field] }, end("two", SHIP, "11:00"));
+  const id = "reply:two:0";
+  const found = writtenFor(keptComments.read(next), { reply: id, block: 0 }, `answer-${id}`);
+  assert.equal(found?.text, "A. Now\n\nOn the Mac");
+  assert.equal(found?.id, "f");
 });
 
 const row = (type: string, time: string, turnId: string, text = "", messageId = "") => ({

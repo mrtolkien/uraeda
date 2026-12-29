@@ -32,7 +32,7 @@ function endsIn(rows: NonNullable<Rows>, turnId: string | null | undefined, isCu
   const own = turnId ? rows.filter((row) => row.turnId === turnId) : [];
   const ends = own.length ? endsOf(own).slice(-1) : endsOf(rows).slice(-2);
   const last = ends.length - 1;
-  return ends.map((end, at) => (isCut && at === last ? { ...end, isCut } : end));
+  return ends.map((end, at) => (isCut || at < last ? { ...end, isCut: true } : end));
 }
 
 async function workOf(paseo: Paseo, agentId: string, rows: Rows | undefined): Promise<Work> {

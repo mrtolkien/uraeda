@@ -75,13 +75,16 @@ function fenceEnd(lines: readonly string[], at: number): number | null {
 /**
  * Where the block that opens on line `at` ends, or null when none opens there. One that nothing
  * closes ends before the first empty line or the next block. What stands in a code block closes
- * nothing. `isWhole` is false for a text that is still written: its last block has all that follows.
+ * nothing: a changed text can show half of one, so there it is code around all of it. `isWhole` is false for a text that is still written: its last block has all that follows.
  */
 export function endOf(lines: readonly string[], at: number, isWhole = true): number | null {
-  if (!opens(lines[at] ?? "")) return null;
+  const head = opens(lines[at] ?? "");
+  if (!head) return null;
+  const first = lines.findIndex((line, place) => place > at && line.trim());
   const find = (is: (line: string) => boolean) => {
     for (let place = at + 1; place < lines.length; place++) {
       if (is(lines[place]!)) return place;
+      if (head.name === "changed" && place !== first) continue;
       const code = fenceEnd(lines, place);
       if (code !== null) place = code;
       else if (!isWhole && fenceAfter(lines[place]!, "")) break;
@@ -122,7 +125,7 @@ function pictureIn(text: string) {
   const [, before = "", words = "", path = "", after = ""] =
     /^([\s\S]*?)!\[([\s\S]*?)\]\(([^)]*)\)([\s\S]*)$/.exec(text) ?? [];
   if (!path) return null;
-  const around = `${before.trim()} ${after.trim()}`.trim().replace(/^[,;:.] */, "");
+  const around = `${before.trim()} ${after.trim()}`.trim().replace(/^[,;:.|] */, "");
   return { words: words.trim(), path: path.trim(), around };
 }
 
@@ -138,24 +141,41 @@ function shownAt(place: string, title: string): Shown {
   return {
     path: hasState ? plain.slice(0, at) : plain,
     state: (hasState && plain.slice(at + 1)) || null,
-    title: [title || drawn?.words, drawn?.around].filter(Boolean).join(", ").trim(),
+    title: [title || drawn?.words, drawn?.around]
+      .filter(Boolean)
+      .join(", ")
+      .trim()
+      .replace(/:$/, ""),
   };
 }
 
 const PICTURES = /!\[[^\]]*\]\([^)]*\)/g;
-/** Several pictures of Markdown on one line are one each. What stands beside one is said of it. */
+/** An arrow or a word between two pictures, which says nothing of either. */
+const BETWEEN = /^(?:[^\p{L}\p{N}]*|\s*(?:and|or|vs\.?)\s*)$/iu;
+/**
+ * Several pictures of Markdown on one line are one each. What stands after one is said of it, and
+ * “Now:” of the next one. A row of a table stays one.
+ */
 function eachIn(line: string): string[] {
-  const places = [...line.matchAll(PICTURES)].map(({ index }) => index);
-  if (places.length < 2) return [line];
-  return places.map((from, at) => line.slice(at ? from : 0, places[at + 1]));
+  const all = [...line.matchAll(PICTURES)];
+  if (all.length < 2 || line.trimStart().startsWith("|")) return [line];
+  let before = line.slice(0, all[0]!.index);
+  return all.map(({ 0: picture, index }, at) => {
+    const words = line.slice(index + picture.length, all[at + 1]?.index);
+    const isNext = at + 1 < all.length && words.trimEnd().endsWith(":");
+    const own = `${before}${picture}${isNext || BETWEEN.test(words) ? "" : words}`;
+    before = isNext ? words : "";
+    return own;
+  });
 }
 
-/** A path, and not a fact that has a dot in it. */
+/** A path or an address, and not a fact that has a dot in it. */
 const FILE = /^`?\S*\/\S*\.[a-z]\w*(?:#\S*)?`?$/i;
 const isShown = (text: string) =>
   pictureIn(text) !== null ||
   IS_PICTURE.test(text.replace(/`$/, "")) ||
-  text.includes(STORY) ||
+  /\.story\.\w+(?:#.*)?`?$/.test(text) ||
+  /^`?https?:\/\/\S+$/i.test(text) ||
   FILE.test(text);
 
 function showIn(words: string, body: readonly string[]): Shown[] {
@@ -239,7 +259,8 @@ function askIn(words: string, body: readonly string[]): Ask {
     else if (pick !== null) pick = `${pick} ${line.trim()}`.trim();
     else if (answer !== null) {
       lines.push(answer);
-      goesOn = !isShown(fields(answer).slice(1).at(-1) ?? "");
+      const end = fields(answer).slice(1).at(-1) ?? "";
+      goesOn = !isShown(end) || Boolean(pictureIn(end)?.around);
     } else if (!question) question = line.trim();
     else if (goesOn && line.trim()) lines[lines.length - 1] += ` ${line.trim()}`;
     else {

@@ -27,6 +27,8 @@ export interface End {
   at: string;
   /** When its turn started. */
   from: string;
+  /** When the user last wrote in it. */
+  heard: string;
   /** It was stopped, so what it was writing is not whole. */
   isCut?: boolean;
 }
@@ -44,15 +46,17 @@ interface Row {
 export function endsOf(rows: readonly Row[]): End[] {
   const ends: End[] = [];
   let [from, last]: [string, End | null] = [rows[0]?.timestamp ?? "", null];
+  let heard = from;
   const end = () => void (last && ends.push(last));
   for (const [at, { item, timestamp, turnId }] of rows.entries()) {
     const { type, text = "", messageId } = item;
     const isSame = Boolean(turnId) && rows[at - 1]?.turnId === turnId;
+    if (type === "user_message") heard = timestamp;
     if (type === "user_message" && !isSame) {
       end();
       [from, last] = [timestamp, null];
     } else if (type === "assistant_message")
-      last = { name: nameOf(messageId, text), text, at: timestamp, from };
+      last = { name: nameOf(messageId, text), text, at: timestamp, from, heard };
   }
   end();
   return ends;
@@ -129,15 +133,20 @@ function answered(
   last: Question,
   state: { comments: Comment[]; read: Read },
 ): { comments: Comment[]; read: Read } {
-  const one = state.comments.find(({ question, sentAt }) => question === last.id && !sentAt);
+  const one = state.comments.find(
+    ({ question, sentAt, changes }) => question === last.id && !sentAt && !changes,
+  );
   if (!one) return state;
   const { option, words } = draftOf(last.options, one.text);
   if (option === null || isLike(last, next))
     return {
       ...state,
-      comments: state.comments.map((it) =>
-        it === one ? { ...one, ...answerTo(next, one.text) } : it,
-      ),
+      comments: state.comments.map((it) => {
+        const moved = { ...it, ...answerTo(next, it.text) };
+        // What is being written about it goes on too, under its own name.
+        if (it.changes === one.id) return { ...moved, id: it.id, changes: moved.id };
+        return it === one ? moved : it;
+      }),
     };
   return {
     comments: state.comments.filter((it) => it !== one),
@@ -149,15 +158,18 @@ function answered(
 function nowAsked(items: readonly Item[], id: string): { last: Question; next: Question } | null {
   const last = items.find((item) => item.id === id);
   if (last?.kind !== "question" || !last.again) return null;
-  const next = items.findLast(
-    (item): item is Question =>
-      item.kind === "question" && item.question === last.question && !item.again,
+  const like = items.filter(
+    (item): item is Question => item.kind === "question" && item.question === last.question,
   );
-  return next ? { last, next } : null;
+  const newest = like.findLast((item) => !item.again);
+  if (!newest) return null;
+  // The second of two with the same words in one reply goes on in the second.
+  const beside = (one: Question) => like.filter((item) => replyOf(item) === replyOf(one));
+  return { last, next: beside(newest)[beside(last).indexOf(last)] ?? newest };
 }
 
 /** What the user does with an answer. A question that is only seen stays the one that was seen. */
-const ANSWERS = new Set(["draft", "answer", "finish", "remove", "send"]);
+const ANSWERS = new Set(["draft", "answer", "write", "finish", "remove", "send"]);
 /**
  * A device can still write to a question that was just asked again: what it says is then said of
  * the one that waits, so no word of the user is lost, and none is there twice.
@@ -181,21 +193,40 @@ export function toNow(metadata: Metadata, name: string, args: readonly unknown[]
       ]),
     );
   };
-  const now = name === "draft" ? nowAsked(items, String(args[0])) : null;
   const out = args.map(moved);
-  if (now && out[1] && !isLike(now.last, now.next))
-    out[1] = { ...(out[1] as object), option: null };
+  const [first, draft] = args as [string | Partial<Comment>, object | null];
+  const id = typeof first === "string" ? first : first?.question;
+  const now = id ? nowAsked(items, id) : null;
+  // “B. Later” is no answer where B is another one: see `answered`.
+  if (!now || isLike(now.last, now.next)) return out;
+  if (name === "draft" && draft) out[1] = { ...draft, option: null };
+  if (name === "finish" && typeof first === "object") {
+    const { option, words } = draftOf(now.last.options, first.text ?? "");
+    if (option !== null) out[0] = { ...(out[0] as Comment), text: words };
+  }
   return out;
 }
 
-/** An answer that was given while the turn ran is one to its reply too, which asks the same again. */
-function givenSince(read: Read, items: readonly Item[], next: Question, from: string) {
+/** A device says that an answer left a moment after Paseo has the message: see `sent.ts`. */
+const LATE = 15_000;
+/**
+ * An answer that waits behind the turn is one to its reply too, which asks the same again. The agent
+ * read one that came into the turn, so it asks again on purpose. In doubt, the question waits.
+ */
+function givenSince(read: Read, items: readonly Item[], next: Question, heard: string) {
   const last = items.findLast(
-    (item): item is Question =>
-      item.kind === "question" && item.question === next.question && isLike(item, next),
+    (item): item is Question => item.kind === "question" && item.question === next.question,
   );
-  const given = last && read.answers[last.id];
-  return given && Date.parse(given.at) >= Date.parse(from) ? given : null;
+  if (!last || !isLike(last, next)) return null;
+  const isOne = (one: Question) =>
+    items.filter(
+      (item) =>
+        item.kind === "question" &&
+        item.question === one.question &&
+        replyOf(item) === replyOf(one),
+    ).length < 2;
+  const given = read.answers[last.id];
+  return given && isOne(last) && Date.parse(given.at) > Date.parse(heard) + LATE ? given : null;
 }
 
 /**
@@ -208,21 +239,23 @@ export function withEnds(metadata: Metadata, ends: readonly End[]): Metadata | n
   let comments = [...keptComments.read(metadata)];
   const open = new Set(openQuestions(metadata).map(({ id }) => id));
   const asked = ends
-    .flatMap((end) => questionsOf(end).map((next) => ({ next, from: end.from })))
+    .flatMap((end) => questionsOf(end).map((next) => ({ next, heard: end.heard })))
     .filter(({ next }) => !items.some((item: Item) => item.id === next.id));
-  for (const { next, from } of asked) {
-    const given = givenSince(read, items, next, from);
+  for (const { next, heard } of asked) {
+    const given = givenSince(read, items, next, heard);
     if (given) {
       read = { ...read, answers: { ...read.answers, [next.id]: given } };
       items = [...items, next];
       continue;
     }
-    // Asked again in the same words: it waits once, with what the user picked already.
+    // Asked again in the same words: it waits once, with what the user picked already. Two of one
+    // reply are two questions, about what stands over each: they go on in their order.
+    const taken = new Set([replyOf(next)]);
     for (const last of items) {
       if (last.kind !== "question" || last.question !== next.question || !open.has(last.id))
         continue;
-      // Two of one reply are two questions, about what stands over each.
-      if (replyOf(last) === replyOf(next)) continue;
+      if (taken.has(replyOf(last))) continue;
+      taken.add(replyOf(last));
       open.delete(last.id);
       ({ comments, read } = answered(next, last, { comments, read: movedTo(next, last, read) }));
       items = items.map((item) =>
