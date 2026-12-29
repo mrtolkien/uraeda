@@ -10,32 +10,56 @@ plan-review: true
 
 > [!IMPORTANT]
 >
-> Spec to review, about 25 minutes.
+> Spec to review, about 5 minutes.
 >
-> - You approve tasks that repeat from a menu, a custom screen, or a phrase at the end of their
->   title. Completing one moves it to its next due date.
-> - Two new decisions: repeating tasks, one task whose due date moves, with no history of
->   completions; and due dates, calendar days for every feature with dates.
-> - Every saved due date is converted once, when users get the new version. A value that is not a
->   date, from corrupted data, is removed and logged; no task is deleted.
-> - Your answer said rules are typed "when editing the task's title". This spec reads every title
->   typed, when a task is created or edited, like Todoist. Say so if you meant editing only.
-> - Risk tier `high`, because of the upgrade of every saved due date: the plan waits for your
->   review.
+> - You approve tasks that repeat from a menu, a custom screen, or the end of their title, and an
+>   upgrade of every saved due date with no way back.
+> - Most open to dispute: a repeat phrase is read in every title, a new task's too. You said "when
+>   editing the task's title".
+> - Risk tier `high`, because of the upgrade: the plan waits for your review.
 
-Users can make a task repeat from a menu in its edit panel, from a custom screen for other
-intervals, or by typing the rule in its title. Completing a repeating task moves it to its next due
-date. See the [proposal](proposal.md), [discovery](discovery-01.md), and
-[clarifications](clarifications-01.md).
+## What changes
+
+**Make a task repeat.** The edit panel gets a repeat menu: never, daily, weekdays, weekends, weekly,
+monthly, yearly, and custom. A repeating task has an icon in the list.
+
+[Repeat menu, custom screen, and undo](mockups/repeat.html)
+
+**Complete a repeating task.** Its box never stays checked. The row says its next due date for 5
+seconds, with an undo button. When the save fails, the task keeps its date, and the row says "Could
+not save".
+
+**Repeat on a custom schedule.** "Custom" opens a screen of its own: every N days, weeks, months, or
+years, and for weeks, on which days. Choosing Mondays and Thursdays for a task due Tuesday moves its
+due date to that Thursday at once.
+
+**Type a repeat in the title.** "Water the plants every monday", typed on a Thursday, is saved as
+"Water the plants", due Monday. A phrase the app does not know, "every so often", stays in the title,
+and nothing says that it was not understood.
 
 ## Decisions
 
 - **New: [Repeating tasks](../decisions/repeating-tasks.md)**. A repeating task is one task, whose
-  due date moves when it is completed.
-- **New: [Due dates](../decisions/due-dates.md)**. Due dates are calendar days, and all date
-  arithmetic lives in `src/lib/dates.ts`.
+  due date moves when it is completed, and the app keeps no history of completions.
+- **New: [Due dates](../decisions/due-dates.md)**. A due date is a calendar day, for every feature
+  with dates, and one module does all the date arithmetic.
 
-Relied on:
+## Chosen for you
+
+- **Saved due dates are rewritten once, with no way back.** Keeping the old dates beside the new
+  ones would leave two dates per task that can disagree. A saved date that cannot be read is removed
+  and logged, and its task stays, without one.
+- **A phrase is read when a task is created too**, as in Todoist. Read on edits alone, a new "Water
+  the plants every monday" would keep its words.
+- **Titles read English only**, whatever the browser's language. Each other language needs its own
+  list of phrases.
+- **Moving a due date by hand moves the schedule.** Coming back to the old day would need a second
+  kind of move, "only this time".
+
+## For the build
+
+From the [proposal](proposal.md), the [discovery](discovery-01.md), and the
+[clarifications](clarifications-01.md). The decisions this spec relies on:
 
 | Decision                                       | What it means for this spec                                        |
 | ---------------------------------------------- | ------------------------------------------------------------------ |
@@ -45,13 +69,6 @@ Relied on:
 ## User stories
 
 ### US1: Make a task repeat (P1)
-
-In a task's edit panel, a repeat menu offers: never, daily, weekdays, weekends, weekly, monthly,
-yearly, and custom. Repeating tasks show a repeat icon in the list.
-
-The [Repeat](mockups/repeat.html) mockup shows the menu open, the custom screen, and the undo.
-
-Why this priority: it is the proposal's path, and every other story builds on it.
 
 Key scenarios:
 
@@ -66,11 +83,6 @@ More scenarios:
    its due date, and loses the icon.
 
 ### US2: Complete a repeating task (P1)
-
-Completing a repeating task moves it to its next due date instead of marking it done. The row says
-so for 5 seconds, with an undo button.
-
-Why this priority: this is what saves users from recreating tasks.
 
 Key scenarios:
 
@@ -88,12 +100,6 @@ More scenarios:
 
 ### US3: Repeat on a custom schedule (P2)
 
-The repeat menu's "custom" entry opens a screen to repeat every N days, weeks, months, or years,
-and, for weeks, on chosen days.
-
-Why this priority: the human needs weekdays against weekends, and intervals like "every 2 weeks"
-([how users pick a repeat](clarifications-01.md#q1-how-should-users-pick-when-a-task-repeats)).
-
 Key scenarios:
 
 1. **Given** a task due Monday the 5th, **When** the user sets "every 2 weeks", **Then** completing
@@ -108,12 +114,6 @@ More scenarios:
    date.
 
 ### US4: Type a repeat in the title (P3)
-
-When a task's title is saved with a repeat phrase at its end, like "every monday", the app removes
-the phrase from the title and sets the repeat.
-
-Why this priority: the human asked for it as a shortcut, on top of the menu
-([how users pick a repeat](clarifications-01.md#q1-how-should-users-pick-when-a-task-repeats)).
 
 Key scenarios:
 

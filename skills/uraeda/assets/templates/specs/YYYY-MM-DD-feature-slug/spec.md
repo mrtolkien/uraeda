@@ -14,8 +14,9 @@ plan-review: false
 >
 > - You approve [what users get, and what cannot be undone, in one sentence].
 > - Most open to dispute: [the choice they are most likely to want otherwise].
-> - [Only when there is one: a relaxed guard as what an attacker could do, a cost, a plan that waits
->   for their review]
+> - [On a revision only: what changed since their last review]
+> - [Only when there is one: a relaxed guard as what an attacker could do, a cost, a `medium` or
+>   `high` risk tier with its reason, and whether the plan waits for their review]
 
 ## Your review
 

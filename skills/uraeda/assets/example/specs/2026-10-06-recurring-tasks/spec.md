@@ -16,6 +16,7 @@ plan-review: true
 >   upgrade of every saved due date with no way back.
 > - Most open to dispute: a repeat phrase is read in every title, a new task's too. You said "when
 >   editing the task's title".
+> - Since your review: "weekends" joins the menu, and the undo stays 5 seconds.
 > - Risk tier `high`, because of the upgrade: the plan waits for your review.
 
 ## Your review
@@ -33,7 +34,7 @@ week on Monday".
 [Repeat menu, open](/src/tasks/RepeatMenu.stories.tsx#Open)
 
 **Complete a repeating task.** Its box never stays checked. The row says "Next: Monday 12", with an
-"Undo" button.
+"Undo" button. When the save fails, the task keeps its date, and the row says "Could not save".
 
 [Repeating task, completed](/src/tasks/RepeatMenu.stories.tsx#Completed)
 
@@ -72,6 +73,10 @@ that it was not understood.
   list of phrases.
 - **The undo scrolls away with its row.** A message at the bottom of the screen would stay in sight,
   and would be the app's first.
+
+- **The rules are the app's own, not iCalendar's**, the format that calendars exchange. The library
+  that reads it had no release in almost three years. An export to a calendar, later, would have to
+  translate every rule.
 
 ## Unproven
 

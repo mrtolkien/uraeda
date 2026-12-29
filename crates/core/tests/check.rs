@@ -1827,7 +1827,7 @@ fn a_spec_block_of_8_items() {
     example.edit(
         SPEC,
         "> - Risk tier `high`",
-        &format!("{}> - Risk tier `high`", "> - One more point.\n".repeat(5)),
+        &format!("{}> - Risk tier `high`", "> - One more point.\n".repeat(4)),
     );
     example.edit(
         SPEC,

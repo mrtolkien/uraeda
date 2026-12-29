@@ -146,9 +146,10 @@ its sections, in its order. A spec is a page the human reviews, then `## For the
 it what the agents need. Write the page as [a spec](writing.md#a-spec) says. In order:
 
 - **The block**: the review's time, then "You approve", what users get and what cannot be undone,
-  then the one choice most open to dispute. Only when there is one, a relaxed guard, as what an
-  attacker could then do, a cost, a tension with the constitution, or a plan that waits for their
-  review.
+  then the one choice most open to dispute. On a revision, what changed since their last review.
+  Only when there is one, a relaxed guard, as what an attacker could then do, a cost, a tension with
+  the constitution, or a `medium` or `high` [risk tier](#what-closes-the-spec), with its reason and
+  whether the plan waits for their review.
 - **`## Your review`**, on a [revision](#revising).
 - **`## What changes`**: a paragraph per story, opening with its title in bold: what people see,
   press, read, or lose that differs from today. Its [mockup](#mockups) follows, alone in its
@@ -254,16 +255,17 @@ behaviour costs a ruling later: read the discovery's list again.
 
 ## Architecture
 
-What the human approves of the build: the big picture, never the components' details. It opens with
-the chosen approach and why, in a few sentences. Then one item per unit, its name in bold, saying
-what it does and the rules it owns ([one home per rule](code-quality.md#one-home-per-rule)):
+The big picture of the build, for the agents, never the components' details. It opens with the
+chosen approach and why, in a few sentences. Then one item per unit, its name in bold, saying what
+it does and the rules it owns ([one home per rule](code-quality.md#one-home-per-rule)):
 
 ```markdown
 - **The repeat rule** computes the next due date from a pattern. It owns the month-end rule.
 ```
 
-Then the paragraph "Tradeoffs:", and one item per cost the approach accepts. Follow the patterns the
-discovery found, and include the targeted improvement a unit in the way needs
+Then the paragraph "Tradeoffs:", and one item per cost the approach accepts. One that the human
+could want otherwise is under `## Chosen for you` too. Follow the patterns the discovery found, and
+include the targeted improvement a unit in the way needs
 ([extract, don't grow](code-quality.md#extract-dont-grow)), never unrelated refactoring.
 
 ## Edge cases and success criteria
@@ -311,10 +313,11 @@ the page too.
 
 ## Self-review
 
-Before committing, check the page three times. Give the first two to a fresh agent, which has not
-seen your session, or do them yourself, one read each:
+Before committing, check the page three times. Give the first two to two fresh agents, which have
+not seen your session, or do them yourself, one read each:
 
-1. **Cut**, line by line, as the human reads it:
+1. **Cut**, line by line, as the human reads it, with the proposal, the rounds, and their words in
+   the session at hand:
    - "I knew that", "I said that", "who would do otherwise?": delete the line.
    - "How many?", "Compared with what?": give the value or the case.
    - "I never said that strongly": go back to the strength of their words.
@@ -323,7 +326,8 @@ seen your session, or do them yourself, one read each:
 2. **Compare**, with only the page and what stands under `## For the build`, its data model and
    mockups included. For each thing people will see, press, read, or lose that differs from today,
    find its line on the page. When there is none, or only a picture shows it, add one plain
-   sentence.
+   sentence, unless an answer or a settled point of a round already says it. The fresh agent only
+   lists what it finds: it has not read the rounds.
 3. **Check** it against the sources. Reread the proposal, every answer and note, the review
    comments, and the session: nothing in the spec or its mockups contradicts one, and no requirement
    reads two ways. Every act a story adds has a scenario whose Then is its effect. Every view is

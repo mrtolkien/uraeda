@@ -155,7 +155,7 @@ specs/
     discovery-01.md            # agent: what the round's questions rely on, and the map of the code
     clarifications-01.md       # agent: questions; you: answers
     views.md                   # agent: the views of a feature with UI work; you: your "ok"
-    spec.md                    # agent: decisions, stories, architecture; you: approval
+    spec.md                    # agent: a page to review, then the build's part; you: approval
     spec-review.md             # you: comments on the spec, with your verdict
     plan.md                    # agent: implementation tasks and tests
     rulings.md                 # agent: what the build settled that you will notice
