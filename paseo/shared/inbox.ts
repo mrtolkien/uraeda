@@ -56,6 +56,11 @@ export const askInput = z.object({
       "All that deciding needs, in Markdown, for a user who comes back after days: what exists, what you found and tried, and one concrete example with real names and values. A comparison gets a table, and a flow or a structure gets a Mermaid diagram.",
     ),
   options: z.array(optionSchema).min(2).max(5),
+  holds: z
+    .string()
+    .max(60)
+    .optional()
+    .describe("How far the answer reaches: “For this feature only”, “For every project”"),
 });
 
 export const closeInput = z.object({
@@ -92,6 +97,8 @@ const itemSchema = z.discriminatedUnion("kind", [
     ...base,
     ...askInput.shape,
     closed: z.boolean().optional(),
+    /** The final reply that it came with, which shows it: see `final.ts`. */
+    reply: z.string().optional(),
   }),
 ]);
 export type Item = z.output<typeof itemSchema>;

@@ -26,6 +26,7 @@ import {
   wellColor,
 } from "./look.ts";
 import { Marks } from "./marks.tsx";
+import { useSendAnswers } from "./pick.tsx";
 import { Note, Paragraphs } from "./reply.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
@@ -61,6 +62,11 @@ function useWriting(
   useEffect(() => () => flush(agentId), [agentId]);
   const placed = entry?.waits ? entry.placed : null;
   const text = textOf(asked.options, pick);
+  const { inbox } = useInbox(agentId);
+  const waiting = useSendAnswers(agentId);
+  const others = inbox.filter(
+    ({ item, waits, placed }) => waits && placed !== null && item.id !== id,
+  );
   const put = () => {
     hideKeyboard();
     shut();
@@ -74,6 +80,18 @@ function useWriting(
     placed,
     changing,
     takeOut,
+    /** How many answers leave with a press on "Send". */
+    many: others.length + (text ? 1 : 0),
+    /** The answer is in the message box at once, and out of it with a second press. The card stays open for words. */
+    choose(option: number) {
+      on.begun?.();
+      const next = { ...pick, option: pick.option === option ? null : option };
+      draft(next);
+      setChanging(true);
+      const words = textOf(asked.options, next);
+      if (words) place(words);
+      else takeOut();
+    },
     draft(next: typeof pick) {
       on.begun?.();
       draft(next);
@@ -91,7 +109,8 @@ function useWriting(
       goOn();
     },
     send() {
-      if (!text) return;
+      // Nothing is picked here: those that wait in the message box leave.
+      if (!text) return others.length ? waiting.send() : undefined;
       sendWith(agentId, put());
       // The message box takes the answer once it is on screen, and then goes: see `CommentChips`.
       composer?.focus().catch((error) => console.error("The answer was not sent", error));
@@ -132,7 +151,7 @@ function AnswerField({
   autoFocus?: boolean;
   open?(): void;
 }) {
-  const { pick, text, draft, keep, send, cancel } = answer;
+  const { pick, text, draft, keep, send, many, cancel } = answer;
   const isPicked = pick.option !== null && asked.options[pick.option] !== undefined;
   return (
     <AnswerBox
@@ -144,6 +163,7 @@ function AnswerField({
       change={(next) => draft({ ...pick, words: next })}
       keep={keep}
       send={send}
+      many={many}
       cancel={cancel}
       {...more}
     />
@@ -177,7 +197,7 @@ export function ChatAnswer(props: QuestionProps & { open: boolean; close(): void
 
 function Asking({ theme, answer, open, ...props }: Answering & { open(): void }) {
   const { asked, entry, agentId, compact } = props;
-  const { pick, placed, draft } = answer;
+  const { pick, placed, choose } = answer;
   const sheets = useSheets(compact);
   const look = type(theme);
   const waits = entry?.waits ?? false;
@@ -194,16 +214,26 @@ function Asking({ theme, answer, open, ...props }: Answering & { open(): void })
     );
   return (
     <View style={{ gap: 22 }}>
-      <View style={{ gap: 4 }}>
-        <Heading icon="Scale" title="Why it matters" theme={theme} />
-        <Text selectable style={look.body}>
-          <Marks text={asked.why} theme={theme} />
-        </Text>
-      </View>
-      <View style={{ gap: 4 }}>
-        <Heading icon="BookOpen" title="Context" theme={theme} />
-        <Paragraphs text={asked.context} ready theme={theme} agentId={agentId} compact={compact} />
-      </View>
+      {asked.why ? (
+        <View style={{ gap: 4 }}>
+          <Heading icon="Scale" title="Why it matters" theme={theme} />
+          <Text selectable style={look.body}>
+            <Marks text={asked.why} theme={theme} />
+          </Text>
+        </View>
+      ) : null}
+      {asked.context ? (
+        <View style={{ gap: 4 }}>
+          <Heading icon="BookOpen" title="Context" theme={theme} />
+          <Paragraphs
+            text={asked.context}
+            ready
+            theme={theme}
+            agentId={agentId}
+            compact={compact}
+          />
+        </View>
+      ) : null}
       <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
         <Heading icon="Split" title={waits ? "Your options" : "The options"} theme={theme} />
         {asked.options.map((option, index) => (
@@ -214,7 +244,7 @@ function Asking({ theme, answer, open, ...props }: Answering & { open(): void })
             on={pick.option === index}
             off={!waits}
             theme={theme}
-            press={() => draft({ ...pick, option: pick.option === index ? null : index })}
+            press={() => choose(index)}
           />
         ))}
       </View>
@@ -269,6 +299,7 @@ function AnswerBox({
   change,
   keep,
   send,
+  many,
   cancel,
   open,
 }: {
@@ -282,6 +313,8 @@ function AnswerBox({
   change(words: string): void;
   keep(): void;
   send(): void;
+  /** How many answers go with it. */
+  many: number;
   /** Leaves the answer that is in the message box as it is. */
   cancel: (() => void) | null;
   open?(): void;
@@ -339,7 +372,13 @@ function AnswerBox({
       >
         {cancel ? <Button label="Cancel" theme={theme} tall={compact} onPress={cancel} /> : null}
         {followsPage ? (
-          <Button label="Send" theme={theme} tall={compact} off={off} onPress={send} />
+          <Button
+            label={many > 1 ? `Send ${many} answers` : "Send"}
+            theme={theme}
+            tall={compact}
+            off={!many}
+            onPress={send}
+          />
         ) : null}
         <Button
           strong

@@ -123,6 +123,9 @@ export function useFile(agentId: string, name: string, on = true, chat = false, 
   }).data;
 }
 
+/** A picture of the chat, by its path. */
+export const useChatFile = (agentId: string, path: string) => useFile(agentId, path, true, true);
+
 function Film({ agentId, name, theme }: Props & { name: string }) {
   const uri = useFile(agentId, name, playsVideo);
   const look = type(theme);

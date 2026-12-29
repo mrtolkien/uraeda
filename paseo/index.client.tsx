@@ -1,10 +1,12 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Annotator, startAnnotating } from "./client/annotate.tsx";
+import { PictureRow, pictureRow, TurnPictures } from "./client/chat-pictures.tsx";
 import { CommentChips } from "./client/chips.tsx";
 import { DecidedPill, DecisionRow } from "./client/decisions.tsx";
 import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
 import { DraftPlace, DraftWords } from "./client/draft-items.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
+import { AnyReply, FinalRow, LooseReply } from "./client/final.tsx";
 import { addMentions } from "./client/mentions.tsx";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
 import { ANY_NUMBER, NUMBERS } from "./client/numbers.ts";
@@ -14,7 +16,7 @@ import { PALETTES } from "./client/palettes.ts";
 import { holdPages, PROJECT, SIDEBAR_VIEW } from "./client/pages.ts";
 import { mendPaste } from "./client/paste.ts";
 import { ProjectPage } from "./client/project.tsx";
-import { Reply, replySchema } from "./client/reply.tsx";
+import { replySchema } from "./client/reply.tsx";
 import { RunPanel, runParams } from "./client/run-panel.tsx";
 import { SentComments } from "./client/sent.tsx";
 import { settleOpen } from "./client/settle.ts";
@@ -31,6 +33,7 @@ import { hideChips } from "./client/web-dock.ts";
 import { keepDrafts, keepsDrafts } from "./client/web-drafts.ts";
 import { outsideFiles } from "./client/web-editor.ts";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
+import { FINAL_TOOL, finalInput } from "./shared/final.ts";
 import { hello } from "./shared/hello.ts";
 import {
   ASK_TOOL,
@@ -41,6 +44,7 @@ import {
   MESSAGE_TOOL,
   messageInput,
 } from "./shared/inbox.ts";
+import { IS_PICTURE } from "./shared/pictures.ts";
 import { TOOL } from "./shared/progress.ts";
 
 export default function contribute(client: PluginClientContext) {
@@ -82,6 +86,10 @@ export default function contribute(client: PluginClientContext) {
   const dim = placeLights(HEAD_LINE, DRESSED);
 
   drawTimeline(client);
+  drawFinal(client);
+  drawPictures(client);
+  client.addChatFooterItem({ id: "loose-reply", Component: LooseReply });
+  client.addChatFooterItem({ id: "turn-pictures", Component: TurnPictures });
   client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
   client.addChatFooterItem({ id: "open-at-reply", Component: OpenAtReply });
   client.addChatFooterItem({ id: "stop-first", Component: StopFirstInChat });
@@ -190,7 +198,12 @@ function drawTimeline(client: PluginClientContext) {
       ],
     }),
   });
-  client.addTimelineRenderer({ kind: "reply", version: 1, schema: replySchema, Component: Reply });
+  client.addTimelineRenderer({
+    kind: "reply",
+    version: 1,
+    schema: replySchema,
+    Component: AnyReply,
+  });
 
   client.addTimelineTransformer({
     id: "sent-comments",
@@ -266,5 +279,46 @@ function drawTimeline(client: PluginClientContext) {
     version: 1,
     schema: askInput,
     Component: QuestionCard,
+  });
+}
+
+/** A reply that the agent gave with its tool: the last words of the turn draw it. */
+function drawFinal(client: PluginClientContext) {
+  client.addTimelineTransformer({
+    id: "final-call",
+    query: { itemType: "tool_call" },
+    transform({ item }) {
+      if (!item.name.endsWith(FINAL_TOOL) || item.detail.type !== "unknown") return undefined;
+      const { data } = finalInput.safeParse(item.detail.input);
+      // One that the tool refused is given again.
+      if (!data || item.status !== "completed") return { items: [] };
+      return { items: [{ type: "plugin", kind: "final", version: 1, data }] };
+    },
+  });
+  client.addTimelineRenderer({
+    kind: "final",
+    version: 1,
+    schema: finalInput,
+    Component: FinalRow,
+  });
+}
+
+/** A picture that the agent read or made, in place of the line that names its file. */
+function drawPictures(client: PluginClientContext) {
+  client.addTimelineTransformer({
+    id: "picture",
+    query: { itemType: "tool_call" },
+    transform({ item: { detail, status } }) {
+      if (detail.type !== "read" && detail.type !== "write" && detail.type !== "edit") return;
+      if (status !== "completed" || !IS_PICTURE.test(detail.filePath)) return;
+      const data = { path: detail.filePath, act: detail.type };
+      return { items: [{ type: "plugin", kind: "picture", version: 1, data }] };
+    },
+  });
+  client.addTimelineRenderer({
+    kind: "picture",
+    version: 1,
+    schema: pictureRow,
+    Component: PictureRow,
   });
 }

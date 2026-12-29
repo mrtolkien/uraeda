@@ -10,7 +10,7 @@ import {
   type Work,
 } from "../shared/turn.ts";
 import { sessionOf } from "./session.ts";
-import { changeTurn, type Paseo } from "./store.ts";
+import { changeTurn, endReply, type Paseo } from "./store.ts";
 
 /** The rows of the turn that just ended, or null when they cannot be read. */
 const rowsOf = (paseo: Paseo, agentId: string) =>
@@ -46,6 +46,8 @@ export function recordTurns(server: PluginServerContext) {
     const rows = await rowsOf(paseo, agent.id);
     const work = await workOf(paseo, agent.id, rows);
     const reply = lastReply(rows ?? []);
+    const said = rows?.findLast(({ item }) => item.type === "assistant_message")?.item;
+    if (said?.type === "assistant_message") await endReply(paseo, agent.id, said.text);
     await changeTurn(paseo, agent.id, (last) => withEnd(last, at, work, reply));
   });
   server.addHook("agent.permission.before", async ({ agent, request }, { paseo }) => {

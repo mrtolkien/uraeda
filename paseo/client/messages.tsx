@@ -17,6 +17,8 @@ import {
 import { Animated, Pressable, Text, View } from "react-native";
 import type { z } from "zod";
 import type { askInput, messageInput } from "../shared/inbox.ts";
+import { isIn, readReplies } from "../shared/final.ts";
+import { readTurn } from "../shared/turn.ts";
 import { inOneLine } from "./answers.ts";
 import { plain } from "./blocks.ts";
 import { useBreath } from "./breath.ts";
@@ -26,19 +28,11 @@ import { Heading } from "./heading.tsx";
 import { ChatSheets } from "./chat-sheets.tsx";
 import { InView } from "./comments.ts";
 import { type Entry, useInbox } from "./inbox.ts";
-import {
-  cardColor,
-  accentInk,
-  dotColor,
-  inkColor,
-  type Press,
-  thin,
-  type Theme,
-  type,
-} from "./look.ts";
+import { cardColor, dotColor, inkColor, type Press, thin, type Theme, type } from "./look.ts";
 import { Marks } from "./marks.tsx";
 import { Card, QuestionBody } from "./question.tsx";
 import { Paragraphs } from "./reply.tsx";
+import { Ring } from "./ring.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
 import { age, NOT_SENT } from "./state.ts";
@@ -138,26 +132,6 @@ export function QuestionCard({
       </Card>
       <Ring light={ring} theme={theme} />
     </View>
-  );
-}
-
-/** Around the card that a press in the inbox looked for, for a moment. */
-function Ring({ light, theme }: { light: Animated.Value; theme: Theme }) {
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        left: -3,
-        right: -3,
-        top: -3,
-        bottom: -3,
-        borderRadius: 13,
-        borderWidth: 2,
-        borderColor: accentInk(theme),
-        opacity: light,
-      }}
-    />
   );
 }
 
@@ -694,7 +668,11 @@ function CardHead({
         <Text numberOfLines={2} style={look.quiet}>
           {entry.placed
             ? inOneLine(entry.placed)
-            : plain(item.kind === "question" ? item.why : item.message)}
+            : plain(
+                item.kind === "message"
+                  ? item.message
+                  : item.why || item.options.map(({ answer }) => answer).join(" · "),
+              )}
         </Text>
       )}
     </Pressable>
@@ -804,7 +782,17 @@ function PastRow({ entry, open, turn, archive, ...props }: EntryProps) {
  */
 function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
   const { agentId } = props;
-  const { inbox, archive, markSeen } = useInbox(agentId);
+  const { inbox: all, archive, markSeen } = useInbox(agentId);
+  const above = useAgent(agentId, ({ metadata }) => {
+    const from = readTurn(metadata)?.from;
+    return readReplies(metadata)
+      .flatMap(({ id, at }) => (isIn(from, at) ? [id] : []))
+      .join();
+  });
+  // The last reply shows its own questions: they do not wait here a second time.
+  const inbox = all.filter(
+    ({ item }) => item.kind !== "question" || !item.reply || item.reply !== above,
+  );
   const { opened, isOpen, put, turn } = useOpened(true);
   const sheets = useSheets(props.compact);
   const [reading, setReading] = useState<string | null>(null);

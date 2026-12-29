@@ -72,7 +72,7 @@ test("a picture that was read and then shown under Paseo's name is one", () => {
   ]);
 });
 
-test("a picture is read only once it is listed, and while it is there", async (context) => {
+test("only a picture that the chat holds is read, and while it is there", async (context) => {
   const cwd = mkdtempSync(join(tmpdir(), "pictures-"));
   context.after(() => rmSync(cwd, { recursive: true }));
   const save = (name: string, text: string) => {
@@ -89,7 +89,9 @@ test("a picture is read only once it is listed, and while it is there", async (c
   const { server, ask } = fakeServer(fake.paseo);
   answerPictures(server);
   const one = { agentId: "a", path: join(cwd, "shots/one.png") };
-  assert.equal(await ask(readChatPicture, one), null);
+  const read = `data:image/png;base64,${Buffer.from("one").toString("base64")}`;
+  // Its row asks for it before anything listed it, by the name that the agent used.
+  assert.equal(await ask(readChatPicture, { agentId: "a", path: "shots/one.png" }), read);
   const list = async () =>
     ((await ask(listPictures, { agentId: "a" })) as { path: string; name: string }[]).map(
       ({ path, name }) => [path, name],
@@ -99,10 +101,7 @@ test("a picture is read only once it is listed, and while it is there", async (c
     [one.path, "one.png"],
     [join(cwd, "shots/two.png"), "two.png"],
   ]);
-  assert.equal(
-    await ask(readChatPicture, one),
-    `data:image/png;base64,${Buffer.from("one").toString("base64")}`,
-  );
+  assert.equal(await ask(readChatPicture, one), read);
   assert.equal(await ask(readChatPicture, { agentId: "a", path: join(cwd, "secret.png") }), null);
   assert.equal(await ask(readChatPicture, { agentId: "b", path: one.path }), null);
   // Listed again without it, as when a copy of it takes its place: a view still has its path.

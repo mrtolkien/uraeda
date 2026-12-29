@@ -228,15 +228,35 @@ Press its title to fold it. When the turn ends while you read or answer it, it s
 your screen, with your words and your cursor.
 
 **Your answers wait in the message box, as comments do**, so you can answer several questions and
-send them at once. "Answer", or Enter in its field, puts one there and brings you to the next
-question. They leave with your next message, which can have words and comments of its own. "Send",
-or Cmd+Enter in the field, sends it all at once. Until then, the pencil under the question changes
-the answer, and the cross in the message box takes it out. The session stays orange, with "Answered,
-not sent" once no question is left.
+send them at once. Press an answer to put it there, and press it again to take it out. For your own
+words, "Answer", or Enter in the field, does the same and brings you to the next question. "Send 2
+answers", or Cmd+Enter in the field, sends them all in one message, with your words and comments
+that wait there. In Paseo's own app on a phone, its send button does that. Until then, the pencil
+under the question changes the answer, and the cross in the message box takes it out. The session
+stays orange, with "Answered, not sent" once no question is left.
 
 <img src="images/paseo/answers.webp" alt="Two answers in the message box, each under its question, and the next question above them" width="420">
 
 <img src="images/paseo/question.webp" alt="A question with its context, and its answers with what speaks for and against each" width="420">
+
+## The last reply
+
+When a turn ends with more than a few sentences, the agent draws its reply in one order, so you can
+find each thing at once:
+
+1. a headline that says where it stands
+2. "Needs you", with every question and its answers to press
+3. pictures, side by side when there are two, such as before and after
+4. numbers before and after, as bars
+5. the result, and the words that changed in a text, with what is gone struck through
+6. what it chose for you, and what is missing or not tested
+
+A part that has nothing is not there. You can comment on its paragraphs as on any reply. The last 12
+of a session are kept in this form.
+
+**You see the pictures that an agent reads without a press.** While it works, each one stands where
+it was read. Once the turn is over, Paseo folds its steps into one line, and the pictures stand
+small at the end of the chat. Press one to see it large.
 
 ## Decided for you
 
@@ -317,7 +337,7 @@ In Paseo's app on a phone, a theme is its colours alone. In a browser on the pho
 
 ## What agents are told
 
-The plugin gives five tools to every agent that Paseo starts, with a few lines on when to use them.
+The plugin gives six tools to every agent that Paseo starts, with a few lines on when to use them.
 They write only what you see in these views, and run without asking you:
 
 | Tool                     | What it does                                                     |
@@ -327,6 +347,7 @@ They write only what you see in these views, and run without asking you:
 | `ask_user_question`      | asks a question without stopping the turn                        |
 | `close_user_question`    | takes back a question that was answered elsewhere                |
 | `record_decision`        | lists a choice made without asking you, with why                 |
+| `final_reply`            | draws the last reply of a turn                                   |
 
 It was tried with Claude Code. An agent that never calls them still has a row, with Paseo's title
 and its state.

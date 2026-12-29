@@ -10,7 +10,7 @@ import { pinsIn } from "./pins.ts";
 import { type Props, useFile, useReader } from "./report.tsx";
 
 /** Every picture has the same height, whatever its shape: a tall one takes no more room. */
-const TALL = 96;
+export const TALL = 96;
 const NARROWEST = 64;
 const WIDEST = 190;
 const GAP = 8;
@@ -160,8 +160,22 @@ function Thumbnail({
   press,
 }: Props & { name: string; chat: boolean; version: string; place: number; press(): void }) {
   const uri = useFile(agentId, name, true, chat, version);
+  return uri ? <Small uri={uri} place={place} theme={theme} press={press} /> : null;
+}
+
+/** One small picture, which a press shows large. */
+export function Small({
+  uri,
+  place,
+  theme,
+  press,
+}: {
+  uri: string;
+  place: number;
+  theme: Theme;
+  press(): void;
+}) {
   const [ratio, setRatio] = useState<number | null>(null);
-  if (!uri) return null;
   return (
     <Pressable
       accessibilityRole="button"
