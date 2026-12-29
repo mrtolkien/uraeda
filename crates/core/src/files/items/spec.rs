@@ -1,5 +1,5 @@
 //! The items of a spec: its parts, its block, the answers to the last review, the decisions it
-//! lists, its stories and their scenarios and mockups, its edge cases, criteria, architecture, and
+//! lists, its stories and their scenarios, its mockups, its edge cases, criteria, architecture, and
 //! principles, and the risk tiers an approval may pick.
 
 use serde::Serialize;
@@ -39,8 +39,6 @@ pub struct Story {
     pub blocks: Vec<u32>,
     /// Its "Why this priority" paragraph.
     pub why: Option<u32>,
-    /// Its first paragraph holding only a story link, or a link to an HTML mockup.
-    pub mockup: Option<u32>,
     /// The list after its paragraph "Key scenarios:".
     pub key: Vec<Scenario>,
     /// That paragraph and its list, among `blocks`; none without the list.
@@ -137,7 +135,7 @@ pub struct SpecItems {
     pub plan_review: Option<bool>,
     /// The risk tiers an approval may pick, from the least risk to the most.
     pub tiers: Vec<TierChoice>,
-    /// The story and HTML mockups the stories link, in file order.
+    /// The story and HTML mockups the spec links, in file order.
     pub mockups: Vec<MockupLink>,
     /// The block: the first top-level callout before the first level-2 heading.
     pub block: Option<u32>,
@@ -161,7 +159,7 @@ pub struct SpecItems {
     pub principles: Vec<Principle>,
 }
 
-/// A link of a spec's story to an HTML file under `mockups/`, or to a story.
+/// A link of a spec to an HTML file under `mockups/`, or to a story.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MockupLink {

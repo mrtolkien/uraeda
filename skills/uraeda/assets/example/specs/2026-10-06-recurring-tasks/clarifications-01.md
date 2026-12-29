@@ -188,7 +188,7 @@ this choice.
     ([MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal)),
     and its polyfill adds to the bundle until then.
 
-**Answer:** A
+**Answer:** A: a task due Monday stays due Monday, wherever I am
 
 ## Q5: How does a repetition end?
 

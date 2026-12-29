@@ -12,36 +12,78 @@ plan-review: true
 >
 > Approved on 2026-10-09.
 >
-> - You approve tasks that repeat from a menu, a custom screen, or a phrase at the end of their
->   title. Completing one moves it to its next due date, and keeps no history of completions.
-> - Due dates become calendar days, for every feature with dates.
-> - Every saved due date is converted once, when users get the new version. A value that is not a
->   date, from corrupted data, is removed and logged; no task is deleted.
-> - You said rules are typed "when editing the task's title". This spec reads every title typed,
->   when a task is created or edited, like Todoist. Say so if you meant editing only.
-> - Since your review: "weekends" joins the menu, and the undo stays 5 seconds.
-> - Risk tier `high`, because of the upgrade of every saved due date: the plan waits for your
->   review.
-
-Users can make a task repeat from a menu in its edit panel, from a custom screen for other
-intervals, or by typing the rule in its title. Completing a repeating task moves it to its next due
-date. See the [proposal](proposal.md), [discovery](discovery-01.md), and
-[clarifications](clarifications-01.md).
+> - You approve tasks that repeat from a menu, a custom screen, or the end of their title, and an
+>   upgrade of every saved due date with no way back.
+> - Most open to dispute: a repeat phrase is read in every title, a new task's too. You said "when
+>   editing the task's title".
+> - Risk tier `high`, because of the upgrade: the plan waits for your review.
 
 ## Your review
 
-- **C1** (add weekends): done. "Weekends" sits next to "weekdays" in the repeat menu, and in the
-  title parser as "every weekend".
+- **C1** (add weekends): done. "Weekends" follows "Weekdays" in the menu, and a title takes "every
+  weekend".
 - **C2** (undo too short): done. The undo now stays 5 seconds, in the task row.
+
+## What changes
+
+**Make a task repeat.** The edit panel gets a repeat menu: Never, Daily, Weekdays, Weekends, Weekly,
+Monthly, Yearly, Custom. "Weekly" takes its day from the due date, and the menu then reads "Every
+week on Monday".
+
+[Repeat menu, open](/src/tasks/RepeatMenu.stories.tsx#Open)
+
+**Complete a repeating task.** Its box never stays checked. The row says "Next: Monday 12", with an
+"Undo" button.
+
+[Repeating task, completed](/src/tasks/RepeatMenu.stories.tsx#Completed)
+
+**Repeat on a custom schedule.** "Custom" opens a screen of its own: every N days, weeks, months, or
+years, and for weeks, on which days. Choosing Mondays and Thursdays for a task due Tuesday moves its
+due date to that Thursday at once.
+
+[Custom repeat screen](/src/tasks/RepeatMenu.stories.tsx#Custom)
+
+**Type a repeat in the title.** "Water the plants every monday", typed on a Thursday, is saved as
+"Water the plants", due Monday. A task that was due another day moves to that Monday too. A phrase
+the app does not know, "every so often" or "every 2 years", stays in the title, and nothing says
+that it was not understood.
 
 ## Decisions
 
-- **New: [Repeating tasks](../decisions/repeating-tasks.md)**. A repeating task is one task, whose
-  due date moves when it is completed, with no history of completions.
-- **New: [Due dates](../decisions/due-dates.md)**. Due dates are calendar days, and all date
-  arithmetic lives in `src/lib/dates.ts`.
+- **New: [Repeating tasks](../decisions/repeating-tasks.md)**. "We're a todo app, not a calendar." A
+  repeating task is one task, whose due date moves when it is completed, and the app keeps no
+  history of completions. Statistics added later would start from nothing.
+- **New: [Due dates](../decisions/due-dates.md)**. "A task due Monday stays due Monday, wherever I
+  am." A due date is a calendar day, for every feature with dates, and one module does all the date
+  arithmetic. Reminders, next in your priorities, need a field of their own for "at 3pm".
 
-Relied on:
+## Chosen for you
+
+- **Saved due dates are rewritten once, with no way back.** Keeping the old dates beside the new
+  ones would allow a return, and leave two dates per task that can disagree. A saved date that
+  cannot be read is removed and logged, and its task stays, without one.
+- **A phrase is read when a task is created too**, as in Todoist. Read on edits alone, a new "Water
+  the plants every monday" would keep its words, and repeat only once someone edits it.
+- **A title loses a phrase you meant as words.** "Plan every week" becomes "Plan", repeating weekly.
+  Asking first would put a question on the fastest path.
+- **Moving a due date by hand moves the schedule.** A monthly task moved from the 5th to the 8th
+  stays on the 8th. Coming back to the 5th would need a second kind of move, "only this time".
+- **Titles read English only**, whatever the browser's language. Each other language needs its own
+  list of phrases.
+- **The undo scrolls away with its row.** A message at the bottom of the screen would stay in sight,
+  and would be the app's first.
+
+## Unproven
+
+- **How often a title ends in such a phrase by accident.** The app collects no usage data, so nobody
+  knows. If it is common, people find words missing from their titles, and the app has to ask first
+  after all.
+
+## For the build
+
+From the [proposal](proposal.md), the [discovery](discovery-01.md), and the
+[clarifications](clarifications-01.md). The mockups are the [views](views.md) agreed on 2026-10-08.
+The decisions this spec relies on:
 
 | Decision                                       | What it means for this spec                                        |
 | ---------------------------------------------- | ------------------------------------------------------------------ |
@@ -52,13 +94,6 @@ Relied on:
 ## User stories
 
 ### US1: Make a task repeat (P1)
-
-In a task's edit panel, a repeat menu offers never, daily, weekdays, weekends, weekly, monthly,
-yearly, and custom. Repeating tasks show a repeat icon in the list.
-
-[Repeat menu, open](/src/tasks/RepeatMenu.stories.tsx#Open)
-
-Agreed in the session on 2026-10-08, in the [views](views.md).
 
 Key scenarios:
 
@@ -73,13 +108,6 @@ More scenarios:
    its due date, and loses the icon.
 
 ### US2: Complete a repeating task (P1)
-
-Completing a repeating task moves it to its next due date instead of marking it done. The row says
-so for 5 seconds, with an undo button.
-
-[Repeating task, completed](/src/tasks/RepeatMenu.stories.tsx#Completed)
-
-Agreed in the session on 2026-10-08, in the [views](views.md).
 
 Key scenarios:
 
@@ -96,13 +124,6 @@ More scenarios:
    **Then** it is due Monday the 19th: the 12th is already past.
 
 ### US3: Repeat on a custom schedule (P2)
-
-The repeat menu's "custom" entry opens a screen to repeat every N days, weeks, months, or years,
-and, for weeks, on chosen days.
-
-[Custom repeat screen](/src/tasks/RepeatMenu.stories.tsx#Custom)
-
-Agreed in the session on 2026-10-08, in the [views](views.md).
 
 Why this priority: you need weekdays against weekends, and intervals like "every 2 weeks"
 ([how users pick a repeat](clarifications-01.md#q1-how-should-users-pick-when-a-task-repeats)).
@@ -122,9 +143,6 @@ More scenarios:
 
 ### US4: Type a repeat in the title (P3)
 
-When a task's title is saved with a repeat phrase at its end, like "every monday", the app removes
-the phrase from the title and sets the repeat.
-
 Key scenarios:
 
 1. **Given** a new task, **When** the user saves the title "Water the plants every monday" on
@@ -143,10 +161,9 @@ More scenarios:
 
 ## Architecture
 
-A repeating task stays a normal task with a repeat rule: completing it moves its due date. Due dates
-become calendar days, so next dates are computed without timezone bugs. Rules are plain data with
-pure functions, so the menu, the custom screen, and the title parser all make the same rule. See the
-[discovery](discovery-01.md#dates-in-javascript).
+A repeating task stays a normal task with a repeat rule. Rules are plain data with pure functions,
+so the menu, the custom screen, and the title parser all make the same rule. With calendar days,
+next dates have no timezone to get wrong. See the [discovery](discovery-01.md#dates-in-javascript).
 
 - **Date helpers** compute on calendar days, in `src/lib/dates.ts`, and own all date arithmetic.
 - **Repeat rules** hold the presets, the next due date, and the title parser, in
@@ -158,20 +175,17 @@ pure functions, so the menu, the custom screen, and the title parser all make th
 
 Tradeoffs:
 
-- One task whose due date moves keeps no history of completions.
-- Due dates are converted once, by an upgrade of every saved task, with no way back.
+- The rules are the app's own, not iCalendar's: an export to a calendar would have to translate
+  them.
 
 ## Edge cases
 
-| Importance | Situation                                             | What happens                                                           |
-| ---------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
-| High       | The upgrade meets a saved due date that is not a date | it is removed and logged; no task is ever deleted by the upgrade       |
-| High       | Saving a moved due date fails                         | the task keeps its previous date, and the row says "Could not save"    |
-| Normal     | The due date of a repeating task is moved by hand     | the schedule restarts from the new date: this is how users skip a date |
-| Normal     | A monthly task due on the 29th to 31st                | due on the last day of shorter months, and back on its day after       |
-| Normal     | A repeating task is deleted                           | it is deleted, which ends the repetition                               |
-| Niche      | A title made only of a repeat phrase, "every monday"  | it is kept as a title, without a repeat                                |
-| Niche      | A phrase the parser does not know, "every so often"   | the title is saved as typed, without a repeat                          |
+| Importance | Situation                                            | What happens                                                        |
+| ---------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
+| High       | Saving a moved due date fails                        | the task keeps its previous date, and the row says "Could not save" |
+| Normal     | A monthly task due on the 29th to 31st               | due on the last day of shorter months, and back on its day after    |
+| Normal     | A repeating task is deleted                          | it is deleted, which ends the repetition                            |
+| Niche      | A title made only of a repeat phrase, "every monday" | it is kept as a title, without a repeat                             |
 
 ## Success criteria
 
@@ -186,13 +200,11 @@ The points settled in the clarifications, [to check](clarifications-01.md#check-
 [without the human](clarifications-01.md#settled-without-the-human), hold as written there. Settled
 while writing this spec:
 
-- The presets are those of Microsoft To Do, plus weekends: daily, weekdays, weekends, weekly,
-  monthly, yearly ([discovery](discovery-01.md#recurrence-rules)).
-- The title parser reads every title typed, at creation and on edit. It knows English phrases only,
-  at the end of the title: "every day", "every weekday", "every weekend", "every week", "every
-  month", "every year", "every N days", "every N weeks", "every N months", and "every" followed by
-  day names.
-- The confirmation after a completion shows in the task row itself: no new global component.
+- The presets are those of Microsoft To Do, plus weekends
+  ([discovery](discovery-01.md#recurrence-rules)).
+- The title parser knows these phrases, at the end of the title: "every day", "every weekday",
+  "every weekend", "every week", "every month", "every year", "every N days", "every N weeks",
+  "every N months", and "every" followed by day names.
 
 ## Constitution check
 

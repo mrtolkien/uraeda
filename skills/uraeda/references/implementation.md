@@ -165,8 +165,8 @@ Stop, and start a new round of questions, when a task needs:
 - something the spec, the decisions, or the constitution do not allow, or a new decision;
 - a limit, a refusal, or a removal users would notice, that the spec does not state;
 - a plan so broken that every way forward is a guess;
-- a failed check of outside behaviour the spec marked unverified, when no way within the spec makes
-  it pass (a measured target missed is work first: profile and fix it);
+- a failed check of what the spec lists under `## Unproven`, when no way within the spec makes it
+  pass (a measured target missed is work first: profile and fix it);
 - an irreversible or destructive operation, a security-sensitive action, or a side effect outside
   the branch: deleting real data, pushing to another branch, publishing.
 

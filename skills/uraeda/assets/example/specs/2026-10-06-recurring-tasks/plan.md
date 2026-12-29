@@ -84,17 +84,17 @@ The rules a task here could break. The other rules of [task storage](../decision
 The tests render the real app on an in-memory IndexedDB, with the clock and timezone set by the
 test. None uses a real browser: the app has no browser runner.
 
-| Spec                                                                 | Task | Test                                                             |
-| -------------------------------------------------------------------- | ---- | ---------------------------------------------------------------- |
-| Edge case: a saved due date that is not a date                       | 1    | `tests/recurring-tasks/upgrade.test.tsx`                         |
-| US2; edge cases: moved, deleted, the 31st, a failed save             | 2    | `tests/recurring-tasks/complete-a-repeating-task.test.tsx`       |
-| Review focus: a double click; February 29                            | 2    | the same file                                                    |
-| US1; SC-001                                                          | 3    | `tests/recurring-tasks/make-a-task-repeat.test.tsx`              |
-| US3; review focus: an interval of 0, no day chosen                   | 4    | `tests/recurring-tasks/custom-schedule.test.tsx`                 |
-| US4; edge cases: a phrase alone, an unknown phrase                   | 5    | `tests/recurring-tasks/repeat-in-title.test.tsx`                 |
-| SC-003; review focus: another case, a final period, an interval of 0 | 5    | `tests/recurring-tasks/parse-repeat.test.ts`, a row a phrase     |
-| SC-002                                                               | 1–5  | the [list benchmark](/bench/list.bench.ts), against its baseline |
-| The repeat icon's look, the screen's layout                          | none | looked at in the running app, in each task's "Use it"            |
+| Spec                                                                    | Task | Test                                                             |
+| ----------------------------------------------------------------------- | ---- | ---------------------------------------------------------------- |
+| Chosen for you: a saved due date that cannot be read                    | 1    | `tests/recurring-tasks/upgrade.test.tsx`                         |
+| US2; a date moved by hand; edge cases: deleted, the 31st, a failed save | 2    | `tests/recurring-tasks/complete-a-repeating-task.test.tsx`       |
+| Review focus: a double click; February 29                               | 2    | the same file                                                    |
+| US1; SC-001                                                             | 3    | `tests/recurring-tasks/make-a-task-repeat.test.tsx`              |
+| US3; review focus: an interval of 0, no day chosen                      | 4    | `tests/recurring-tasks/custom-schedule.test.tsx`                 |
+| US4, an unknown phrase included; edge case: a phrase alone              | 5    | `tests/recurring-tasks/repeat-in-title.test.tsx`                 |
+| SC-003; review focus: another case, a final period, an interval of 0    | 5    | `tests/recurring-tasks/parse-repeat.test.ts`, a row a phrase     |
+| SC-002                                                                  | 1–5  | the [list benchmark](/bench/list.bench.ts), against its baseline |
+| The repeat icon's look, the screen's layout                             | none | looked at in the running app, in each task's "Use it"            |
 
 ---
 

@@ -68,7 +68,7 @@ Every step applies five habits:
   with the findings it relies on, `discovery-NN.md`. An answered round keeps the human's words as
   written.
 - **UI iteration**: settles a feature's views, in `views.md`, before its spec.
-- **Spec**: `spec.md`, what the feature does and how it is built. The human approves it.
+- **Spec**: `spec.md`, a page the human approves, then how it is built, for the agents.
 - **Plan**: `plan.md`, the tasks that build the spec, checked off as built.
 - **Decision**: a boundary the human set for the whole project, in their own words, in
   `specs/decisions/`. See [what is a decision](references/spec.md#what-is-a-decision).

@@ -12,14 +12,10 @@ plan-review: false
 >
 > Spec to review, about [M] minutes.
 >
-> - You approve [what users get, and the choices that outlive this feature, in one sentence].
-> - [What you chose for them, first: each answer read one way among several, as "Read as X. The
->   other reading, Y, would [cost].", and each default or assumption that changes what users get]
-> - [Then, one line each, at most 7 items in all: new and changed decisions, outside behaviour not
->   verified yet, a relaxed guard as what an attacker could do, costs or migrations]
-
-[One paragraph: what the feature does, for whom, and why. Links to the [proposal](proposal.md),
-[discovery](discovery-01.md), and [clarifications](clarifications-01.md).]
+> - You approve [what users get, and what cannot be undone, in one sentence].
+> - Most open to dispute: [the choice they are most likely to want otherwise].
+> - [Only when there is one: a relaxed guard as what an attacker could do, a cost, a plan that waits
+>   for their review]
 
 ## Your review
 
@@ -27,13 +23,40 @@ plan-review: false
 
 - **C1** ([the comment in a few words]): [done | declined]. [What was done, or why not.]
 
+## What changes
+
+**[The first story's title.]** [What people see, press, read, or lose that differs from today.]
+
+[[State](/path/to/Component.stories.tsx#State) or [Screen](mockups/screen-name.html): UI work only,
+the mockup of what the paragraph above says, alone in its paragraph]
+
+**[The next story's title.]** [The same.]
+
 ## Decisions
 
-- **New: [[Topic]](../decisions/decision-topic.md)**. [The rule, in a sentence.]
-- **Changed: [[Topic]](../decisions/decision-topic.md)**. [What changed, in a sentence.]
+[Optional: each decision the spec creates, changes, or removes, with every rule that changes. Leave
+the section out when there is none.]
+
+- **New: [[Topic]](../decisions/decision-topic.md)**. "[The human's exact words.]" [The rule, no
+  stronger than those words. How far it holds, when they said it or it is hard to undo.]
+- **Changed: [[Topic]](../decisions/decision-topic.md)**. "[Their words.]" [The rule as it now
+  reads, and what it was.]
 - **Removed: [Topic]** (`decision-topic.md`). [Why it goes.]
 
-Relied on:
+## Chosen for you
+
+- **[What you chose, as what happens to people.]** [What lost, and what each costs.]
+
+## Unproven
+
+[Optional: what the spec relies on and nobody has seen work.]
+
+- **[What is not known.]** [What was tried. What happens to people if it fails.]
+
+## For the build
+
+From the [proposal](proposal.md), the [discovery](discovery-01.md), and the
+[clarifications](clarifications-01.md). The decisions this spec relies on:
 
 | Decision                                  | What it means for this spec |
 | ----------------------------------------- | --------------------------- |
@@ -42,11 +65,6 @@ Relied on:
 ## User stories
 
 ### US1: [Title] (P1)
-
-[The user's journey, in plain language, in one or two sentences.]
-
-[[State](/path/to/Component.stories.tsx#State) or [Screen](mockups/screen-name.html): UI work only,
-the story's mockup, alone in its paragraph]
 
 Why this priority: [only when the order is not obvious]
 

@@ -1754,13 +1754,13 @@ impl Example {
     }
 }
 
-/// US1 2: a waiting spec whose reviewed part runs past 2,500 words warns, with the count.
+/// US1 2: a waiting spec whose page runs past 1,500 words warns, with the count.
 #[test]
 fn a_long_waiting_spec_is_reported() {
     let example = Example::new();
     example.waiting(SPEC);
     let words = check::reviewed_words(&example.read(SPEC));
-    example.append_words(SPEC, "## Architecture", 3_100 - words);
+    example.append_words(SPEC, "## Chosen for you", 3_100 - words);
 
     let problems = example.problems();
 
@@ -1768,7 +1768,7 @@ fn a_long_waiting_spec_is_reported() {
     assert_eq!(
         summary(&problems),
         [format!(
-            "warning: {SPEC}: the spec's reviewed part is 3,100 words: aim at 2,000"
+            "warning: {SPEC}: the spec is 3,100 words above \"## For the build\": aim at 1,000"
         )]
     );
     assert_eq!(problems[0].rule, "spec.length");
@@ -1780,29 +1780,25 @@ fn a_spec_at_the_limit_or_approved_is_not_reported() {
     let at_limit = Example::new();
     at_limit.waiting(SPEC);
     let words = check::reviewed_words(&at_limit.read(SPEC));
-    at_limit.append_words(SPEC, "## Architecture", check::SPEC_WORDS - words);
+    at_limit.append_words(SPEC, "## Chosen for you", check::SPEC_WORDS - words);
     let approved = Example::new();
-    approved.append_words(SPEC, "## Architecture", 3_000);
+    approved.append_words(SPEC, "## Chosen for you", 3_000);
 
     assert_eq!(at_limit.warnings(), Vec::<String>::new());
     assert_eq!(approved.warnings(), Vec::<String>::new());
 }
 
-/// US1: the reviewed part leaves out the "More scenarios" lists and `## History`.
+/// US1: the page ends at `## For the build`: nothing from that heading on is reviewed.
 #[test]
-fn more_scenarios_and_history_are_not_reviewed() {
+fn what_is_for_the_build_is_not_reviewed() {
     let example = Example::new();
     let before = check::reviewed_words(&example.read(SPEC));
-    let more = format!("\n2. {}\n", vec!["word"; 600].join(" "));
-    example.edit(
-        SPEC,
-        "\n1. **Given** a repeating task, **When** the user picks \"never\", **Then** it stops repeating, keeps\n   its due date, and loses the icon.\n",
-        &format!("\n1. **Given** a repeating task, **When** the user picks \"never\", **Then** it stops repeating, keeps\n   its due date, and loses the icon.{more}"),
-    );
-    example.append_words(SPEC, "## History", 600);
+    for heading in ["## For the build", "## User stories", "## History"] {
+        example.append_words(SPEC, heading, 600);
+    }
 
     assert_eq!(check::reviewed_words(&example.read(SPEC)), before);
-    example.append_words(SPEC, "## Risk tier", 600);
+    example.append_words(SPEC, "## Unproven", 600);
     assert_eq!(check::reviewed_words(&example.read(SPEC)), before + 600);
 }
 
@@ -1813,11 +1809,10 @@ fn a_links_text_is_reviewed() {
     let example = Example::new();
     let before = check::reviewed_words(&example.read(SPEC));
 
-    example.append_words(SPEC, "## Risk tier", 0);
     example.edit(
         SPEC,
-        "## Risk tier\n",
-        "## Risk tier\n\nSee [the task storage decision](../decisions/task-storage.md) and `code words here`.\n",
+        "## Unproven\n",
+        "## Unproven\n\nSee [the task storage decision](../decisions/task-storage.md) and `code words here`.\n",
     );
 
     assert_eq!(check::reviewed_words(&example.read(SPEC)), before + 6);
@@ -1832,7 +1827,7 @@ fn a_spec_block_of_8_items() {
     example.edit(
         SPEC,
         "> - Risk tier `high`",
-        "> - One more point.\n> - Another point.\n> - Risk tier `high`",
+        &format!("{}> - Risk tier `high`", "> - One more point.\n".repeat(5)),
     );
     example.edit(
         SPEC,
@@ -2164,14 +2159,14 @@ fn the_example_and_its_data_model_have_no_problem_nor_warning() {
     assert_eq!(mine(waiting.problems()), Vec::<String>::new());
 }
 
-/// SC-001: the example spec's reviewed part is at most 2,000 words.
+/// SC-001: the example spec's page is at most 1,000 words.
 #[test]
-fn the_example_spec_is_at_most_2000_words() {
+fn the_example_spec_is_at_most_1000_words() {
     let text = repository_file(&format!("skills/uraeda/assets/example/{SPEC}"));
 
     let words = check::reviewed_words(&text);
 
-    assert!(words <= 2_000, "{words} words");
+    assert!(words <= 1_000, "{words} words");
 }
 
 /// US3 1, SC-001, SC-004: the repository's decisions warn nothing on their shape, and each Why

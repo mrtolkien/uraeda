@@ -41,7 +41,7 @@ Templates are strict where tools and agents need to find things, and free elsewh
   - success criteria `- **SC-001** (<measure>): <outcome>.`, the measure optional;
   - edge cases as a table whose importance is `High`, `Normal`, or `Niche`;
   - a spec's answers to its last review, `- **C2** (<the comment>): <done or declined>. <what>.`;
-  - a spec's decisions, `- **New: [<title>](../decisions/<name>.md)**. <rule>`, the same with
+  - a spec's decisions, `- **New: [<title>](../decisions/<name>.md)**. <words, rule>`, the same with
     `Changed:`, and ``- **Removed: <title>** (`<name>.md`). <why>``;
   - plan tasks `## Task 1: ...`, rulings `## R1: ...`, review comments `## C1: ...`.
 - **Everything else**, inside sections, is free text.
