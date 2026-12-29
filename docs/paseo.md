@@ -241,23 +241,41 @@ stays orange, with "Answered, not sent" once no question is left.
 
 ## The last reply
 
-When a turn ends with more than a few sentences, the agent draws its reply in one order, so you can
-find each thing at once:
+When a turn ends with more than a few sentences, asks something, or shows something, the agent
+writes its last message as Markdown with blocks between the words, and the chat draws each block
+where it stands:
 
-1. a headline that says where it stands
-2. "Needs you", with every question and its answers to press
-3. pictures, side by side when there are two, such as before and after
-4. numbers before and after, as bars
-5. the result, and the words that changed in a text, with what is gone struck through
-6. what it chose for you, and what is missing or not tested
+| Block     | What you see                                                                               |
+| --------- | ------------------------------------------------------------------------------------------ |
+| `ask`     | a question with its answers to press, side by side with their pictures when they have some |
+| `show`    | pictures, large when there are one or two, such as before and after                        |
+| `run`     | a command, and a button that runs it in a terminal beside the chat                         |
+| `measure` | numbers before and after, as bars, or as words when they cannot be compared                |
+| `chart`   | several numbers as bars on one scale, or a table when each name has several                |
+| `changed` | the words that changed in a text, with what is gone struck through                         |
+| `missing` | what is not there or not tested                                                            |
 
-A part that has nothing is not there. You can comment on its paragraphs as on any reply. The last 12
-of a session are kept in this form. A session that another agent started answers that agent, so it
-writes its result in full.
+```md
+# The widget shows whole names
 
-**You see the pictures that an agent reads without a press.** While it works, each one stands where
-it was read. Once the turn is over, Paseo folds its steps into one line, and the pictures stand
-small at the end of the chat. Press one to see it large.
+:::ask Should the app take the new font too?
+
+- Widget only | The app stays as you know it.
+- Both | The lists of the app get one task less on a screen. Pick: Widget only, because nobody asked
+  for the app. :::
+```
+
+Its first line says where it stands, and under it stands what the agent chose for you. You can
+comment on each block as on any paragraph. What cannot be drawn is there as the agent wrote it, so
+nothing is lost.
+
+A question waits for you once its turn is over: until then its buttons are off. It is in the inbox
+too, and one that the agent asks again in the same words waits once, with the answer that you picked
+already. An old reply reads its pictures again after a restart, so it can show a newer file of the
+same name.
+
+Moyo Code reads the same blocks. A session that has its instructions gets no second ones from the
+plugin, and neither does a session that another agent started, whose reply no person reads.
 
 ## Decided for you
 
@@ -338,8 +356,9 @@ In Paseo's app on a phone, a theme is its colours alone. In a browser on the pho
 
 ## What agents are told
 
-The plugin gives six tools to every agent that Paseo starts, with a few lines on when to use them.
-They write only what you see in these views, and run without asking you:
+The plugin tells every agent that Paseo starts how to write [its last reply](#the-last-reply), and
+gives it five tools, with a few lines on when to use them. They write only what you see in these
+views, and run without asking you:
 
 | Tool                     | What it does                                                     |
 | ------------------------ | ---------------------------------------------------------------- |
@@ -348,7 +367,6 @@ They write only what you see in these views, and run without asking you:
 | `ask_user_question`      | asks a question without stopping the turn                        |
 | `close_user_question`    | takes back a question that was answered elsewhere                |
 | `record_decision`        | lists a choice made without asking you, with why                 |
-| `final_reply`            | draws the last reply of a turn                                   |
 
 It was tried with Claude Code. An agent that never calls them still has a row, with Paseo's title
 and its state.

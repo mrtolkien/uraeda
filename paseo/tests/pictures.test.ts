@@ -3,8 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { answerPictures, picturesIn, type Row } from "../server/pictures.ts";
-import { REPLIES } from "../shared/final.ts";
+import { answerPictures, foldedIn, picturesIn, type Row } from "../server/pictures.ts";
 import { listPictures, readChatPicture } from "../shared/pictures.ts";
 import { TURN } from "../shared/turn.ts";
 import { fakePaseo } from "./paseo.ts";
@@ -39,6 +38,21 @@ test("a chat's pictures come in its order, each once", () => {
     "/t/a b.png",
     join(homedir(), "shot.png"),
   ]);
+});
+
+test("a chat holds the pictures that a block shows, and those of its answers", () => {
+  const text = `# Two ways
+
+:::ask Which?
+- Wide | It fills the row | shots/wide.png
+- Small | It leaves room
+:::
+
+:::show
+/a/b c.png | Before
+ui/Card.story.tsx#Empty | Live
+:::`;
+  assert.deepEqual(picturesIn([said(text)], "/p"), ["/p/shots/wide.png", "/a/b c.png"]);
 });
 
 test("what is no picture of this machine is left out", () => {
@@ -140,21 +154,10 @@ test("the end of the chat has the pictures of a turn that is over, without those
     call("read", "one.png"),
     call("read", "two.png"),
     call("read", "old.png"),
-    said("Done."),
-  ];
-  const reply = (id: string, at: string, path: string) => ({
-    id,
-    at,
-    headline: "Done.",
-    pictures: [{ path }],
-  });
-  const replies = [
-    // An earlier turn showed the file that this one wrote and read again.
-    reply("a", "2026-12-01T08:00:00Z", "old.png"),
-    reply("b", "2026-12-01T10:05:00Z", "two.png"),
+    said("# Done\n\n:::show\ntwo.png | Now\n:::"),
   ];
   const listIn = async (turn: object) => {
-    const metadata = { [REPLIES]: replies, [TURN]: turn };
+    const metadata = { [TURN]: turn };
     const timeline = rows.map((item) => ({ item, timestamp: "" })) as never;
     const { server, ask } = fakeServer(fakePaseo({ id: "a", cwd, metadata, timeline }).paseo);
     answerPictures(server);
@@ -164,4 +167,36 @@ test("the end of the chat has the pictures of a turn that is over, without those
   const from = "2026-12-01T10:00:00Z";
   assert.deepEqual(await listIn({ from }), []);
   assert.deepEqual(await listIn({ from, to: "2026-12-01T10:06:00Z" }), ["one.png", "old.png"]);
+});
+
+test("pictures behind the line of a fold are found, and those in sight are left out", () => {
+  const read = (filePath: string): Row => ({
+    type: "tool_call",
+    name: "Read",
+    detail: { type: "read", filePath },
+  });
+  const rows = [
+    { type: "user_message", text: "Look", images: [{ path: "/sent.png" }] },
+    read("one.png"),
+    said("![A look](two.png)"),
+    read("three.png"),
+    said("Done: ![The result](three.png)"),
+  ];
+  assert.deepEqual(foldedIn(rows, "/p"), ["/p/one.png", "/p/two.png"]);
+  assert.deepEqual(foldedIn(rows.slice(0, 2), "/p"), []);
+  // The last words only name it: nobody has seen it.
+  const named = [read("one.png"), said("`one.png` is wider than [the other](two.png).")];
+  assert.deepEqual(foldedIn(named, "/p"), ["/p/one.png", "/p/two.png"]);
+  // Paseo shows what was read as a copy of its own: it is the picture that the last reply names.
+  const copies = [
+    read("one.png"),
+    read("two.png"),
+    said("![Image](file:///x/paseo-attachments/a1.png)"),
+    said("![Image](file:///x/paseo-attachments/b2.png)"),
+    said("Done."),
+  ];
+  const [first, second] = ["/x/paseo-attachments/a1.png", "/x/paseo-attachments/b2.png"];
+  assert.deepEqual(foldedIn(copies, "/p"), [first, second]);
+  const shows = said("Done.\n\n:::show\none.png | The list\n:::");
+  assert.deepEqual(foldedIn([...copies.slice(0, -1), shows], "/p"), [second]);
 });

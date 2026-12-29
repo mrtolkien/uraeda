@@ -237,13 +237,16 @@ the last reply.
   it marks nothing as read.
 - **A last reply is read in seconds.** "Good formatting, visual hierarchy, graphics, buttons", with
   "the same amount of information. If anything, I would want a bit more. I just want to be able to
-  digest it almost instantly". It has one order: a headline, what needs the human, how it looks, the
-  numbers, the result, the words that changed, the choices made for them, and what is missing. The
-  agent gives the parts with a tool and ends its turn with the headline, which the chat draws as the
-  whole reply (`paseo/client/final.tsx`). A turn that ends with other words has it at the end of the
-  chat. A part that is empty is not there, and nothing of it folds but the fourth choice on.
-- **An answer says how far it reaches**, such as "For the widget only", when it could be taken for a
-  rule.
+  digest it almost instantly". It is the agent's own text: a headline, then blocks between the words
+  for questions, pictures, commands, numbers, changed words, and what is missing, each drawn where
+  it stands (`paseo/shared/reply.ts`). Nothing that the agent wrote disappears: what cannot be drawn
+  is shown as words. A question has the colour of what needs the human until it is answered, and its
+  buttons are off while its turn runs. The choices made for them stand under the reply, three in
+  sight and the others folded.
+- **Both apps read one text.** `paseo/tests/replies/` has the texts of Moyo Code with what is read
+  in each, and the plugin's reader gives the same.
+- **A question says how far its answer reaches**, such as "For the widget only", when it could be
+  taken for a rule.
 - **A picture is seen without a press.** "I shouldn't have to click a small line to see images btw.
   Should have small thumbnails at least." One that the agent read is small in its row. Once Paseo
   folds the turn into "Read 3 files", they stand at the end of the chat, but for those that the last

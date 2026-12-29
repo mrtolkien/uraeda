@@ -317,8 +317,6 @@ async function promptSession(input: Prompted, state: ExampleState): Promise<void
   );
   // A finished session ends with its reply, and a running one goes on after it.
   if (scene?.end === "completed") fillInbox(scene, call);
-  if (scene?.final)
-    call(`final-${name}`, "final_reply", { type: "unknown", input: scene.final, output: "Drawn." });
   // A model takes a moment before its first word.
   if (!scene) await wait(1200);
   const words = reply.split(/(?<= )/);

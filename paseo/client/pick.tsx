@@ -1,9 +1,12 @@
 import { useComposers } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { answerTo, isInBox, keptComments } from "../shared/comment.ts";
+import { askedId, questionOf } from "../shared/asked.ts";
 import type { Question } from "../shared/inbox.ts";
+import { IS_PICTURE } from "../shared/pictures.ts";
+import type { Ask } from "../shared/reply.ts";
 import { draftOf, inOneLine, textOf, wordsBeside } from "./answers.ts";
 import { unmarked } from "./blocks.ts";
 import { ownIn } from "./chips.tsx";
@@ -14,6 +17,7 @@ import { type Entry, useAnswer, useInbox } from "./inbox.ts";
 import { accentInk, dotColor, type Theme, thin, type, wellColor } from "./look.ts";
 import { Marks } from "./marks.tsx";
 import { Ring } from "./ring.tsx";
+import { Picture, useGallery } from "./shots.tsx";
 import { useKept } from "./use-kept.ts";
 import { followsPage } from "./web.ts";
 import { pressSend } from "./web-dock.ts";
@@ -79,22 +83,91 @@ export function SendAnswers({ agentId, theme, compact }: Props) {
   );
 }
 
+/** Which questions of a message these are, for the one button that sends all their answers. */
+export interface Asked {
+  /** What the plugin calls the message: see `nameOf`. */
+  reply: string;
+  place: number;
+  /** How many the message has. The last one has the button. */
+  many: number;
+}
+
 /**
- * A question with its answers side by side. A press puts one in the message box, a press on another
- * takes its place, and a second press takes it out again.
+ * A question of a reply with its answers side by side, where the agent wrote it. A press puts an
+ * answer in the message box, a press on another takes its place, and a second press takes it out
+ * again. Until its turn is over, nothing waits for an answer, and its buttons are off.
  */
-export function PickOne({
-  entry,
-  agentId,
-  theme,
-  compact,
-}: Props & { entry: Entry & { item: Question } }) {
-  const { item, waits, answer, placed } = entry;
-  const { card, ring } = useFound(agentId, item.id);
-  const { place, takeOut } = useAnswer(agentId, item);
+export function AskIn({ ask, asked, ...props }: Props & { ask: Ask; asked: Asked }) {
+  const { agentId, theme, compact } = props;
+  const { reply, place, many } = asked;
+  const id = askedId(reply, place);
+  const item = useMemo(() => questionOf(ask, { id, at: "" }), [ask, id]);
+  const { inbox } = useInbox(agentId);
+  const entry = inbox.find((one) => one.item.id === id);
+  const own = Array.from({ length: many }, (_, at) => askedId(reply, at));
+  const isLast = place === many - 1 && inbox.some((one) => one.waits && own.includes(one.item.id));
+  const { card, ring } = useFound(agentId, id);
   const look = type(theme);
-  const said = placed ?? answer;
-  const { option, words } = said === null ? NONE : draftOf(item.options, said);
+  const needs = Boolean(entry?.waits && entry.placed === null);
+  const isOver = Boolean(entry && !entry.waits);
+  const color = dotColor(theme, "needs");
+  return (
+    <View style={{ gap: 12 }}>
+      <View
+        ref={card}
+        style={{
+          gap: 12,
+          padding: compact ? 14 : 16,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: needs ? thin(color, 0.55) : theme.colors.border,
+          backgroundColor: needs ? thin(color, 0.06) : "transparent",
+        }}
+      >
+        <View style={{ gap: 4 }}>
+          <View style={{ flexDirection: "row", gap: 9 }}>
+            {/* On a phone, words that wrap take the whole width: the frame says it alone. */}
+            {needs && !compact ? (
+              <View
+                accessibilityLabel="Needs you"
+                style={{
+                  width: 9,
+                  height: 9,
+                  marginTop: 7,
+                  borderRadius: 5,
+                  backgroundColor: color,
+                }}
+              />
+            ) : null}
+            <Text selectable accessibilityRole="header" style={{ ...look.title, flex: 1 }}>
+              <Marks text={item.question} theme={theme} />
+            </Text>
+          </View>
+          {item.why && !isOver ? (
+            <Text selectable style={look.quiet}>
+              <Marks text={item.why} theme={theme} />
+            </Text>
+          ) : null}
+        </View>
+        {isOver ? (
+          <Over entry={entry!} theme={theme} />
+        ) : (
+          <Answers {...{ item, entry }} {...props} />
+        )}
+        <Ring light={ring} theme={theme} />
+      </View>
+      {isLast ? <SendAnswers {...props} /> : null}
+    </View>
+  );
+}
+
+const NONE = { option: null, words: "" };
+
+function Answers({ item, entry, ...props }: Props & { item: Question; entry: Entry | undefined }) {
+  const { agentId, theme, compact } = props;
+  const { place, takeOut } = useAnswer(agentId, item);
+  const placed = entry?.placed ?? null;
+  const { option, words } = placed === null ? NONE : draftOf(item.options, placed);
   // Words that were added in the message box stay with whatever is picked.
   const pick = (index: number) => {
     const text = textOf(item.options, {
@@ -104,73 +177,74 @@ export function PickOne({
     if (text) place(text);
     else takeOut();
   };
+  const shown = item.options.flatMap(({ picture, answer }) =>
+    picture && IS_PICTURE.test(picture) ? [{ path: picture, title: unmarked(answer) }] : [],
+  );
+  const { open, gallery } = useGallery({ pictures: shown, version: item.id, ...props });
   return (
-    <View ref={card} style={{ gap: 8 }}>
-      <View style={{ gap: 2 }}>
-        <Text selectable accessibilityRole="header" style={look.h3}>
-          <Marks text={item.question} theme={theme} />
-        </Text>
-        {item.why && waits ? (
-          <Text selectable style={look.quiet}>
-            <Marks text={item.why} theme={theme} />
-          </Text>
-        ) : null}
-      </View>
-      {waits ? (
-        <View
-          accessibilityRole="radiogroup"
-          style={compact ? { gap: 8 } : { flexDirection: "row", flexWrap: "wrap", gap: 8 }}
-        >
-          {item.options.map((one, index) => (
+    <>
+      <View
+        accessibilityRole="radiogroup"
+        style={compact ? { gap: 8 } : { flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+      >
+        {item.options.map((one, index) => {
+          const at = shown.findIndex(({ path }) => path === one.picture);
+          return (
             <Choice
-              key={one.answer}
+              key={`${index} ${one.answer}`}
               option={one}
               on={index === option}
+              off={!entry}
               theme={theme}
               compact={compact}
               press={() => pick(index)}
-            />
-          ))}
-        </View>
-      ) : (
-        <Over said={answer} theme={theme} />
-      )}
-      {words && waits ? (
-        <Text style={look.quiet}>
+            >
+              {at < 0 ? null : (
+                <Picture
+                  shot={shown[at]!}
+                  version={item.id}
+                  room={compact ? 200 : 240}
+                  press={() => open(at)}
+                  {...props}
+                />
+              )}
+            </Choice>
+          );
+        })}
+      </View>
+      {words ? (
+        <Text style={type(theme).quiet}>
           <Text style={{ fontWeight: "600" }}>In your words: </Text>
           {inOneLine(words)}
         </Text>
       ) : null}
-      {item.holds && waits ? <Holds text={item.holds} theme={theme} /> : null}
-      {/* It has no edge of its own: the ring stays off the words. */}
-      <Ring light={ring} theme={theme} off={9} />
-    </View>
+      {gallery}
+    </>
   );
 }
-const NONE = { option: null, words: "" };
 
 /** It is over, so it takes one line. */
-function Over({ said, theme }: { said: string | null; theme: Theme }) {
+function Over({ entry: { answer, item }, theme }: { entry: Entry; theme: Theme }) {
+  const isAgain = item.kind === "question" && item.again;
   const look = type(theme);
   return (
     <View style={{ flexDirection: "row", gap: 6 }}>
       <View style={{ paddingTop: 4 }}>
-        <Icon name={said ? "Check" : "Minus"} size={13} color={theme.colors.foregroundMuted} />
+        <Icon
+          name={answer ? "Check" : isAgain ? "ArrowDown" : "Minus"}
+          size={13}
+          color={theme.colors.foregroundMuted}
+        />
       </View>
       <Text selectable style={{ ...look.quiet, flex: 1 }}>
-        {said ? <Marks text={said} theme={theme} /> : "Closed without an answer."}
+        {answer ? (
+          <Marks text={answer} theme={theme} />
+        ) : isAgain ? (
+          "Asked again further down."
+        ) : (
+          "Closed without an answer."
+        )}
       </Text>
-    </View>
-  );
-}
-
-/** How far the answer reaches: a choice for every project is not weighed as one for a button. */
-function Holds({ text, theme }: { text: string; theme: Theme }) {
-  const wide = /\b(every|all|always)\b/i.test(text);
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <Icon name={wide ? "Globe" : "Pin"} size={12} color={theme.colors.foregroundMuted} />
-      <Text style={type(theme).meta}>{text}</Text>
     </View>
   );
 }
@@ -178,15 +252,21 @@ function Holds({ text, theme }: { text: string; theme: Theme }) {
 function Choice({
   option,
   on,
+  off,
   theme,
   compact,
   press,
+  children,
 }: {
   option: Question["options"][number];
   on: boolean;
+  /** Nothing waits for it yet, or any more. */
+  off: boolean;
   theme: Theme;
   compact: boolean;
   press(): void;
+  /** What it looks like. */
+  children: ReactNode;
 }) {
   const { colors } = theme;
   const look = type(theme);
@@ -196,6 +276,8 @@ function Choice({
     <Pressable
       accessibilityRole="radio"
       aria-checked={on}
+      aria-disabled={off}
+      disabled={off}
       accessibilityLabel={unmarked(option.answer)}
       accessibilityHint="Puts it in the message box, or takes it out"
       onPress={press}
@@ -212,13 +294,15 @@ function Choice({
         borderColor: on ? accent : colors.border,
         backgroundColor: on
           ? thin(accent, 0.12)
-          : over
-            ? thin(colors.foreground, 0.05)
-            : wellColor(theme),
+          : off
+            ? "transparent"
+            : over
+              ? thin(colors.foreground, 0.05)
+              : wellColor(theme),
       }}
     >
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <View style={{ paddingTop: 2 }}>
+        <View style={{ paddingTop: 2, opacity: off ? 0.35 : 1 }}>
           <Icon
             name={on ? "CircleCheck" : "Circle"}
             size={16}
@@ -229,16 +313,21 @@ function Choice({
           <Marks text={option.answer} theme={theme} />
         </Text>
       </View>
-      <Text style={look.quiet}>
-        <Marks text={option.effect} theme={theme} />
-      </Text>
-      {option.recommended ? (
+      {children}
+      {option.effect ? (
+        <Text style={look.quiet}>
+          <Marks text={option.effect} theme={theme} />
+        </Text>
+      ) : null}
+      {option.recommended !== undefined ? (
         <View style={{ flexDirection: "row", gap: 6, paddingTop: 2 }}>
           <View style={{ paddingTop: 2 }}>
             <Icon name="Star" size={12} color={accent} />
           </View>
           <Text style={{ ...look.meta, flex: 1, color: colors.foreground }}>
-            <Text style={{ color: accent, fontWeight: "600" }}>Recommended. </Text>
+            <Text style={{ color: accent, fontWeight: "600" }}>
+              {option.recommended ? "Recommended. " : "Recommended"}
+            </Text>
             <Marks text={option.recommended} theme={theme} />
           </Text>
         </View>
@@ -248,49 +337,3 @@ function Choice({
 }
 /** Two answers stand side by side in a chat, and three where they fit. */
 const LEAST = 190;
-
-/** What needs the human, in one frame: every question, then the one button that sends the answers. */
-export function NeedsYou({
-  entries,
-  ...props
-}: Props & { entries: readonly (Entry & { item: Question })[] }) {
-  const { theme } = props;
-  const left = entries.filter(({ waits, placed }) => waits && placed === null).length;
-  const waits = entries.some((entry) => entry.waits);
-  const color = dotColor(theme, "needs");
-  return (
-    <View
-      style={{
-        gap: 18,
-        padding: 16,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: left ? thin(color, 0.55) : theme.colors.border,
-        backgroundColor: left ? thin(color, 0.06) : "transparent",
-      }}
-    >
-      {waits ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View
-            style={{
-              width: 9,
-              height: 9,
-              borderRadius: 5,
-              backgroundColor: left ? color : theme.colors.foregroundMuted,
-            }}
-          />
-          <Text accessibilityRole="header" style={{ ...type(theme).h2, flex: 1 }}>
-            {left ? "Needs you" : "Answered, not sent"}
-          </Text>
-          {entries.length > 1 ? (
-            <Text style={type(theme).fact}>{`${entries.length - left} of ${entries.length}`}</Text>
-          ) : null}
-        </View>
-      ) : null}
-      {entries.map((entry) => (
-        <PickOne key={entry.item.id} entry={entry} {...props} />
-      ))}
-      {waits ? <SendAnswers {...props} /> : null}
-    </View>
-  );
-}

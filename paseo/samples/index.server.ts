@@ -2,29 +2,11 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { resolve } from "node:path";
 import { stageProvider } from "./server/provider.ts";
 import { writeRun } from "./server/runs.ts";
-import { type Final, SCENES } from "./server/scenes.ts";
+import { SCENES } from "./server/scenes.ts";
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 const sceneOf = (labels: Record<string, string> | undefined) =>
   SCENES.find((item) => item.prompt === labels?.["stage"]);
-
-/** What the plugin's own tool stores of a final reply, said a moment after the turn starts. */
-function drawn({ questions, ...shown }: Final) {
-  const [id, at] = ["made-up-reply", ago(-0.001)];
-  return {
-    "uraeda.replies": [{ id, at, from: ago(0.01), ...shown }],
-    "uraeda.inbox": questions.map(({ options, ...question }, index) => ({
-      kind: "question",
-      id: `${id}-${index}`,
-      at,
-      reply: id,
-      why: "",
-      context: "",
-      ...question,
-      options: options.map((option) => ({ ...option, pros: [], cons: [] })),
-    })),
-  };
-}
 
 export default function contribute(server: PluginServerContext) {
   server.registerProvider(stageProvider());
@@ -33,7 +15,6 @@ export default function contribute(server: PluginServerContext) {
     await ref.refresh();
     const scene = sceneOf(ref.current()?.labels);
     if (!scene?.progress || agent.metadata["uraeda.progress"]) return;
-    if (scene.final) await ref.setMetadata(drawn(scene.final));
     const { startedHoursAgo, parts, ask, ...progress } = scene.progress as {
       ask?: { words: string; pictures: string[] };
       parts?: { minutesAgo?: number[] }[];

@@ -1,17 +1,8 @@
 import type { AgentToolContext } from "@getpaseo/plugin/server";
 import { actOf, type Name } from "../shared/acts.ts";
+import { type End, withEnds } from "../shared/asked.ts";
 import { keptComments, withPlaced } from "../shared/comment.ts";
 import { readFeature } from "../shared/feature.ts";
-import {
-  askedAgain,
-  type Ended,
-  type FinalReply,
-  isIn,
-  readReplies,
-  REPLIES,
-  withEnded,
-  withReply,
-} from "../shared/final.ts";
 import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow.ts";
 import {
   type Decision,
@@ -20,7 +11,6 @@ import {
   type Item,
   kept,
   openQuestions,
-  type Question,
   readDecisions,
   readItems,
 } from "../shared/inbox.ts";
@@ -107,40 +97,18 @@ export const changeInbox = (
     await ref.setMetadata({ [INBOX]: kept(next(readItems(metadata), waiting), waiting) });
   });
 
-/** The questions of a final reply go to the inbox with it, in one write. */
-export const addReply = (paseo: Paseo, agentId: string, reply: FinalReply, asked: Question[]) =>
+/** A turn is over: its end, and what its reply asks, are there in one write. */
+export const endTurn = (
+  paseo: Paseo,
+  agentId: string,
+  ends: readonly End[],
+  next: (last: Turn | null) => Turn,
+) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
     const { metadata } = await sessionOf(paseo, agentId);
-    const from = readTurn(metadata)?.from;
-    const waiting = new Set(openQuestions(metadata).map(({ id }) => id));
-    // One that this takes the place of takes its questions along.
-    const gone = new Set(
-      readReplies(metadata).flatMap(({ id, at }) => (isIn(from, at) ? [id] : [])),
-    );
-    const items = readItems(metadata);
-    const ofGone = (item: Item) => item.kind === "question" && gone.has(item.reply ?? "");
-    const again = askedAgain(
-      asked,
-      items.flatMap((item) => (item.kind === "question" && ofGone(item) ? [item] : [])),
-    );
-    const others = items
-      .filter(({ id }) => !again.some((one) => one.id === id))
-      .map((item) => (ofGone(item) ? { ...item, closed: true } : item));
-    await ref.setMetadata({
-      [INBOX]: kept([...others, ...again], waiting),
-      [REPLIES]: withReply(readReplies(metadata), { ...reply, from }, from),
-    });
-  });
-
-/** Says once a turn is over where the chat shows the reply that the tool gave. */
-export const endReply = (paseo: Paseo, agentId: string, turn: Ended) =>
-  inTurn(agentId, async () => {
-    const ref = paseo.agents.ref(agentId);
-    const { metadata } = await sessionOf(paseo, agentId);
-    const replies = readReplies(metadata);
-    const next = withEnded(replies, turn);
-    if (next !== replies) await ref.setMetadata({ [REPLIES]: [...next] });
+    const noted = { ...withEnds(metadata, ends), [TURN]: next(readTurn(metadata)) };
+    await ref.setMetadata(noted as never);
   });
 
 export const changeDecisions = (

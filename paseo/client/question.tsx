@@ -1,6 +1,6 @@
 import { useComposers } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { type RefObject, useContext, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useContext, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Question as Asked } from "../shared/inbox.ts";
 import { draftOf, letter, nextToAnswer, NOTHING, textOf } from "./answers.ts";
@@ -29,6 +29,7 @@ import { Marks } from "./marks.tsx";
 import { useSendAnswers } from "./pick.tsx";
 import { Note, Paragraphs } from "./reply.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
+import { Look } from "./shots.tsx";
 import { Smooth } from "./smooth.tsx";
 import { followsPage, holdTop } from "./web.ts";
 
@@ -265,7 +266,16 @@ function Asking({ theme, answer, open, ...props }: Answering & { open(): void })
             off={!waits}
             theme={theme}
             press={() => choose(index)}
-          />
+          >
+            {option.picture ? (
+              <Look
+                shot={{ path: option.picture, title: unmarked(option.answer) }}
+                version={entry?.item.id ?? ""}
+                room={200}
+                {...{ agentId, theme, compact }}
+              />
+            ) : null}
+          </Option>
         ))}
       </View>
       {waits ? (
@@ -420,6 +430,7 @@ function Option({
   off,
   theme,
   press,
+  children,
 }: {
   name: string;
   option: Asked["options"][number];
@@ -427,6 +438,8 @@ function Option({
   off: boolean;
   theme: Theme;
   press(): void;
+  /** What it looks like. */
+  children?: ReactNode;
 }) {
   const { colors } = theme;
   const look = type(theme);
@@ -474,12 +487,15 @@ function Option({
           <Text style={{ ...look.h3, flexShrink: 1 }}>
             <Marks text={option.answer} theme={theme} />
           </Text>
-          {option.recommended ? <Recommended theme={theme} /> : null}
+          {option.recommended === undefined ? null : <Recommended theme={theme} />}
         </View>
       </View>
-      <Text style={look.body}>
-        <Marks text={option.effect} theme={theme} />
-      </Text>
+      {option.effect ? (
+        <Text style={look.body}>
+          <Marks text={option.effect} theme={theme} />
+        </Text>
+      ) : null}
+      {children}
       <View style={{ gap: 3 }}>
         {facts.map((fact) => (
           <View key={fact.text} style={{ flexDirection: "row", gap: 8 }}>

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Text, View } from "react-native";
-import { type FinalReply, wordsChanged } from "../shared/final.ts";
+import type { Changed } from "../shared/reply.ts";
+import { wordsChanged } from "../shared/words.ts";
 import { dotColor, inkColor, type Theme, thin, type, wellColor } from "./look.ts";
 
 /** What stays between two changes is shortened in its middle: the change is what is read. */
@@ -11,10 +12,10 @@ const shortened = (text: string) =>
 
 /** A text as it was and is now, in one: what is gone is struck out, beside what came for it. */
 export function Diff({
-  change: { where, before, after },
+  change: { place, before, after },
   theme,
 }: {
-  change: NonNullable<FinalReply["changes"]>[number];
+  change: Changed;
   theme: Theme;
 }) {
   const look = type(theme);
@@ -30,18 +31,20 @@ export function Diff({
         overflow: "hidden",
       }}
     >
-      <Text
-        selectable
-        style={{
-          ...look.fact,
-          paddingHorizontal: 12,
-          paddingVertical: 7,
-          borderBottomWidth: 1,
-          borderBottomColor: theme.colors.border,
-        }}
-      >
-        {where}
-      </Text>
+      {place ? (
+        <Text
+          selectable
+          style={{
+            ...look.fact,
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            borderBottomWidth: 1,
+            borderBottomColor: theme.colors.border,
+          }}
+        >
+          {place}
+        </Text>
+      ) : null}
       <Text selectable style={{ ...look.body, lineHeight: 23, padding: 12 }}>
         {pieces.flatMap(({ text, kind }, index, all) =>
           kind === "same"

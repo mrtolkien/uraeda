@@ -1,0 +1,39 @@
+{
+  "blocks": [
+    {
+      "faults": [
+        "`:::run Run the tests` is read as a copy of a terminal, and lines that begin with no `$ ` are left out (1): write the command alone, without `$ `."
+      ],
+      "line": 1,
+      "part": {
+        "is": "run",
+        "of": {
+          "command": "cargo test | tail -3\necho done",
+          "says": "Run the tests"
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 9,
+      "part": {
+        "is": "run",
+        "of": {
+          "command": "just try",
+          "says": ""
+        }
+      }
+    },
+    {
+      "faults": [
+        "`:::run Nothing` has no command: its lines are the command, and the words after `:::run` are what the button says."
+      ],
+      "line": 13,
+      "part": {
+        "is": "words",
+        "of": "Nothing"
+      }
+    }
+  ],
+  "headline": "Commands"
+}

@@ -47,9 +47,8 @@ that does not call the tools shows its title and its state alone.
   message box with the words it is about, and leaves with your next message.
 - The inbox holds messages and questions, with a notification for each. A message stays new until
   you mark it as read.
-- A last reply that has more than a few sentences is drawn in one order: where it stands, what needs
-  you, pictures, numbers before and after as bars, the result, words that changed, choices made for
-  you, and what is missing or not tested.
+- A last reply is drawn where the agent wrote it: questions with their answers and pictures,
+  commands with a button, numbers as bars, words that changed, and what is missing or not tested.
 - Press an answer, and it waits in the message box. Press it again to take it out. "Send 2 answers"
   sends them all in one message.
 - The pictures that an agent read stand small at the end of the chat once its turn is over, not

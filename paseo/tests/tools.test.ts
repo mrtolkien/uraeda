@@ -65,7 +65,6 @@ test("only the plugin's own tools run without a permission", async () => {
   } as never);
   allowOwnTools(server);
   const tools = [
-    "final_reply",
     "set_title_and_progress",
     "send_user_message",
     "ask_user_question",

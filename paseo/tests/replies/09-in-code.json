@@ -1,0 +1,15 @@
+{
+  "blocks": [
+    {
+      "faults": [
+        "There is no block `:::note`. There are ask, show, run, measure, chart, changed, missing."
+      ],
+      "line": 11,
+      "part": {
+        "is": "words",
+        "of": "Of another kind\nWords of it."
+      }
+    }
+  ],
+  "headline": "How a block is written"
+}

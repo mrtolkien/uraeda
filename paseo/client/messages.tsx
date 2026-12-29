@@ -17,7 +17,7 @@ import {
 import { Animated, Pressable, Text, View } from "react-native";
 import type { z } from "zod";
 import type { askInput, messageInput } from "../shared/inbox.ts";
-import { isIn, readReplies } from "../shared/final.ts";
+import { isAskedSince } from "../shared/asked.ts";
 import { readTurn } from "../shared/turn.ts";
 import { inOneLine } from "./answers.ts";
 import { plain } from "./blocks.ts";
@@ -784,16 +784,9 @@ function PastRow({ entry, open, turn, archive, ...props }: EntryProps) {
 function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
   const { agentId } = props;
   const { inbox: all, archive, markSeen } = useInbox(agentId);
-  const above = useAgent(agentId, ({ metadata }) => {
-    const from = readTurn(metadata)?.from;
-    return readReplies(metadata)
-      .flatMap(({ id, at }) => (isIn(from, at) ? [id] : []))
-      .join();
-  });
+  const from = useAgent(agentId, ({ metadata }) => readTurn(metadata)?.from) ?? undefined;
   // The last reply shows its own questions: they do not wait here a second time.
-  const inbox = all.filter(
-    ({ item }) => item.kind !== "question" || !item.reply || item.reply !== above,
-  );
+  const inbox = all.filter(({ item }) => !isAskedSince(item, from));
   const { opened, isOpen, put, turn } = useOpened(true);
   const sheets = useSheets(props.compact);
   const [reading, setReading] = useState<string | null>(null);

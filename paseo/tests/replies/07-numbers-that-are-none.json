@@ -1,0 +1,76 @@
+{
+  "blocks": [
+    {
+      "faults": [
+        "A line of `:::measure` is `name | before | after`, and this one is not: `Wrong | one`."
+      ],
+      "line": 1,
+      "part": {
+        "is": "words",
+        "of": "| Name | Before | After |\n| --- | --- | --- |\n| Open | 12–18 ms | 9 ms |\n| Size | 4 GB | 800 MB |\n| Share | 0.014 % | 0.006 % |\n| Lines | 1,234,567 | 99 |\n| Clicks | 2 min 10 s | 40 s |\n| Wrong | one |  |"
+      }
+    },
+    {
+      "faults": [],
+      "line": 11,
+      "part": {
+        "is": "measure",
+        "of": [
+          {
+            "after": {
+              "number": 9.0,
+              "said": "9 ms",
+              "unit": "ms"
+            },
+            "before": {
+              "number": null,
+              "said": "12–18 ms",
+              "unit": ""
+            },
+            "name": "Open"
+          },
+          {
+            "after": {
+              "number": 99.0,
+              "said": "99",
+              "unit": ""
+            },
+            "before": {
+              "number": 1234567.0,
+              "said": "1,234,567",
+              "unit": ""
+            },
+            "name": "Lines"
+          },
+          {
+            "after": {
+              "number": 0.0,
+              "said": "0",
+              "unit": ""
+            },
+            "before": {
+              "number": 40.0,
+              "said": "40",
+              "unit": ""
+            },
+            "name": "Errors"
+          },
+          {
+            "after": {
+              "number": 12.0,
+              "said": "12",
+              "unit": ""
+            },
+            "before": {
+              "number": 0.0,
+              "said": "0",
+              "unit": ""
+            },
+            "name": "Boats"
+          }
+        ]
+      }
+    }
+  ],
+  "headline": "Numbers"
+}

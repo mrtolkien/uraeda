@@ -5,8 +5,7 @@ import { homedir } from "node:os";
 import { basename, extname, resolve } from "node:path";
 import { listPictures, readChatPicture } from "../shared/pictures.ts";
 import { LARGEST, PICTURES } from "./report.ts";
-import { FINAL_TOOL, finalInput, isIn, readReplies } from "../shared/final.ts";
-import type { Metadata } from "../shared/stored.ts";
+import { shownIn } from "../shared/reply.ts";
 import { readTurn } from "../shared/turn.ts";
 import { sessionOf } from "./session.ts";
 import type { Paseo } from "./store.ts";
@@ -25,8 +24,6 @@ const NAMED = /\]\(\s*<([^>\n]+)>\s*\)|\]\(\s*([^()\s]+)\s*\)|`([^`\n]+)`/g;
 /** Where Paseo writes the pictures that a tool gave, to show them in the chat. */
 const SHOWN = /[\\/]paseo-attachments[\\/]/;
 const SAID = /(?:send_user_message|ask_user_question)$/;
-
-const FINAL = new RegExp(`${FINAL_TOOL}$`);
 
 const isPicture = (path: string) => Boolean(PICTURES[extname(path).toLowerCase()]);
 
@@ -85,17 +82,16 @@ function foundIn(rows: readonly Row[], cwd: string) {
       reads = [];
       for (const { path } of row.images ?? []) found.push({ path });
     }
-    const { type, filePath, input } = row.detail ?? {};
-    if (row.type === "tool_call" && FINAL.test(row.name ?? "")) {
-      const { data = [] } = finalInput.shape.pictures.safeParse(Object(input).pictures);
-      for (const one of data) for (const path of filesOf(one.path, cwd)) found.push({ path });
-    }
+    const { type, filePath } = row.detail ?? {};
     if (filePath && isPicture(filePath) && /^(read|write|edit)$/.test(type ?? "")) {
       const one = { path: resolve(cwd, filePath) };
       found.push(one);
       if (type === "read") reads.push(one);
     }
-    for (const [, angled, plain, quoted] of textOf(row).matchAll(NAMED)) {
+    const text = textOf(row);
+    for (const one of shownIn(text))
+      for (const path of filesOf(one.path, cwd)) found.push({ path });
+    for (const [, angled, plain, quoted] of text.matchAll(NAMED)) {
       const path = fileOf(angled ?? plain ?? quoted!, cwd);
       if (!path) continue;
       // Paseo shows what was read as a copy of its own: the two are one picture.
@@ -109,26 +105,35 @@ function foundIn(rows: readonly Row[], cwd: string) {
 
 /** The pictures that a text shows. One that it only names is not in sight. */
 const EMBEDDED = /!\[[^\]]*\](\(\s*(?:<[^>\n]+>|[^()\s]+)\s*\))/g;
-const shownIn = (row: Row): Row => ({
-  ...row,
-  ...(row.type === "assistant_message"
-    ? { text: [...(row.text ?? "").matchAll(EMBEDDED)].map(([whole]) => whole).join("\n") }
-    : {}),
-});
+const inSight = (row: Row, cwd: string): string[] => {
+  if (row.type !== "assistant_message") return picturesIn([row], cwd);
+  const { text = "" } = row;
+  const embedded = [...text.matchAll(EMBEDDED)].map(([whole]) => whole).join("\n");
+  return [
+    ...picturesIn([{ ...row, text: embedded }], cwd),
+    ...shownIn(text).flatMap(({ path }) => filesOf(path, cwd)),
+  ];
+};
+
+/** What is in sight of a turn that is over: what the user sent, and its last reply. */
+const seenIn = (rows: readonly Row[], cwd: string) => {
+  const last = rows.findLastIndex(({ type }) => type === "assistant_message");
+  return rows
+    .filter(({ type }, at) => type === "user_message" || at === last)
+    .flatMap((row) => inSight(row, cwd));
+};
 
 /**
  * Of the rows of a turn that is over, the pictures that nobody sees without a press: Paseo folds all
- * that is above its last reply into one line. Those that a final reply shows are `given`.
+ * that is above its last reply into one line. `real` has other names of those in sight.
  */
 export function foldedIn(
   rows: readonly Row[],
   cwd: string,
-  given: readonly string[] = [],
+  real: readonly string[] = [],
 ): string[] {
-  const last = rows.findLastIndex(({ type }) => type === "assistant_message");
-  if (last < 0) return [];
-  const isSeen = ({ type }: Row, at: number) => type === "user_message" || at === last;
-  const seen = new Set([...picturesIn(rows.filter(isSeen).map(shownIn), cwd), ...given]);
+  if (!rows.some(({ type }) => type === "assistant_message")) return [];
+  const seen = new Set([...seenIn(rows, cwd), ...real]);
   const folded = foundIn(rows, cwd).filter(
     ({ path, of, shownInstead }) => !shownInstead && !seen.has(path) && !(of && seen.has(of)),
   );
@@ -166,15 +171,8 @@ async function unlike<One extends { path: string; size: number }>(all: One[]) {
 }
 
 /** What the end of the chat shows of the last turn, once that is over. */
-async function folded(rows: readonly Row[], cwd: string, metadata: Metadata): Promise<string[]> {
-  const { from } = readTurn(metadata) ?? {};
-  // Only the reply of this turn: another one can have shown a file that was written again since.
-  const given = readReplies(metadata)
-    .filter(({ at }) => isIn(from, at))
-    .flatMap(({ pictures = [] }) => pictures)
-    .flatMap(({ path }) => filesOf(path, cwd));
-  return foldedIn(rows, cwd, [...given, ...(await realOf(given))]);
-}
+const folded = async (rows: readonly Row[], cwd: string) =>
+  foldedIn(rows, cwd, await realOf(seenIn(rows, cwd)));
 
 export function answerPictures(server: PluginServerContext) {
   /** What was listed for each session: nothing else of the disk can be asked for. */
@@ -195,7 +193,7 @@ export function answerPictures(server: PluginServerContext) {
       rows.flatMap(({ images = [] }) => images.map(({ path, fileName }) => [path, fileName])),
     );
     if (!isFolded) copied.set(agentId, copiesIn(rows, cwd));
-    const paths = isFolded ? await folded(rows, cwd, metadata) : picturesIn(rows, cwd);
+    const paths = isFolded ? await folded(rows, cwd) : picturesIn(rows, cwd);
     const found = await Promise.all(
       [...new Set(paths)].map(async (path) => {
         const file = await fileAt(path);

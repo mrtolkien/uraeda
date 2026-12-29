@@ -1,3 +1,5 @@
+import { endOf } from "../shared/reply.ts";
+
 export interface Block {
   text: string;
   /** Space above, so the parts sit as they did in one text. */
@@ -7,8 +9,17 @@ export interface Block {
 const FENCE = /^\s*(```|~~~)/;
 const ITEM = /^\s*(?:\d+[.)]|[-*+]) /;
 
-/** A reply cut in the parts a comment can be about: a paragraph, a list's item, a table, code. */
-export function blocks(text: string): Block[] {
+/** The space around what is drawn, which stands apart from the words. */
+const APART = 20;
+const DRAWN = /^\s*:::/;
+
+/**
+ * A reply cut in the parts a comment can be about: a paragraph, a list's item, a table, code, and
+ * what is drawn from a block (see `shared/reply.ts`). `isWhole` is false while it is still written:
+ * its last block then has no line that is not finished.
+ */
+export function blocks(text: string, isWhole = true): Block[] {
+  const all = text.split("\n");
   const out: Block[] = [];
   let lines: string[] = [];
   let fence = false;
@@ -20,11 +31,24 @@ export function blocks(text: string): Block[] {
       const item = ITEM.test(block);
       const before = out.at(-1);
       const tight = item && before !== undefined && ITEM.test(before.text) && !loose;
-      out.push({ text: block, gap: before === undefined ? 0 : tight ? 4 : 12 });
+      const isApart = before && (DRAWN.test(block) || DRAWN.test(before.text));
+      out.push({ text: block, gap: before === undefined ? 0 : isApart ? APART : tight ? 4 : 12 });
     }
     loose = next;
   };
-  for (const line of text.split("\n")) {
+  let at = 0;
+  while (at < all.length) {
+    const line = all[at]!;
+    const end = fence ? null : endOf(all, at, isWhole);
+    if (end !== null) {
+      push(true);
+      lines = all.slice(at, end);
+      if (!isWhole && end === all.length && lines.at(-1)?.trim() !== ":::") lines.pop();
+      at = end;
+      push(true);
+      continue;
+    }
+    at += 1;
     if (FENCE.test(line)) fence = !fence;
     else if (!fence && line.trim() === "") {
       push(true);
@@ -99,7 +123,7 @@ const cellsApart = (line: string) =>
 export function plain(passage: string): string {
   const first = passage.split("\n").find((line) => line.trim() && !FENCE.test(line)) ?? "";
   return cellsApart(first)
-    .replace(/^\s*(?:#+|>|\d+[.)]|[-*+])\s+/, "")
+    .replace(/^\s*(?::::\s*[a-z]*|(?:#+|>|\d+[.)]|[-*+])\s)\s*/i, "")
     .replace(/!?\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/[`|]|\*\*/g, "")
     .trim();

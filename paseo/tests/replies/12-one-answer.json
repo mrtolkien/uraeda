@@ -1,0 +1,27 @@
+{
+  "blocks": [
+    {
+      "faults": [
+        "The question “Go on?” has one answer: a question leaves a choice."
+      ],
+      "line": 1,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": null,
+              "then": "It builds, and then installs",
+              "words": "Go on"
+            }
+          ],
+          "fact": "It takes a minute.\n\nIt builds the Mac app.",
+          "pick": null,
+          "question": "Go on?",
+          "why": ""
+        }
+      }
+    }
+  ],
+  "headline": "One answer"
+}

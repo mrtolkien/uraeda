@@ -5,6 +5,7 @@
     ".github/workflows/release.yml",
     "fixtures/**",
     "paseo/server/pele/**",
+    "paseo/tests/replies/**",
     ".sandbox/**",
     ".sandbox-*/**"
   ]

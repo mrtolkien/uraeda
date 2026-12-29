@@ -19,28 +19,40 @@ printf '%s\\n' "$1" | while IFS= read -r line; do printf '\\033[2m$ %s\\033[0m\\
 printf '\\033[2mended with %s\\033[0m\\n' "$?"
 exec "\${SHELL:-/bin/sh}" -l`;
 
-/** Runs a shell block of a reply, in a terminal beside the chat. Nothing runs before the press. */
-export function RunInTerminal({
-  text,
-  theme,
-  workspaceId,
-  compact,
-}: {
-  text: string;
+interface Props {
   theme: Theme;
   workspaceId: string;
   compact: boolean;
-}) {
+}
+
+/** Runs a shell block of a reply. */
+export function RunInTerminal({ text, ...props }: Props & { text: string }) {
+  const shell = shellIn(text);
+  if (!shell) return null;
+  return (
+    <View style={{ paddingTop: 6 }}>
+      <RunButton {...shell} {...props} />
+    </View>
+  );
+}
+
+/** Runs commands in a terminal beside the chat. Nothing runs before the press. */
+export function RunButton({
+  language,
+  script,
+  label = "Run in a terminal",
+  strong = false,
+  theme,
+  workspaceId,
+  compact,
+}: Props & { language: string; script: string; label?: string; strong?: boolean }) {
   const paseo = usePaseo();
   const layout = useWorkspaceLayout(workspaceId);
   const toast = useToast();
   const [starting, setStarting] = useState(false);
-  const shell = shellIn(text);
-  if (!shell) return null;
   const run = async () => {
     setStarting(true);
     try {
-      const { language, script } = shell;
       const first = script.split("\n").find((line) => line.trim() && !line.startsWith("#")) ?? "";
       const name = first.trim().slice(0, 40);
       const terminal = await paseo.workspaces.ref(workspaceId).terminals.create({
@@ -61,11 +73,12 @@ export function RunInTerminal({
     }
   };
   return (
-    <View style={{ flexDirection: "row", paddingTop: 6 }}>
+    <View style={{ flexDirection: "row" }}>
       <Button
         icon="SquareTerminal"
-        label="Run in a terminal"
+        label={label}
         theme={theme}
+        strong={strong}
         tall={compact}
         off={starting}
         onPress={() => void run()}

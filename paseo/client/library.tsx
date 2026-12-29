@@ -8,7 +8,6 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { FINAL_TOOL, finalInput } from "../shared/final.ts";
 import { readItems } from "../shared/inbox.ts";
 import { Heading } from "./heading.tsx";
 import { accentInk, type Press, thin, type } from "./look.ts";
@@ -42,15 +41,7 @@ export function Library({
       const { entries } = await paseo.agents
         .ref(agentId)
         .timeline.refetch({ direction: "tail", limit: 400 });
-      return entries.flatMap(({ item }) => {
-        if (item.type === "assistant_message") return [item.text];
-        if (item.type !== "tool_call" || !item.name.endsWith(FINAL_TOOL)) return [];
-        if (item.status !== "completed" || item.detail.type !== "unknown") return [];
-        const { data } = finalInput.safeParse(item.detail.input);
-        if (!data) return [];
-        const { lead = "", result = "", missing = [] } = data;
-        return [[lead, result, ...missing].join("\n\n")];
-      });
+      return entries.flatMap(({ item }) => (item.type === "assistant_message" ? [item.text] : []));
     },
   });
   const messages = readItems({ "uraeda.inbox": inbox }).map((item) =>

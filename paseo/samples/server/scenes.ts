@@ -6,23 +6,6 @@ type Option = {
   recommended?: string;
 };
 
-/** What the final reply's tool takes. A plugin's folder ends here, so its own type is out of reach. */
-export interface Final {
-  headline: string;
-  lead: string;
-  questions: {
-    question: string;
-    why?: string;
-    holds: string;
-    options: Pick<Option, "answer" | "effect" | "recommended">[];
-  }[];
-  pictures: { path: string; title: string }[];
-  measures: { name: string; before: number; after: number; unit: string }[];
-  result: string;
-  changes: { where: string; before: string; after: string }[];
-  missing: string[];
-}
-
 /** Made-up sessions, one per state the views show. No name or text is a real session's. */
 export interface Scene {
   /** Its folder in `projects/`. */
@@ -47,8 +30,6 @@ export interface Scene {
     why: string;
     instead: string[];
   }[];
-  /** The last call of the turn, as the tool takes it. The sandbox stores it as the plugin does. */
-  final?: Final;
   commands?: string[];
   end: "running" | "completed" | "failed" | "permission";
   /** The open pull request of its branch, or a merged one, as the sandbox's `gh` answers it. */
@@ -366,69 +347,58 @@ const TOLD = {
   ],
 };
 
-const WIDGET: Final = {
-  headline: "The widget shows whole names, and opens twice as fast.",
-  lead: "Pull request 53 is ready. Two questions decide what goes in it.",
-  questions: [
-    {
-      question: "What should a name do that is longer than two lines?",
-      holds: "For the widget only",
-      options: [
-        {
-          answer: "Cut it with …",
-          effect: "“Call the plumber about the kitchen t…” takes two lines, and three tasks fit.",
-          recommended: "4 of your 212 names are that long.",
-        },
-        {
-          answer: "Show all of it",
-          effect: "The same name takes three lines, and there is room for one task less.",
-        },
-      ],
-    },
-    {
-      question: "Should the app take the new font too?",
-      why: "The widget now has the font of the phone. The app still has its own.",
-      holds: "For every list, on every device",
-      options: [
-        {
-          answer: "Widget only",
-          effect: "The app stays as you know it.",
-          recommended: "Nobody asked for the app.",
-        },
-        {
-          answer: "Both",
-          effect: "The lists of the app get about one task less on a screen.",
-        },
-        {
-          answer: "Neither",
-          effect: "The widget goes back to the app's font, and names are cut again.",
-        },
-      ],
-    },
-  ],
-  pictures: [
-    { path: "tries/widget-before.png", title: "Before" },
-    { path: "tries/widget-now.png", title: "Now" },
-  ],
-  measures: [
-    { name: "The widget opens", before: 412, after: 188, unit: "ms" },
-    { name: "Its size in the app", before: 1.9, after: 2.1, unit: "MB" },
-  ],
-  result: `- **The names were never too long.** The row had a fixed height, set for a font that the phone no longer has.
+const WIDGET = `# The widget shows whole names, and opens twice as fast
+Pull request 53 is ready. Two questions decide what goes in it.
+
+:::ask Which size should the widget have when you add it?
+- Small | “Call the plumber about the kitchen tap” takes two lines, beside your weather. | tries/widget-now.png
+- Wide | Each name stays on one line, and the widget takes the whole row. | tries/widget-wide.png
+Pick: Small, because yours is small today.
+:::
+
+:::ask Should the app take the new font too?
+The widget now has the font of the phone. The app still has its own.
+- Widget only | The app stays as you know it.
+- Both | The lists of the app get about one task less on a screen.
+- Neither | The widget goes back to the app's font, and names are cut again.
+Pick: Widget only, since nobody asked for the app.
+:::
+
+:::show
+tries/widget-before.png | Before
+tries/widget-now.png | Now
+:::
+
+:::run Show its last changes
+git log --oneline -3
+:::
+
+:::measure
+The widget opens | 412 ms | 188 ms
+Its size in the app | 1.9 MB | 2.1 MB
+Names cut, of 212 | 12–18 | 4
+:::
+
+:::chart How long it takes to open, by the tasks that it reads
+212 tasks, as before | 412 ms
+50 tasks | 246 ms
+10 tasks | 197 ms
+3 tasks, now | **188 ms**
+:::
+
+- **The names were never too long.** The row had a fixed height, set for a font that the phone no longer has.
 - **It opens faster because it reads less.** It loaded all 212 tasks to show three.
-- A task that you tick in the widget leaves it after a second, and not at once: the phone redraws no sooner.`,
-  changes: [
-    {
-      where: "specs/decisions/widget.md",
-      before: "A row of the widget is one line high, and a longer name is cut.",
-      after: "A row of the widget is one or two lines high, and a name is cut after the second.",
-    },
-  ],
-  missing: [
-    "Not tried on an Android tablet: I have none here, and its widget is twice as wide.",
-    "Names in Arabic are cut on the wrong side. It was so before.",
-  ],
-};
+- A task that you tick in the widget leaves it after a second, and not at once: the phone redraws no sooner.
+
+:::changed specs/decisions/widget.md
+-A row of the widget is one line high, and a longer name is cut.
++A row of the widget is one or two lines high, and a name is cut after the second.
+:::
+
+:::missing
+- Not tried on an Android tablet: I have none here, and its widget is twice as wide.
+- Names in Arabic are cut on the wrong side. It was so before.
+:::`;
 
 export const SCENES: Scene[] = [
   {
@@ -439,14 +409,14 @@ export const SCENES: Scene[] = [
     reads: ["tries/widget-before.png", "tries/widget-now.png", "tries/widget-wide.png"],
     decisions: [
       {
-        hoursAgo: 0,
+        // Said in the turn, which can start a moment after this.
+        hoursAgo: -0.0003,
         decision: "Read three tasks for the widget, not the whole list.",
         why: "It is what made it slow, and the widget never shows more.",
         instead: ["Keep the list in memory"],
       },
     ],
-    replies: [WIDGET.headline],
-    final: WIDGET,
+    replies: [WIDGET],
     commands: ["cargo nextest run -p widget"],
     end: "completed",
     progress: { kind: "fix", title: "Widget cuts long names", now: "Two lines, twice as fast" },

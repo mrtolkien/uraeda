@@ -1,0 +1,32 @@
+{
+  "blocks": [
+    {
+      "faults": [
+        "The line “Pick: whichever is less work for you” names none of the answers of “Where do the drafts go?”: begin it with the words of one."
+      ],
+      "line": 1,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": null,
+              "then": "Your phone does not have them",
+              "words": "On this Mac"
+            },
+            {
+              "shown": null,
+              "then": "They follow you to each device",
+              "words": "With the account"
+            }
+          ],
+          "fact": "Pick: whichever is less work for you",
+          "pick": null,
+          "question": "Where do the drafts go?",
+          "why": ""
+        }
+      }
+    }
+  ],
+  "headline": "Two ways to keep the drafts"
+}

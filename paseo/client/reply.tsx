@@ -24,6 +24,7 @@ import {
   versionOf,
   writtenFor,
 } from "../shared/comment.ts";
+import { partOf, type Part as Read } from "../shared/reply.ts";
 import { blocks, isTable, mermaidIn, plainLines } from "./blocks.ts";
 import { Bubble } from "./bubble.tsx";
 import {
@@ -37,11 +38,13 @@ import {
 import { atChat, InView, keyOf, nounOf, type Place, place, useComments } from "./comments.ts";
 import { Button, commentKeys, Growing, hideKeyboard, IconButton } from "./controls.tsx";
 import { Diagram } from "./diagram.tsx";
+import { Drawn } from "./drawn.tsx";
 import { openField } from "./fields.ts";
 import { flush } from "./kept.ts";
 import { accentInk, cardColor, size, steady, type Theme, thin, type } from "./look.ts";
 import { canPeek, Peek } from "./peek.tsx";
 import { SentAfter } from "./sent.tsx";
+import type { Asked } from "./pick.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
 import { Smooth } from "./smooth.tsx";
 import { Table, Wide } from "./table.tsx";
@@ -101,7 +104,8 @@ export function Paragraphs({
   compact,
   wide = false,
 }: ParagraphsProps) {
-  const parts = useMemo(() => blocks(text), [text]);
+  const { parts, many } = useMemo(() => readIn(text, ready), [ready, text]);
+  const own = useMemo(() => (ready ? nameOf(id, text) : ""), [id, ready, text]);
   const name = useMemo(() => (ready ? versionOf(id, text) : ""), [id, ready, text]);
   // Each part of a long reply gets its button when it ends: the scroll goes on meanwhile.
   const reply = useDeferredValue(name);
@@ -115,6 +119,10 @@ export function Paragraphs({
           text={part.text}
           gap={part.gap}
           block={index}
+          drawn={part.drawn}
+          own={own}
+          place={part.place}
+          many={many}
           reply={reply}
           agentId={agentId}
           workspaceId={workspaceId}
@@ -126,6 +134,19 @@ export function Paragraphs({
       ))}
     </View>
   );
+}
+
+/** The beginning of a line that opens or closes a block, while it is written. */
+const HALF = /(^|\n) {0,3}:{1,3}$/;
+
+/** The parts of a message, each with what is drawn in its place, and how many questions it asks. */
+function readIn(text: string, isWhole: boolean) {
+  let many = 0;
+  const parts = blocks(isWhole ? text : text.replace(HALF, "$1"), isWhole).map((one) => {
+    const drawn = partOf(one.text);
+    return { ...one, drawn, place: drawn?.is === "ask" ? many++ : 0 };
+  });
+  return { parts, many };
 }
 
 /** Where a part is on screen, for the pointer and the keys that choose it, and for its comments. */
@@ -237,9 +258,13 @@ function Written({
   );
 }
 
-interface PartProps extends Place {
+interface PartProps extends Place, Partial<Omit<Asked, "reply">> {
   text: string;
   gap: number;
+  /** What the text is drawn as, when it is a block. */
+  drawn?: Read | null;
+  /** What the plugin calls the message of a block. */
+  own?: string;
   workspaceId: string;
   theme: Theme;
   compact: boolean;
@@ -379,7 +404,7 @@ function useField(props: PartProps, body: RefObject<View | null>) {
  * selected in it. While a reply grows, only the parts that change are drawn again.
  */
 const Part = memo(function Part(props: PartProps) {
-  const { text, gap, agentId, reply, workspaceId, theme, compact, kept } = props;
+  const { text, gap, reply, workspaceId, theme, compact, kept } = props;
   const ready = reply !== "";
   const { colors } = theme;
   const [over, setOver] = useState(false);
@@ -420,15 +445,7 @@ const Part = memo(function Part(props: PartProps) {
           ) : (
             <>
               <Behind color={tint} bar={bar} />
-              <Written
-                text={text}
-                agentId={agentId}
-                workspaceId={workspaceId}
-                theme={theme}
-                compact={compact}
-                ready={ready}
-                press={() => choosePart(key)}
-              />
+              <Inside {...props} press={() => choosePart(key)} />
             </>
           )}
           {choice && !field && !(whole && compact) ? (
@@ -443,7 +460,7 @@ const Part = memo(function Part(props: PartProps) {
           ) : null}
         </View>
       </Wide>
-      {ready && !props.face ? (
+      {ready && !props.face && !props.drawn ? (
         <RunInTerminal text={text} theme={theme} workspaceId={workspaceId} compact={compact} />
       ) : null}
       <Smooth>
@@ -476,6 +493,19 @@ const Part = memo(function Part(props: PartProps) {
     </View>
   );
 });
+
+/** What a part of a reply has in it: its words, or what is drawn from its block. */
+function Inside({ press, ...props }: PartProps & { press(): void }) {
+  const { text, drawn, own = "", place: at = 0, many = 0, reply } = props;
+  const { agentId, workspaceId, theme, compact } = props;
+  const shared = { agentId, workspaceId, theme, compact };
+  if (!drawn) return <Written text={text} ready={reply !== ""} press={press} {...shared} />;
+  return (
+    <Own press={press}>
+      <Drawn part={drawn} asked={{ reply: own, place: at, many }} version={reply} {...shared} />
+    </Own>
+  );
+}
 
 /** A block of the plugin's own, on screen. In a phone's app, a press on it chooses it, as on words. */
 function Own({ children, press }: { children: ReactNode; press(): void }) {

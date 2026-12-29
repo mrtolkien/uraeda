@@ -6,9 +6,9 @@ import { DecidedPill, DecisionRow } from "./client/decisions.tsx";
 import { DiagramPanel, diagramParams } from "./client/diagram.tsx";
 import { DraftPlace, DraftWords } from "./client/draft-items.tsx";
 import { FirstTab } from "./client/first-tab.tsx";
-import { AnyReply, FinalRow, LooseReply } from "./client/final.tsx";
 import { addMentions } from "./client/mentions.tsx";
 import { InboxPill, MessageCard, QuestionCard, StillWaits } from "./client/messages.tsx";
+import { LastReply } from "./client/last-reply.tsx";
 import { ANY_NUMBER, NUMBERS } from "./client/numbers.ts";
 import { OpenAtReply } from "./client/open-at-reply.tsx";
 import { Overview, ProgressPill } from "./client/overview.tsx";
@@ -33,7 +33,6 @@ import { hideChips } from "./client/web-dock.ts";
 import { keepDrafts, keepsDrafts } from "./client/web-drafts.ts";
 import { outsideFiles } from "./client/web-editor.ts";
 import { comments, readMessage, SENT, sentSchema } from "./shared/comment.ts";
-import { FINAL_TOOL, finalInput } from "./shared/final.ts";
 import { hello } from "./shared/hello.ts";
 import {
   ASK_TOOL,
@@ -86,9 +85,7 @@ export default function contribute(client: PluginClientContext) {
   const dim = placeLights(HEAD_LINE, DRESSED);
 
   drawTimeline(client);
-  drawFinal(client);
   drawPictures(client);
-  client.addChatFooterItem({ id: "loose-reply", Component: LooseReply });
   client.addChatFooterItem({ id: "turn-pictures", Component: TurnPictures });
   client.addChatFooterItem({ id: "still-waits", Component: StillWaits });
   client.addChatFooterItem({ id: "open-at-reply", Component: OpenAtReply });
@@ -202,7 +199,7 @@ function drawTimeline(client: PluginClientContext) {
     kind: "reply",
     version: 1,
     schema: replySchema,
-    Component: AnyReply,
+    Component: LastReply,
   });
 
   client.addTimelineTransformer({
@@ -279,27 +276,6 @@ function drawTimeline(client: PluginClientContext) {
     version: 1,
     schema: askInput,
     Component: QuestionCard,
-  });
-}
-
-/** A reply that the agent gave with its tool: the last words of the turn draw it. */
-function drawFinal(client: PluginClientContext) {
-  client.addTimelineTransformer({
-    id: "final-call",
-    query: { itemType: "tool_call" },
-    transform({ item }) {
-      if (!item.name.endsWith(FINAL_TOOL) || item.detail.type !== "unknown") return undefined;
-      const { data } = finalInput.safeParse(item.detail.input);
-      // One that the tool refused is given again.
-      if (!data || item.status !== "completed") return { items: [] };
-      return { items: [{ type: "plugin", kind: "final", version: 1, data }] };
-    },
-  });
-  client.addTimelineRenderer({
-    kind: "final",
-    version: 1,
-    schema: finalInput,
-    Component: FinalRow,
   });
 }
 

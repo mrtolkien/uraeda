@@ -1,0 +1,208 @@
+{
+  "blocks": [
+    {
+      "faults": [],
+      "line": 3,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": {
+                "path": "shots/name.png",
+                "state": null,
+                "title": "The name"
+              },
+              "then": "A long name is cut at two days",
+              "words": "The name"
+            },
+            {
+              "shown": {
+                "path": "shots/letters.png",
+                "state": null,
+                "title": "Two letters"
+              },
+              "then": "It always fits, and two boats can read the same",
+              "words": "Two letters"
+            }
+          ],
+          "fact": "Two boats can share the same two letters.",
+          "pick": 0,
+          "question": "What should a short stay say?",
+          "why": "because a cut name still says which boat it is"
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 10,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": null,
+              "then": "Everybody has it in five minutes",
+              "words": "Yes"
+            },
+            {
+              "shown": null,
+              "then": "It stays on the branch `week-view`",
+              "words": "No"
+            }
+          ],
+          "fact": "",
+          "pick": 1,
+          "question": "Shall I put it on the site now?",
+          "why": "The harbour master did not see it yet"
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 16,
+      "part": {
+        "is": "show",
+        "of": [
+          {
+            "path": "shots/week.png",
+            "state": null,
+            "title": "The week view, 390 wide, iPhone"
+          },
+          {
+            "path": "ui/week/Week.story.tsx",
+            "state": "Seven",
+            "title": "The week view, to try"
+          }
+        ]
+      }
+    },
+    {
+      "faults": [],
+      "line": 21,
+      "part": {
+        "is": "run",
+        "of": {
+          "command": "harbour open --week | tail -3",
+          "says": "Open the week view"
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 25,
+      "part": {
+        "is": "measure",
+        "of": [
+          {
+            "after": {
+              "number": 90.0,
+              "said": "90 ms",
+              "unit": "ms"
+            },
+            "before": {
+              "number": 480.0,
+              "said": "480 ms",
+              "unit": "ms"
+            },
+            "name": "First open"
+          },
+          {
+            "after": {
+              "number": 1.0,
+              "said": "1",
+              "unit": ""
+            },
+            "before": {
+              "number": 1.0,
+              "said": "1",
+              "unit": ""
+            },
+            "name": "Weeks on screen"
+          }
+        ]
+      }
+    },
+    {
+      "faults": [],
+      "line": 30,
+      "part": {
+        "is": "chart",
+        "of": {
+          "rows": [
+            {
+              "marked": false,
+              "name": "10 boats",
+              "values": [
+                {
+                  "number": 18.0,
+                  "said": "18 ms",
+                  "unit": "ms"
+                }
+              ]
+            },
+            {
+              "marked": false,
+              "name": "50",
+              "values": [
+                {
+                  "number": 41.0,
+                  "said": "41 ms",
+                  "unit": "ms"
+                }
+              ]
+            },
+            {
+              "marked": false,
+              "name": "100",
+              "values": [
+                {
+                  "number": 88.0,
+                  "said": "88 ms",
+                  "unit": "ms"
+                }
+              ]
+            },
+            {
+              "marked": true,
+              "name": "100, now",
+              "values": [
+                {
+                  "number": 9.0,
+                  "said": "9 ms",
+                  "unit": "ms"
+                }
+              ]
+            }
+          ],
+          "series": [],
+          "title": "Time to draw a week",
+          "unit": "ms"
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 39,
+      "part": {
+        "is": "changed",
+        "of": {
+          "after": "A boat leaves before noon.",
+          "before": "A boat leaves before 11:00.",
+          "place": "Rule 4 of the harbour"
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 44,
+      "part": {
+        "is": "missing",
+        "of": [
+          "A stay that begins in one year and ends in the next was not tried."
+        ]
+      }
+    }
+  ],
+  "headline": "The week view shows all seven days on the phone"
+}

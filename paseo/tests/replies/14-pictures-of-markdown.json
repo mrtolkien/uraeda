@@ -1,0 +1,57 @@
+{
+  "blocks": [
+    {
+      "faults": [],
+      "line": 1,
+      "part": {
+        "is": "show",
+        "of": [
+          {
+            "path": "shots/before.png",
+            "state": null,
+            "title": "Before"
+          },
+          {
+            "path": "shots/after.png",
+            "state": null,
+            "title": "After, dark"
+          }
+        ]
+      }
+    },
+    {
+      "faults": [],
+      "line": 6,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": {
+                "path": "shots/round.png",
+                "state": null,
+                "title": "Round"
+              },
+              "then": "As now",
+              "words": "Round"
+            },
+            {
+              "shown": {
+                "path": "shots/square.png",
+                "state": null,
+                "title": "Square"
+              },
+              "then": "Corners of four points",
+              "words": "Square"
+            }
+          ],
+          "fact": "",
+          "pick": null,
+          "question": "Which look?",
+          "why": ""
+        }
+      }
+    }
+  ],
+  "headline": "Pictures"
+}

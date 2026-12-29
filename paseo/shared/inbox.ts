@@ -56,11 +56,6 @@ export const askInput = z.object({
       "All that deciding needs, in Markdown, for a user who comes back after days: what exists, what you found and tried, and one concrete example with real names and values. A comparison gets a table, and a flow or a structure gets a Mermaid diagram.",
     ),
   options: z.array(optionSchema).min(2).max(5),
-  holds: z
-    .string()
-    .max(60)
-    .optional()
-    .describe("How far the answer reaches: “For this feature only”, “For every project”"),
 });
 
 export const closeInput = z.object({
@@ -90,15 +85,33 @@ export const decisionInput = z.object({
 });
 
 const base = { id: z.string(), at: z.string() };
+/** What is stored has no limits: a question of a reply is text, which no tool checked. */
+const storedQuestion = z.object({
+  question: z.string(),
+  why: z.string(),
+  context: z.string(),
+  options: z.array(
+    z.object({
+      answer: z.string(),
+      effect: z.string(),
+      pros: z.array(z.string()),
+      cons: z.array(z.string()),
+      /** On the one that the agent would pick: why, or nothing when it did not say. */
+      recommended: z.string().optional(),
+      /** What it looks like, by its path. */
+      picture: z.string().optional(),
+    }),
+  ),
+});
 const itemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("message"), ...base, ...messageInput.shape }),
   z.object({
     kind: z.literal("question"),
     ...base,
-    ...askInput.shape,
+    ...storedQuestion.shape,
     closed: z.boolean().optional(),
-    /** The final reply that it came with, which shows it: see `final.ts`. */
-    reply: z.string().optional(),
+    /** It was asked again in the same words: the newer one waits in its place. */
+    again: z.boolean().optional(),
   }),
 ]);
 export type Item = z.output<typeof itemSchema>;
@@ -201,7 +214,14 @@ export function kept(list: readonly Item[], waiting: ReadonlySet<string>): Item[
 export const DECISIONS = "uraeda.decisions";
 
 const { replaces: _, ...said } = decisionInput.shape;
-const decisions = listOf(z.object({ ...base, ...said }));
+const decisions = listOf(
+  z.object({
+    ...base,
+    ...said,
+    /** The reply that its turn ended with, which shows it. */
+    reply: z.string().optional(),
+  }),
+);
 export type Decision = z.output<typeof decisions>[number];
 export const readDecisions = (metadata: Metadata): Decision[] =>
   decisions.safeParse(metadata[DECISIONS]).data ?? [];
