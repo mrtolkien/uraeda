@@ -1,8 +1,8 @@
+import { unmarked } from "../shared/answers.ts";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { unmarked } from "./blocks.ts";
 import { MONO, type Press, size, thin } from "./look.ts";
 import { Leaves } from "./slide.tsx";
 

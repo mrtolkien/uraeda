@@ -500,18 +500,30 @@ function Inside({ press, ...props }: PartProps & { press(): void }) {
   const { agentId, workspaceId, theme, compact } = props;
   const shared = { agentId, workspaceId, theme, compact };
   if (!drawn) return <Written text={text} ready={reply !== ""} press={press} {...shared} />;
+  // One with controls of its own leaves each of them to a screen reader.
+  const hasOwn = drawn.is === "ask" || drawn.is === "show" || drawn.is === "run";
   return (
-    <Own press={press}>
+    <Own {...(reply ? { press } : {})} whole={!hasOwn}>
       <Drawn part={drawn} asked={{ reply: own, place: at, many }} version={reply} {...shared} />
     </Own>
   );
 }
 
 /** A block of the plugin's own, on screen. In a phone's app, a press on it chooses it, as on words. */
-function Own({ children, press }: { children: ReactNode; press(): void }) {
+function Own({
+  children,
+  press,
+  whole = true,
+}: {
+  children: ReactNode;
+  /** Nothing takes a comment while it is still written. */
+  press?(): void;
+  /** Whether a screen reader reads it as one. */
+  whole?: boolean;
+}) {
   if (followsPage) return children;
   return (
-    <Pressable accessibilityHint="Shows the comment button" onPress={press}>
+    <Pressable accessible={whole} accessibilityHint="Shows the comment button" onPress={press}>
       {children}
     </Pressable>
   );

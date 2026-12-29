@@ -218,7 +218,7 @@ test("a session is said to ask for a permission until the answer, and never afte
   await run("agent.permission.after", { agent, requestId: "2" });
   assert.equal(asks(), false);
   await run("agent.permission.before", { agent, request: { id: "3" } });
-  await run("agent.turn.after", { agent });
+  await run("agent.turn.after", { agent, outcome: { kind: "completed" } });
   assert.equal(asks(), false);
 });
 

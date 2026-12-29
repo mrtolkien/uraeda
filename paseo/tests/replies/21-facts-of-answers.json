@@ -1,0 +1,33 @@
+{
+  "headline": "It needs a store",
+  "blocks": [
+    {
+      "line": 2,
+      "part": {
+        "is": "ask",
+        "of": {
+          "question": "Where do the drafts live?",
+          "fact": "Nothing is stored yet.",
+          "answers": [
+            {
+              "words": "SQLite",
+              "then": "one file | no server to run, but one writer | $0 a month",
+              "shown": null
+            },
+            {
+              "words": "Postgres",
+              "then": "many writers | $12 a month This is for the drafts only.",
+              "shown": {
+                "path": "shots/postgres.png",
+                "state": null,
+                "title": "Postgres"
+              }
+            }
+          ],
+          "pick": 0,
+          "why": "because one person writes."
+        }
+      }
+    }
+  ]
+}

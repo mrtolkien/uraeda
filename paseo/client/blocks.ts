@@ -1,4 +1,4 @@
-import { endOf } from "../shared/reply.ts";
+import { endOf, fenceAfter } from "../shared/reply.ts";
 
 export interface Block {
   text: string;
@@ -22,7 +22,7 @@ export function blocks(text: string, isWhole = true): Block[] {
   const all = text.split("\n");
   const out: Block[] = [];
   let lines: string[] = [];
-  let fence = false;
+  let fence = "";
   let loose = true;
   const push = (next: boolean) => {
     const block = lines.join("\n");
@@ -49,8 +49,8 @@ export function blocks(text: string, isWhole = true): Block[] {
       continue;
     }
     at += 1;
-    if (FENCE.test(line)) fence = !fence;
-    else if (!fence && line.trim() === "") {
+    fence = fenceAfter(line, fence);
+    if (!fence && line.trim() === "") {
       push(true);
       continue;
     } else if (!fence && ITEM.test(line) && lines.length) push(false);
@@ -107,9 +107,6 @@ export function shortColumns(longest: readonly number[], room: number): number[]
   return short.sort((a, b) => a - b);
 }
 
-/** An agent's short line, where Markdown is not drawn. */
-export const unmarked = (line: string) => line.replace(/`|\*\*/g, "");
-
 const ROW = /^\s*\|(.*)\|\s*$/;
 /** The cells of a table's row, apart from each other where no line stands between them. */
 const cellsApart = (line: string) =>
@@ -119,9 +116,12 @@ const cellsApart = (line: string) =>
     .filter(Boolean)
     .join(" · ") ?? line;
 
+/** The first line of a block with no words on it. */
+const NAMED = /^\s*:::\s*[a-z]*\s*$/i;
 /** The first words of a passage, without its marks, to name it in one line. */
 export function plain(passage: string): string {
-  const first = passage.split("\n").find((line) => line.trim() && !FENCE.test(line)) ?? "";
+  const first =
+    passage.split("\n").find((line) => line.trim() && !FENCE.test(line) && !NAMED.test(line)) ?? "";
   return cellsApart(first)
     .replace(/^\s*(?::::\s*[a-z]*|(?:#+|>|\d+[.)]|[-*+])\s)\s*/i, "")
     .replace(/!?\[([^\]]+)\]\([^)]*\)/g, "$1")

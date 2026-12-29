@@ -5,10 +5,8 @@ import { Pressable, Text, View } from "react-native";
 import { answerTo, isInBox, keptComments } from "../shared/comment.ts";
 import { askedId, questionOf } from "../shared/asked.ts";
 import type { Question } from "../shared/inbox.ts";
-import { IS_PICTURE } from "../shared/pictures.ts";
 import type { Ask } from "../shared/reply.ts";
-import { draftOf, inOneLine, textOf, wordsBeside } from "./answers.ts";
-import { unmarked } from "./blocks.ts";
+import { draftOf, inOneLine, textOf, wordsBeside, unmarked } from "../shared/answers.ts";
 import { ownIn } from "./chips.tsx";
 import { sendWith } from "./choice.ts";
 import { Button } from "./controls.tsx";
@@ -16,6 +14,7 @@ import { useFound } from "./find-card.ts";
 import { type Entry, useAnswer, useInbox } from "./inbox.ts";
 import { accentInk, dotColor, type Theme, thin, type, wellColor } from "./look.ts";
 import { Marks } from "./marks.tsx";
+import { isDrawn, Opens } from "./opens.tsx";
 import { Ring } from "./ring.tsx";
 import { Picture, useGallery } from "./shots.tsx";
 import { useKept } from "./use-kept.ts";
@@ -27,6 +26,7 @@ interface Props {
   theme: Theme;
   compact: boolean;
 }
+type InChat = Props & { workspaceId: string };
 
 /** The answers that are in the message box, and what sends them all with it. */
 export function useSendAnswers(agentId: string) {
@@ -97,7 +97,7 @@ export interface Asked {
  * answer in the message box, a press on another takes its place, and a second press takes it out
  * again. Until its turn is over, nothing waits for an answer, and its buttons are off.
  */
-export function AskIn({ ask, asked, ...props }: Props & { ask: Ask; asked: Asked }) {
+export function AskIn({ ask, asked, ...props }: InChat & { ask: Ask; asked: Asked }) {
   const { agentId, theme, compact } = props;
   const { reply, place, many } = asked;
   const id = askedId(reply, place);
@@ -152,7 +152,7 @@ export function AskIn({ ask, asked, ...props }: Props & { ask: Ask; asked: Asked
         {isOver ? (
           <Over entry={entry!} theme={theme} />
         ) : (
-          <Answers {...{ item, entry }} {...props} />
+          <Answers {...{ ask, item, entry }} version={reply && id} {...props} />
         )}
         <Ring light={ring} theme={theme} />
       </View>
@@ -163,8 +163,20 @@ export function AskIn({ ask, asked, ...props }: Props & { ask: Ask; asked: Asked
 
 const NONE = { option: null, words: "" };
 
-function Answers({ item, entry, ...props }: Props & { item: Question; entry: Entry | undefined }) {
-  const { agentId, theme, compact } = props;
+function Answers({
+  ask,
+  item,
+  entry,
+  version,
+  ...props
+}: InChat & {
+  ask: Ask;
+  item: Question;
+  entry: Entry | undefined;
+  /** Of its pictures. It is empty while the message is still written. */
+  version: string;
+}) {
+  const { agentId, theme, compact, workspaceId } = props;
   const { place, takeOut } = useAnswer(agentId, item);
   const placed = entry?.placed ?? null;
   const { option, words } = placed === null ? NONE : draftOf(item.options, placed);
@@ -177,10 +189,9 @@ function Answers({ item, entry, ...props }: Props & { item: Question; entry: Ent
     if (text) place(text);
     else takeOut();
   };
-  const shown = item.options.flatMap(({ picture, answer }) =>
-    picture && IS_PICTURE.test(picture) ? [{ path: picture, title: unmarked(answer) }] : [],
-  );
-  const { open, gallery } = useGallery({ pictures: shown, version: item.id, ...props });
+  const files = ask.answers.map(({ shown }) => shown && { ...shown, title: unmarked(shown.title) });
+  const pictures = files.flatMap((one) => (one && isDrawn(one.path) ? [one] : []));
+  const { open, gallery } = useGallery({ pictures, version, ...props });
   return (
     <>
       <View
@@ -188,7 +199,8 @@ function Answers({ item, entry, ...props }: Props & { item: Question; entry: Ent
         style={compact ? { gap: 8 } : { flexDirection: "row", flexWrap: "wrap", gap: 8 }}
       >
         {item.options.map((one, index) => {
-          const at = shown.findIndex(({ path }) => path === one.picture);
+          const file = files[index];
+          const at = pictures.findIndex((picture) => picture === file);
           return (
             <Choice
               key={`${index} ${one.answer}`}
@@ -199,10 +211,12 @@ function Answers({ item, entry, ...props }: Props & { item: Question; entry: Ent
               compact={compact}
               press={() => pick(index)}
             >
-              {at < 0 ? null : (
+              {!file ? null : at < 0 ? (
+                <Opens one={file} {...{ workspaceId, theme, compact }} />
+              ) : (
                 <Picture
-                  shot={shown[at]!}
-                  version={item.id}
+                  shot={file}
+                  version={version}
                   room={compact ? 200 : 240}
                   press={() => open(at)}
                   {...props}

@@ -19,7 +19,7 @@ import type { z } from "zod";
 import type { askInput, messageInput } from "../shared/inbox.ts";
 import { isAskedSince } from "../shared/asked.ts";
 import { readTurn } from "../shared/turn.ts";
-import { inOneLine } from "./answers.ts";
+import { inOneLine } from "../shared/answers.ts";
 import { plain } from "./blocks.ts";
 import { useBreath } from "./breath.ts";
 import { Button, IconButton } from "./controls.tsx";

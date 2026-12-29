@@ -1,5 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { endsOf } from "../shared/asked.ts";
+import { type End, endsOf } from "../shared/asked.ts";
 import { readProgress } from "../shared/progress.ts";
 import {
   lastReply,
@@ -13,16 +13,27 @@ import {
 import { sessionOf } from "./session.ts";
 import { changeTurn, endTurn, type Paseo } from "./store.ts";
 
-/** The rows of the last turns, or null when they cannot be read. */
-const rowsOf = (paseo: Paseo, agentId: string, turns: number) =>
+/** Enough to reach the end of a turn that the next one overtook. */
+const LAST = 40;
+
+/** The last rows, from the start of the turn that the first is of, or null when they cannot be read. */
+const rowsOf = (paseo: Paseo, agentId: string, limit: number) =>
   paseo.agents
     .ref(agentId)
-    .timeline.refetch({ direction: "tail", limit: turns, wholeTurns: true })
+    .timeline.refetch({ direction: "tail", limit, wholeTurns: true })
     .then(
       ({ entries }) => entries,
       () => null,
     );
 type Rows = Awaited<ReturnType<typeof rowsOf>>;
+
+/** How this turn ended. Paseo says of each row which turn it is of, but not for every agent. */
+function endsIn(rows: NonNullable<Rows>, turnId: string | null | undefined, isCut: boolean): End[] {
+  const own = turnId ? rows.filter((row) => row.turnId === turnId) : [];
+  const ends = own.length ? endsOf(own).slice(-1) : endsOf(rows).slice(-2);
+  const last = ends.length - 1;
+  return ends.map((end, at) => (isCut && at === last ? { ...end, isCut } : end));
+}
 
 async function workOf(paseo: Paseo, agentId: string, rows: Rows | undefined): Promise<Work> {
   const { metadata, running } = await sessionOf(paseo, agentId);
@@ -41,14 +52,16 @@ export function recordTurns(server: PluginServerContext) {
     const from = new Date().toISOString();
     await changeTurn(paseo, agent.id, (last) => withStart(last, from));
   });
-  server.addHook("agent.turn.after", async ({ agent }, { paseo }) => {
+  server.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
     if (agent.background) return;
     const at = new Date().toISOString();
-    // A message that waited can start the next turn meanwhile: this one is then the last but one.
-    const [rows, two] = await Promise.all([1, 2].map((turns) => rowsOf(paseo, agent.id, turns)));
+    // A message that waited can start the next turn meanwhile, and that one is then the last.
+    const [rows, more] = await Promise.all(
+      [1, LAST].map((limit) => rowsOf(paseo, agent.id, limit)),
+    );
     const work = await workOf(paseo, agent.id, rows);
     const reply = lastReply(rows ?? []);
-    const ends = endsOf(two ?? []);
+    const ends = endsIn(more ?? [], turnId, outcome.kind !== "completed");
     await endTurn(paseo, agent.id, ends, (last) => withEnd(last, at, work, reply));
   });
   server.addHook("agent.permission.before", async ({ agent, request }, { paseo }) => {

@@ -255,14 +255,14 @@ where it stands:
 | `changed` | the words that changed in a text, with what is gone struck through                         |
 | `missing` | what is not there or not tested                                                            |
 
-```md
+```text
 # The widget shows whole names
 
 :::ask Should the app take the new font too?
-
 - Widget only | The app stays as you know it.
-- Both | The lists of the app get one task less on a screen. Pick: Widget only, because nobody asked
-  for the app. :::
+- Both | The lists of the app get one task less on a screen.
+Pick: Widget only, because nobody asked for the app.
+:::
 ```
 
 Its first line says where it stands, and under it stands what the agent chose for you. You can

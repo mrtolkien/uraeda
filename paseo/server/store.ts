@@ -1,6 +1,6 @@
 import type { AgentToolContext } from "@getpaseo/plugin/server";
 import { actOf, type Name } from "../shared/acts.ts";
-import { type End, withEnds } from "../shared/asked.ts";
+import { type End, toNow, withEnds } from "../shared/asked.ts";
 import { keptComments, withPlaced } from "../shared/comment.ts";
 import { readFeature } from "../shared/feature.ts";
 import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow.ts";
@@ -128,7 +128,7 @@ export const changeKept = (paseo: Paseo, agentId: string, name: Name, args: read
     const ref = paseo.agents.ref(agentId);
     const { metadata } = await sessionOf(paseo, agentId);
     const { key, rule } = actOf(name);
-    const value = rule(key.read(metadata), ...args);
+    const value = rule(key.read(metadata), ...toNow(metadata, name, args));
     await ref.setMetadata({ [key.name]: (key.tidy?.(value, metadata) ?? value) as never });
   });
 

@@ -75,6 +75,7 @@ export function RunButton({
   return (
     <View style={{ flexDirection: "row" }}>
       <Button
+        wraps
         icon="SquareTerminal"
         label={label}
         theme={theme}

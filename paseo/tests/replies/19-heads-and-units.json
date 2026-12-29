@@ -1,0 +1,128 @@
+{
+  "headline": "Opening is faster",
+  "blocks": [
+    {
+      "line": 2,
+      "part": {
+        "is": "words",
+        "of": "| Cancelling | no | yes |\n| --- | --- | --- |\n| Open | 480 ms | 90 ms |"
+      }
+    },
+    {
+      "line": 7,
+      "part": {
+        "is": "words",
+        "of": "| Metric | Before (ms) | Now (ms) |\n| --- | --- | --- |\n| Open | 480 | 90 |"
+      }
+    },
+    {
+      "line": 12,
+      "part": {
+        "is": "measure",
+        "of": [
+          {
+            "name": "Downloads",
+            "before": {
+              "said": "980",
+              "number": 980,
+              "unit": ""
+            },
+            "after": {
+              "said": "1.2k",
+              "number": 1.2,
+              "unit": "k"
+            }
+          },
+          {
+            "name": "Errors",
+            "before": {
+              "said": "0",
+              "number": 0,
+              "unit": ""
+            },
+            "after": {
+              "said": "12 ms",
+              "number": 12,
+              "unit": "ms"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "line": 18,
+      "part": {
+        "is": "words",
+        "of": "**Downloads**\n\n| May | 980 |\n| --- | --- |\n| June | 1.2k |"
+      }
+    },
+    {
+      "line": 23,
+      "part": {
+        "is": "chart",
+        "of": {
+          "title": "Opening",
+          "unit": "",
+          "series": [
+            "Time in ms"
+          ],
+          "rows": [
+            {
+              "name": "10",
+              "values": [
+                {
+                  "said": "18",
+                  "number": 18,
+                  "unit": ""
+                }
+              ],
+              "marked": false
+            },
+            {
+              "name": "100",
+              "values": [
+                {
+                  "said": "88",
+                  "number": 88,
+                  "unit": ""
+                }
+              ],
+              "marked": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "line": 29,
+      "part": {
+        "is": "chart",
+        "of": {
+          "title": "Crashes",
+          "unit": "",
+          "series": [],
+          "rows": [
+            {
+              "name": "Old",
+              "values": [
+                null
+              ],
+              "marked": false
+            },
+            {
+              "name": "New",
+              "values": [
+                {
+                  "said": "3",
+                  "number": 3,
+                  "unit": ""
+                }
+              ],
+              "marked": false
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

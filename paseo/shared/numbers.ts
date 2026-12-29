@@ -35,9 +35,13 @@ export function valueOf(text: string): Value {
   return { said, number: Number(number.replaceAll(",", "")), unit };
 }
 
+/** What a number counts is known, or nothing says that it is something else. “980” is no “1.2k”. */
+const unitsOf = (values: readonly Value[]) =>
+  new Set(values.filter(({ number, unit }) => unit || number !== 0).map(({ unit }) => unit));
+
 /** Both numbers, when they can be compared. */
 function bothOf({ before, after }: Measure): { before: number; after: number } | null {
-  const isAlike = before.unit === after.unit || !before.unit || !after.unit;
+  const isAlike = unitsOf([before, after]).size < 2;
   if (!isAlike || before.number === null || after.number === null) return null;
   return { before: before.number, after: after.number };
 }
@@ -68,11 +72,13 @@ export function changeOf(measure: Measure): string | null {
 /** The rows of a block, as fields. A table when one is no `name | before | after`, or null without any. */
 export function measuresIn(rows: readonly string[][]): Measure[] | string | null {
   const [head = [], ...rest] = rows;
-  // “Name | Before | After” over them is what they are anyway.
-  const isHead = rest.length > 0 && head.slice(1).every((one) => !/\d/.test(one));
+  // “Name | Before | After” over them is what they are anyway. Another head says more: see the table.
+  const said = head.slice(1).map((one) => bare(one).toLowerCase());
+  const isHead = rest.length > 0 && /^before \| (?:after|now)$/.test(said.join(" | "));
   const own = isHead ? rest : rows;
   if (!own.length) return null;
-  if (own.some((row) => row.length !== 3)) return tableOf("", rows);
+  const isOther = !isHead && rest.length > 0 && said.every((one) => !/\d/.test(one));
+  if (isOther || own.some((row) => row.length !== 3)) return tableOf("", rows);
   return own.map(([name = "", before = "", after = ""]) => ({
     name: bare(name),
     before: valueOf(bare(before)),
@@ -100,7 +106,9 @@ export function chartIn(title: string, all: readonly string[][]): Chart | string
   };
   const [head = [], ...rest] = all;
   const hasHead =
-    rest.length > 0 && head.slice(1).every((one) => (read(one)?.number ?? null) === null);
+    rest.length > 0 &&
+    head.slice(1).some(read) &&
+    head.slice(1).every((one) => (read(one)?.number ?? null) === null);
   const rows = hasHead ? rest : all;
   const wide = Math.max(...rows.map((row) => row.length));
   const table = () => tableOf(title, all);
@@ -111,7 +119,7 @@ export function chartIn(title: string, all: readonly string[][]): Chart | string
     marked: row.some((one) => bare(one) !== one),
   }));
   const values = drawn.flatMap((row) => row.values).filter((one) => one !== null);
-  const units = new Set(values.map(({ unit }) => unit).filter(Boolean));
+  const units = unitsOf(values);
   if (values.some(({ number }) => number === null) || units.size > 1) return table();
   return {
     title: bare(title),

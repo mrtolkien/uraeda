@@ -42,7 +42,7 @@ async function ended(timeline: object[], metadata: Record<string, unknown> = {})
   });
   const { server, run } = fakeServer(fake.paseo);
   recordTurns(server);
-  const end = () => run("agent.turn.after", { agent: { id: "a" } });
+  const end = () => run("agent.turn.after", { agent: { id: "a" }, outcome: { kind: "completed" } });
   await end();
   return { now: () => fake.metadata("a"), end };
 }

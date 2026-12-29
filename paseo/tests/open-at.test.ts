@@ -89,7 +89,7 @@ test("the end of a turn notes its reply, and the next turn forgets it", async ()
   recordTurns(server);
   const agent = { id: "a", background: false };
   await run("agent.turn.before", { agent });
-  await run("agent.turn.after", { agent });
+  await run("agent.turn.after", { agent, outcome: { kind: "completed" } });
   assert.equal(readTurn(metadata("a"))?.reply, "reply-1");
   await run("agent.turn.before", { agent });
   assert.equal(readTurn(metadata("a"))?.reply, undefined);

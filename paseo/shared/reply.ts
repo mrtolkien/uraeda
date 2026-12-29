@@ -1,3 +1,4 @@
+import { IS_PICTURE } from "./pictures.ts";
 import { bare, type Chart, chartIn, type Measure, measuresIn } from "./numbers.ts";
 
 /**
@@ -7,9 +8,10 @@ import { bare, type Chart, chartIn, type Measure, measuresIn } from "./numbers.t
  */
 export type Part =
   | { is: "ask"; of: Ask }
-  | { is: "show"; of: Shown[] }
+  /** `says` is there when words stand over what is shown, or over the numbers. */
+  | { is: "show"; of: Shown[]; says?: string }
   | { is: "run"; of: { says: string; command: string } }
-  | { is: "measure"; of: Measure[] }
+  | { is: "measure"; of: Measure[]; says?: string }
   | { is: "chart"; of: Chart }
   | { is: "changed"; of: Changed }
   | { is: "missing"; of: string[] }
@@ -50,16 +52,41 @@ const opens = (line: string) => {
 };
 const closes = (line: string) => line.trim() === ":::";
 
+const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
+/**
+ * The marks of the code block that is open after `line`, or nothing outside of one. Only the same
+ * marks close it, at least as many and alone on their line, so an example can have a fence in it.
+ */
+export function fenceAfter(line: string, open: string): string {
+  const [, marks = "", rest = ""] = FENCE.exec(line) ?? [];
+  if (open) return marks.startsWith(open) && !rest.trim() ? "" : open;
+  // “```one line```” is code among words.
+  return marks.startsWith("`") && rest.includes("`") ? "" : marks;
+}
+
+/** The line that closes the code block that opens at `at`, or null when none opens or closes. */
+function fenceEnd(lines: readonly string[], at: number): number | null {
+  const open = fenceAfter(lines[at] ?? "", "");
+  if (!open) return null;
+  const end = lines.findIndex((line, place) => place > at && !fenceAfter(line, open));
+  return end < 0 ? null : end;
+}
+
 /**
  * Where the block that opens on line `at` ends, or null when none opens there. One that nothing
- * closes ends before the first empty line or the next block. `isWhole` is false for a text that is
- * still written: its last block then has all that follows.
+ * closes ends before the first empty line or the next block. What stands in a code block closes
+ * nothing. `isWhole` is false for a text that is still written: its last block has all that follows.
  */
 export function endOf(lines: readonly string[], at: number, isWhole = true): number | null {
   if (!opens(lines[at] ?? "")) return null;
   const find = (is: (line: string) => boolean) => {
-    const found = lines.findIndex((line, place) => place > at && is(line));
-    return found < 0 ? lines.length : found;
+    for (let place = at + 1; place < lines.length; place++) {
+      if (is(lines[place]!)) return place;
+      const code = fenceEnd(lines, place);
+      if (code !== null) place = code;
+      else if (!isWhole && fenceAfter(lines[place]!, "")) break;
+    }
+    return lines.length;
   };
   const end = find((line) => closes(line) || opens(line) !== null);
   if (end < lines.length && closes(lines[end]!)) return end + 1;
@@ -95,7 +122,7 @@ function pictureIn(text: string) {
   const [, before = "", words = "", path = "", after = ""] =
     /^([\s\S]*?)!\[([\s\S]*?)\]\(([^)]*)\)([\s\S]*)$/.exec(text) ?? [];
   if (!path) return null;
-  const around = `${before.trim()} ${after.trim()}`.trim();
+  const around = `${before.trim()} ${after.trim()}`.trim().replace(/^[,;:.] */, "");
   return { words: words.trim(), path: path.trim(), around };
 }
 
@@ -111,16 +138,35 @@ function shownAt(place: string, title: string): Shown {
   return {
     path: hasState ? plain.slice(0, at) : plain,
     state: (hasState && plain.slice(at + 1)) || null,
-    title: (title || drawn?.words || "").trim(),
+    title: [title || drawn?.words, drawn?.around].filter(Boolean).join(", ").trim(),
   };
 }
+
+const PICTURES = /!\[[^\]]*\]\([^)]*\)/g;
+/** Several pictures of Markdown on one line are one each. What stands beside one is said of it. */
+function eachIn(line: string): string[] {
+  const places = [...line.matchAll(PICTURES)].map(({ index }) => index);
+  if (places.length < 2) return [line];
+  return places.map((from, at) => line.slice(at ? from : 0, places[at + 1]));
+}
+
+/** A path, and not a fact that has a dot in it. */
+const FILE = /^`?\S*\/\S*\.[a-z]\w*(?:#\S*)?`?$/i;
+const isShown = (text: string) =>
+  pictureIn(text) !== null ||
+  IS_PICTURE.test(text.replace(/`$/, "")) ||
+  text.includes(STORY) ||
+  FILE.test(text);
 
 function showIn(words: string, body: readonly string[]): Shown[] {
   const read = (line: string) => {
     const [path = "", title = ""] = fields(item(line) ?? line);
     return shownAt(path, title);
   };
-  const all = body.filter((line) => line.trim()).map(read);
+  const all = body
+    .filter((line) => line.trim())
+    .flatMap(eachIn)
+    .map(read);
   const shown = all.filter(({ path }) => path);
   // `:::show path | title`, with nothing under it.
   return shown.length || !words ? shown : [read(words)];
@@ -162,7 +208,11 @@ function picked(words: string, answers: readonly Answer[]) {
 }
 
 function answerIn(line: string): Answer {
-  let [words = "", then = "", place = ""] = fields(line);
+  let [words = "", ...rest] = fields(line);
+  // What is no file is a fact, wherever it stands.
+  const at = rest.findIndex((one, index) => index > 0 && isShown(one));
+  let place = rest[at] ?? "";
+  let then = rest.filter((one, index) => one && index !== at).join(" | ");
   // A picture in what happens then, or in the words, is the picture of the answer too.
   const taken = (text: string) => {
     const drawn = place ? null : pictureIn(text);
@@ -181,15 +231,22 @@ function askIn(words: string, body: readonly string[]): Ask {
   let question = words;
   let pick: string | null = null;
   const [facts, lines]: [string[], string[]] = [[], []];
+  let goesOn = false;
   for (const line of body) {
     const chosen = PICK.exec(line)?.[1];
     const answer = item(line);
     if (chosen !== undefined) pick = chosen.trim();
     else if (pick !== null) pick = `${pick} ${line.trim()}`.trim();
-    else if (answer !== null) lines.push(answer);
-    else if (!question) question = line.trim();
-    else if (lines.length && line.trim()) lines[lines.length - 1] += ` ${line.trim()}`;
-    else facts.push(line);
+    else if (answer !== null) {
+      lines.push(answer);
+      goesOn = !isShown(fields(answer).slice(1).at(-1) ?? "");
+    } else if (!question) question = line.trim();
+    else if (goesOn && line.trim()) lines[lines.length - 1] += ` ${line.trim()}`;
+    else {
+      // What stands apart from the answers is about all of them.
+      goesOn = false;
+      facts.push(line);
+    }
   }
   const answers = lines.map(answerIn);
   const found = pick === null ? null : picked(pick, answers);
@@ -204,12 +261,21 @@ function askIn(words: string, body: readonly string[]): Ask {
   };
 }
 
-const isFence = (line: string) => line.trimStart().startsWith("```");
+/** Without the marks of code around all of it. Others are a part of the text. */
+function unfenced(body: readonly string[]): readonly string[] {
+  if (!fenceAfter(body.find((line) => line.trim()) ?? "", "")) return body;
+  let open = "";
+  return body.filter((line) => {
+    const last = open;
+    open = fenceAfter(line, last);
+    return open === last;
+  });
+}
 
 /** The command, without a fence around it. A copy of a terminal begins with `$ `: what its commands printed is left out. */
 function commandIn(body: readonly string[]): string {
-  let lines = body.filter((line) => !isFence(line)).map((line) => line.trimEnd());
-  const first = lines.find(Boolean) ?? "";
+  let lines = unfenced(body).map((line) => line.trimEnd());
+  const first = lines.find((line) => line && !line.startsWith("#")) ?? "";
   if (/^\s*\$ /.test(first)) {
     let goesOn = false;
     lines = lines.flatMap((line) => {
@@ -230,7 +296,7 @@ const rowsIn = (body: readonly string[]) =>
     .map(fields);
 
 function changedIn(place: string, body: readonly string[]): Changed | null {
-  const lines = body.filter((line) => !isFence(line));
+  const lines = unfenced(body);
   if (!lines.every((line) => /^(?:[-+ ]|$)/.test(line))) return null;
   // An empty line is one of both, as one with a space.
   const of = (mark: string) =>
@@ -267,6 +333,7 @@ export function partOf(text: string): Part | null {
   const isClosed = lines.length > 1 && closes(lines.at(-1)!);
   const body = lines.slice(1, isClosed ? -1 : undefined);
   const { name, words } = head;
+  const over = words ? { says: words } : {};
   const plain = (of = [words, ...body].join("\n").trim()): Part => ({ is: "words", of });
   if (name === "ask") {
     const of = askIn(words, body);
@@ -274,7 +341,9 @@ export function partOf(text: string): Part | null {
   }
   if (name === "show") {
     const of = showIn(words, body);
-    return of.length ? { is: "show", of } : plain();
+    // Words with nothing under them are what is shown.
+    const own = body.some((line) => line.trim()) ? over : {};
+    return of.length ? { is: "show", of, ...own } : plain();
   }
   if (name === "run") {
     const command = commandIn(body);
@@ -282,7 +351,8 @@ export function partOf(text: string): Part | null {
   }
   if (name === "measure") {
     const of = measuresIn(rowsIn(body));
-    return of && typeof of !== "string" ? { is: "measure", of } : plain(of ?? undefined);
+    if (of && typeof of !== "string") return { is: "measure", of, ...over };
+    return plain(of ? [words, of].filter(Boolean).join("\n\n") : undefined);
   }
   if (name === "chart") {
     const of = chartIn(words, rowsIn(body));
@@ -303,9 +373,9 @@ export function partOf(text: string): Part | null {
 export function partsIn(text: string): { line: number; part: Part }[] {
   const lines = text.split("\n");
   const out: { line: number; part: Part }[] = [];
-  let [at, fence] = [0, false];
+  let [at, fence] = [0, ""];
   while (at < lines.length) {
-    if (/^\s*(?:```|~~~)/.test(lines[at]!)) fence = !fence;
+    fence = fenceAfter(lines[at]!, fence);
     const end = fence ? null : endOf(lines, at);
     const part = end === null ? null : partOf(lines.slice(at, end).join("\n"));
     if (part) out.push({ line: at, part });

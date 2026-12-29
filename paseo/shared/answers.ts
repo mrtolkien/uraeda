@@ -1,5 +1,7 @@
-import type { Draft, Question } from "../shared/inbox.ts";
-import { unmarked } from "./blocks.ts";
+import type { Draft, Question } from "./inbox.ts";
+
+/** An agent's short line, where Markdown is not drawn. */
+export const unmarked = (line: string) => line.replace(/`|\*\*/g, "");
 
 export const NOTHING: Draft = { option: null, words: "" };
 

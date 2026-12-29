@@ -373,7 +373,7 @@ tries/widget-now.png | Now
 git log --oneline -3
 :::
 
-:::measure
+:::measure On an iPhone 12, cold start
 The widget opens | 412 ms | 188 ms
 Its size in the app | 1.9 MB | 2.1 MB
 Names cut, of 212 | 12–18 | 4

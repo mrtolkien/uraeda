@@ -6,11 +6,11 @@ says what each session needs, and an overview of where a feature stands.
 
 ## How it works
 
-Each agent gets six tools, with a few lines on when to use them. With them it says what the session
+Each agent gets five tools, with a few lines on when to use them. With them it says what the session
 is for and where it stands, sends a message, asks a question without stopping its turn, closes one,
-records a choice that it made for you, and gives its last reply. They write only what these views
-show, and run without a permission prompt. The plugin also records the subagents of a session, and
-draws the replies in place of Paseo's own.
+and records a choice that it made for you. It is also told how to write its last reply, so that the
+chat can draw it. They write only what these views show, and run without a permission prompt. The
+plugin also records the subagents of a session, and draws the replies in place of Paseo's own.
 
 ## Setup
 
@@ -90,8 +90,8 @@ an overview is what Paseo already knows about the workspace: Paseo asks GitHub f
 `gh`, and the plugin makes no request of its own.
 
 It writes one folder in the system's temporary folder, which only your account can open: the command
-for scripts, and what they said. The permission to run its six tools is saved with each session that
-starts while it is installed.
+for scripts, and what they said. The permission to run its five tools is saved with each session
+that starts while it is installed.
 
 ## Limits
 

@@ -59,8 +59,7 @@ What they could not have predicted, in plain Markdown.
 - When an answer could be taken for a rule, the line under the question says how far it reaches: “For the widget only”, “For every project”.
 - When a question is about something that can be seen, each answer has its picture, so that they compare looks and not words.
 - A measure is one number before and one after. A chart is for three numbers or more. Changed words are texts that people read, such as a rule, and never code.
-- A short answer has no form: write it. An answer that a program reads, or whose form the user gave, has that form alone.
-- The choices that you recorded with \`record_decision\` stand under your reply by themselves. Do not write them again.`;
+- A short answer has no form: write it. An answer that a program reads, or whose form the user gave, has that form alone.`;
 
 export const replyInstructions = (given: readonly string[]): string[] =>
   given.some((one) => one.trimStart().startsWith(HEADING)) ? [] : [`${HEADING}\n\n${TEXT}`];

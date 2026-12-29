@@ -1,6 +1,6 @@
-import { useWorkspaceLayout } from "@getpaseo/plugin/client";
-import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
-import { Pressable, Text, View } from "react-native";
+import { Markdown } from "@getpaseo/plugin/client/ui";
+import type { ReactNode } from "react";
+import { Text, View } from "react-native";
 import {
   barsOf,
   changeOf,
@@ -9,14 +9,14 @@ import {
   tableOf,
   type Value,
 } from "../shared/numbers.ts";
-import { IS_PICTURE } from "../shared/pictures.ts";
 import type { Part, Shown } from "../shared/reply.ts";
+import { unmarked } from "../shared/answers.ts";
 import { blocks, isTable } from "./blocks.ts";
 import { Diff } from "./diff.tsx";
 import { Heading } from "./heading.tsx";
-import { accentInk, MONO, type Press, type Theme, thin, type } from "./look.ts";
+import { accentInk, MONO, type Theme, thin, type } from "./look.ts";
 import { Marks } from "./marks.tsx";
-import { isAddress } from "./named.ts";
+import { isDrawn, Opens } from "./opens.tsx";
 import { type Asked, AskIn } from "./pick.tsx";
 import { Shots } from "./shots.tsx";
 import { Table } from "./table.tsx";
@@ -44,13 +44,44 @@ export function Drawn({
 }) {
   const { theme, compact } = props;
   if (part.is === "ask") return <AskIn ask={part.of} asked={asked} {...props} />;
-  if (part.is === "show") return <Show all={part.of} version={version} {...props} />;
+  if (part.is === "show")
+    return (
+      <Under says={part.says} theme={theme}>
+        <Show all={part.of} version={version} {...props} />
+      </Under>
+    );
   if (part.is === "run") return <Run {...part.of} off={!version} {...props} />;
-  if (part.is === "measure") return <Measures all={part.of} theme={theme} />;
+  if (part.is === "measure")
+    return (
+      <Under says={part.says} theme={theme}>
+        <Measures all={part.of} theme={theme} />
+      </Under>
+    );
   if (part.is === "chart") return <Bars chart={part.of} theme={theme} compact={compact} />;
   if (part.is === "changed") return <Diff change={part.of} theme={theme} />;
   if (part.is === "missing") return <Missing all={part.of} theme={theme} />;
   return <Words text={part.of} theme={theme} />;
+}
+
+/** The words that the agent wrote over a block, such as what the numbers were measured on. */
+function Under({
+  says,
+  theme,
+  children,
+}: {
+  says: string | undefined;
+  theme: Theme;
+  children: ReactNode;
+}) {
+  if (!says) return children;
+  return (
+    <View style={{ gap: 10 }}>
+      <Text selectable style={type(theme).quiet}>
+        <Marks text={says} theme={theme} />
+      </Text>
+      {children}
+    </View>
+  );
 }
 
 /** What cannot be drawn is there as it was written. */
@@ -67,8 +98,7 @@ function Words({ text, theme }: { text: string; theme: Theme }) {
 }
 
 function Show({ all, version, ...props }: Props & { all: readonly Shown[]; version: string }) {
-  const isPicture = ({ path }: Shown) => IS_PICTURE.test(path) && !isAddress(path);
-  const pictures = all.filter(isPicture);
+  const pictures = all.filter(({ path }) => isDrawn(path));
   const { workspaceId, theme, compact, agentId } = props;
   return (
     <View style={{ gap: 12 }}>
@@ -76,58 +106,11 @@ function Show({ all, version, ...props }: Props & { all: readonly Shown[]; versi
         <Shots pictures={pictures} version={version} {...{ agentId, theme, compact }} />
       ) : null}
       {all
-        .filter((one) => !isPicture(one))
-        .map((one, index) =>
-          isAddress(one.path) ? (
-            <Markdown key={index}>{`[${one.title || one.path}](${one.path})`}</Markdown>
-          ) : (
-            <Opens key={index} one={one} {...{ workspaceId, theme, compact }} />
-          ),
-        )}
+        .filter(({ path }) => !isDrawn(path))
+        .map((one, index) => (
+          <Opens key={index} one={one} {...{ workspaceId, theme, compact }} />
+        ))}
     </View>
-  );
-}
-
-/** A file that this app cannot draw, such as a live story: a press opens it beside the chat. */
-function Opens({
-  one: { path, state, title },
-  workspaceId,
-  theme,
-  compact,
-}: Omit<Props, "agentId"> & { one: Shown }) {
-  const layout = useWorkspaceLayout(workspaceId);
-  const look = type(theme);
-  const name = path.split(/[\\/]/).at(-1) ?? path;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${title || name}`}
-      onPress={() =>
-        void layout.open(
-          { panelId: "paseo/file", params: { path } },
-          { placement: { type: "beside" } },
-        )
-      }
-      style={({ hovered }: Press) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        minHeight: compact ? 48 : 40,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 9,
-        borderWidth: 1,
-        borderColor: hovered ? accentInk(theme) : theme.colors.border,
-      })}
-    >
-      <Icon name="FileText" size={15} color={accentInk(theme)} />
-      <View style={{ flex: 1 }}>
-        {title ? <Text style={look.h3}>{title}</Text> : null}
-        <Text numberOfLines={1} style={look.fact}>
-          {state ? `${name} · ${state}` : name}
-        </Text>
-      </View>
-    </Pressable>
   );
 }
 
@@ -150,7 +133,7 @@ function Run({
           strong
           language="bash"
           script={command}
-          {...(says ? { label: says } : {})}
+          {...(says ? { label: unmarked(says) } : {})}
           {...{ workspaceId, theme, compact }}
         />
       )}
@@ -230,6 +213,7 @@ function Bars({ chart, theme, compact }: { chart: Chart; theme: Theme; compact: 
           <Marks text={title} theme={theme} />
         </Text>
       ) : null}
+      {isTold && series[0] ? <Text style={type(theme).fact}>{unmarked(series[0])}</Text> : null}
       {isTold ? (
         <View style={{ gap: 7 }}>
           {rows.map((row, index) => (

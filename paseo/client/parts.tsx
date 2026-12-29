@@ -1,9 +1,9 @@
+import { unmarked } from "../shared/answers.ts";
 import type { PluginAgentPanelProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Part } from "../shared/progress.ts";
-import { unmarked } from "./blocks.ts";
 import { lasted } from "./kinds.ts";
 import { failedInk, dotColor, inkColor, type Press, size, thin, type Theme, type } from "./look.ts";
 import { openAddress } from "./links.ts";

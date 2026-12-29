@@ -1,10 +1,9 @@
 import { useComposers } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, type RefObject, useContext, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Question as Asked } from "../shared/inbox.ts";
-import { draftOf, letter, nextToAnswer, NOTHING, textOf } from "./answers.ts";
-import { unmarked } from "./blocks.ts";
+import { draftOf, letter, nextToAnswer, NOTHING, textOf, unmarked } from "../shared/answers.ts";
 import { sendWith } from "./choice.ts";
 import { atChat, InView } from "./comments.ts";
 import { Button, commentKeys, Growing, hideKeyboard } from "./controls.tsx";
@@ -26,6 +25,8 @@ import {
   wellColor,
 } from "./look.ts";
 import { Marks } from "./marks.tsx";
+import { isAddress } from "./named.ts";
+import { isDrawn } from "./opens.tsx";
 import { useSendAnswers } from "./pick.tsx";
 import { Note, Paragraphs } from "./reply.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
@@ -267,7 +268,13 @@ function Asking({ theme, answer, open, ...props }: Answering & { open(): void })
             theme={theme}
             press={() => choose(index)}
           >
-            {option.picture ? (
+            {option.picture && !isDrawn(option.picture) ? (
+              <Markdown>
+                {isAddress(option.picture)
+                  ? `[${option.picture}](${option.picture})`
+                  : `\`${option.picture}\``}
+              </Markdown>
+            ) : option.picture ? (
               <Look
                 shot={{ path: option.picture, title: unmarked(option.answer) }}
                 version={entry?.item.id ?? ""}

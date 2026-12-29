@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { draftOf, inOneLine, nextToAnswer, textOf, wordsBeside } from "../client/answers.ts";
+import { draftOf, inOneLine, nextToAnswer, textOf, wordsBeside } from "../shared/answers.ts";
 
 const options = [
   { answer: "Keep `logs` for a **year**" },

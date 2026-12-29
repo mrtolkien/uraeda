@@ -1,0 +1,38 @@
+{
+  "headline": null,
+  "blocks": [
+    {
+      "line": 2,
+      "part": {
+        "is": "ask",
+        "of": {
+          "question": "Ship it?",
+          "fact": "",
+          "answers": [
+            {
+              "words": "Now",
+              "then": "Today.",
+              "shown": null
+            },
+            {
+              "words": "Later",
+              "then": "On Monday.",
+              "shown": null
+            }
+          ],
+          "pick": null,
+          "why": ""
+        }
+      }
+    },
+    {
+      "line": 15,
+      "part": {
+        "is": "missing",
+        "of": [
+          "Said after the example"
+        ]
+      }
+    }
+  ]
+}
