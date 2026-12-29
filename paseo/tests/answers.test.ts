@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { draftOf, inOneLine, nextToAnswer, textOf } from "../client/answers.ts";
+import { draftOf, inOneLine, nextToAnswer, textOf, wordsBeside } from "../client/answers.ts";
 
 const options = [
   { answer: "Keep `logs` for a **year**" },
@@ -34,4 +34,10 @@ test("the next question is the first one below with no answer, then one above", 
     ["b", "d", "a"],
   );
   assert.equal(nextToAnswer(list.slice(0, 1), "a"), null);
+});
+
+test("another answer takes the place of a line that was changed by hand, and keeps other words", () => {
+  const options = [{ answer: "Ship today" }, { answer: "Wait" }];
+  assert.equal(wordsBeside(options, "A. Ship today, but tomorrow"), "");
+  assert.equal(wordsBeside(options, "Not on a Friday"), "Not on a Friday");
 });

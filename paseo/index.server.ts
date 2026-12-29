@@ -1,7 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { answerActs } from "./server/acts.ts";
 import { allowOwnTools } from "./server/allow.ts";
-import { guardArchive } from "./server/archive.ts";
+import { guardArchive, PARENT } from "./server/archive.ts";
 import { markFeatures } from "./server/feature.ts";
 import { answerFiles } from "./server/files.ts";
 import { FINAL_INSTRUCTIONS, finalTool } from "./server/final.ts";
@@ -64,8 +64,10 @@ export default function contribute(server: PluginServerContext) {
       scripts.command,
       appendSystemPrompt ? localNotes(request.cwd) : [],
     ]);
+    // An agent reads the last words of one that it started: a headline alone would tell it nothing.
+    const isChild = Boolean(request.labels[PARENT]);
     const own = [
-      FINAL_INSTRUCTIONS,
+      ...(isChild ? [] : [FINAL_INSTRUCTIONS]),
       PROGRESS_INSTRUCTIONS,
       INBOX_INSTRUCTIONS,
       DECISION_INSTRUCTIONS,
@@ -78,7 +80,7 @@ export default function contribute(server: PluginServerContext) {
             env: { ...request.env, ...(command ? { [COMMAND]: command } : {}) },
             tools: [
               ...request.tools,
-              finalTool,
+              ...(isChild ? [] : [finalTool]),
               progressTool,
               messageTool,
               askTool,

@@ -12,6 +12,7 @@ import {
   isIn,
   readReplies,
   REPLIES,
+  rowShows,
 } from "../shared/final.ts";
 import type { Question } from "../shared/inbox.ts";
 import { readTurn } from "../shared/turn.ts";
@@ -43,12 +44,24 @@ export function AnyReply(props: PluginTimelineItemProps<z.output<typeof replySch
   const { item, agentId, layout, timestamp } = props;
   const { text, phase, id } = item.data;
   const theme = steady(props.theme);
-  const found = finalOf(useReplies(agentId), text, {
-    at: new Date(timestamp).getTime(),
-    whole: phase === "complete",
-  });
-  if (!found) return <Reply {...props} />;
+  const replies = useReplies(agentId);
   const own = { agentId, theme, compact: layout.compact };
+  const at = new Date(timestamp).getTime();
+  const found = finalOf(replies, text, { at, whole: phase === "complete" });
+  if (!found) {
+    // The turn ended with other words than the headline: what the tool drew stands under them.
+    const under = replies.findLast(({ after }) => after === nameOf(id, text));
+    return (
+      <>
+        <Reply {...props} />
+        {under ? (
+          <View style={{ paddingTop: 16 }}>
+            <FinalCard final={under} {...own} />
+          </View>
+        ) : null}
+      </>
+    );
+  }
   return (
     <>
       <FinalCard final={found.final} {...own} />
@@ -58,10 +71,15 @@ export function AnyReply(props: PluginTimelineItemProps<z.output<typeof replySch
   );
 }
 
-/** Under the last reply when that one says other words: what the tool drew is never lost. */
+const useTurnStart = (agentId: string) =>
+  useAgent(agentId, ({ metadata }) => readTurn(metadata)?.from) ?? undefined;
+
+/** At the end of the chat when the last turn said nothing after the tool: what it drew is never lost. */
 export function LooseReply({ agentId, theme, layout }: PluginChatFooterItemProps) {
-  const from = useAgent(agentId, ({ metadata }) => readTurn(metadata)?.from) ?? undefined;
-  const final = useReplies(agentId).findLast(({ loose, at }) => loose && isIn(from, at));
+  const from = useTurnStart(agentId);
+  const final = useReplies(agentId).findLast(
+    ({ loose, after, at }) => loose && !after && isIn(from, at),
+  );
   if (!final) return null;
   return (
     <View style={{ paddingTop: 16, paddingHorizontal: 8 }}>
@@ -70,7 +88,7 @@ export function LooseReply({ agentId, theme, layout }: PluginChatFooterItemProps
   );
 }
 
-/** Where the tool was called. Its reply shows it, but for one that is older than those that are kept. */
+/** Where the tool was called: see `rowShows`. */
 export function FinalRow({
   item,
   agentId,
@@ -80,7 +98,9 @@ export function FinalRow({
 }: PluginTimelineItemProps<z.output<typeof finalInput>>) {
   const { questions = [], ...said } = item.data;
   const { inbox } = useInbox(agentId);
-  if (useReplies(agentId).some(({ headline }) => headline === said.headline)) return null;
+  const from = useTurnStart(agentId);
+  const at = new Date(timestamp).getTime();
+  if (!rowShows(useReplies(agentId), said.headline, at, from)) return null;
   const own = questions.map(({ question }) => question);
   return (
     <FinalCard
@@ -117,7 +137,7 @@ function FinalCard({
         {lead ? <Paragraphs {...words} text={lead} /> : null}
       </View>
       {asked.length ? <NeedsYou entries={asked} {...props} /> : null}
-      {pictures?.length ? <Shots pictures={pictures} {...props} /> : null}
+      {pictures?.length ? <Shots pictures={pictures} version={final.at} {...props} /> : null}
       {measures?.length ? <Measures measures={measures} theme={theme} /> : null}
       {result ? <Paragraphs {...words} text={result} wide={!props.compact} /> : null}
       {changes?.length ? (

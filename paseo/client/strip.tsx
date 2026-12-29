@@ -25,11 +25,13 @@ export function Strip({
   names,
   listed,
   most = names.length,
+  inChat = false,
   ...props
 }: Props & {
   names: readonly string[];
   listed?: ReadonlyMap<string, ListedPicture>;
   most?: number;
+  inChat?: boolean;
 }) {
   const { theme, compact } = props;
   const chat = listed !== undefined;
@@ -102,6 +104,7 @@ export function Strip({
         read={read}
         marked={(name) => pinsIn(listed?.get(name)?.name ?? "")}
         useUri={useUri}
+        inChat={inChat}
       />
     </View>
   );

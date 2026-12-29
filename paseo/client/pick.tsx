@@ -2,10 +2,11 @@ import { useComposers } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { answerTo } from "../shared/comment.ts";
+import { answerTo, isInBox, keptComments } from "../shared/comment.ts";
 import type { Question } from "../shared/inbox.ts";
-import { draftOf, textOf } from "./answers.ts";
+import { draftOf, inOneLine, textOf, wordsBeside } from "./answers.ts";
 import { unmarked } from "./blocks.ts";
+import { ownIn } from "./chips.tsx";
 import { sendWith } from "./choice.ts";
 import { Button } from "./controls.tsx";
 import { useFound } from "./find-card.ts";
@@ -13,6 +14,7 @@ import { type Entry, useAnswer, useInbox } from "./inbox.ts";
 import { accentInk, dotColor, type Theme, thin, type, wellColor } from "./look.ts";
 import { Marks } from "./marks.tsx";
 import { Ring } from "./ring.tsx";
+import { useKept } from "./use-kept.ts";
 import { followsPage } from "./web.ts";
 import { pressSend } from "./web-dock.ts";
 
@@ -25,18 +27,18 @@ interface Props {
 /** The answers that are in the message box, and what sends them all with it. */
 export function useSendAnswers(agentId: string) {
   const { inbox } = useInbox(agentId);
+  const comments = useKept(agentId, keptComments);
   const [composer] = useComposers({ agentId });
   const ready = inbox.filter(({ waits, placed }) => waits && placed !== null);
   const send = () => {
-    if (!composer) return;
-    const there = new Set(composer.attachments.map(({ item }) => item.id));
-    const late = ready.map(({ item }) => answerTo(item as Question, "").id);
-    // An answer that was picked just now is not in the message box yet: the message waits for it.
-    const last = late.findLast((id) => !there.has(id));
-    if (last) sendWith(agentId, last);
+    const [first] = ready;
+    if (!composer || !first) return;
+    const goes = isInBox(ownIn(composer), comments);
+    // What was picked just now is not in the message box yet: the message waits for it.
+    if (!goes) sendWith(agentId, answerTo(first.item as Question, "").id);
     composer
       .focus()
-      .then(() => (last ? undefined : pressSend()))
+      .then(() => (goes ? pressSend() : undefined))
       .catch((error) => console.error("The answers were not sent", error));
   };
   return { many: ready.length, send };
@@ -50,7 +52,7 @@ export function SendAnswers({ agentId, theme, compact }: Props) {
   const { many, send } = useSendAnswers(agentId);
   const words = many
     ? `${many > 1 ? "Your answers wait" : "Your answer waits"} in the message box. Add words there if you like.`
-    : "A pick waits in the message box: nothing starts until you send.";
+    : "Press an answer: it waits in the message box until you send.";
   return (
     <View
       style={{
@@ -93,8 +95,15 @@ export function PickOne({
   const look = type(theme);
   const said = placed ?? answer;
   const { option, words } = said === null ? NONE : draftOf(item.options, said);
-  const pick = (index: number) =>
-    index === option && !words ? takeOut() : place(textOf(item.options, { option: index, words }));
+  // Words that were added in the message box stay with whatever is picked.
+  const pick = (index: number) => {
+    const text = textOf(item.options, {
+      option: index === option ? null : index,
+      words: wordsBeside(item.options, words),
+    });
+    if (text) place(text);
+    else takeOut();
+  };
   return (
     <View ref={card} style={{ gap: 8 }}>
       <View style={{ gap: 2 }}>
@@ -126,6 +135,12 @@ export function PickOne({
       ) : (
         <Over said={answer} theme={theme} />
       )}
+      {words && waits ? (
+        <Text style={look.quiet}>
+          <Text style={{ fontWeight: "600" }}>In your words: </Text>
+          {inOneLine(words)}
+        </Text>
+      ) : null}
       {item.holds && waits ? <Holds text={item.holds} theme={theme} /> : null}
       {/* It has no edge of its own: the ring stays off the words. */}
       <Ring light={ring} theme={theme} off={9} />

@@ -5,7 +5,7 @@ import { isSettled } from "../shared/settled.ts";
 import { type Stored, storedSessionsOf } from "./session.ts";
 
 /** Paseo's own mark on a session that another one started. It has no row in the sidebar. */
-const PARENT = "paseo.parent-agent-id";
+export const PARENT = "paseo.parent-agent-id";
 
 /** Longer words make the warning a page. */
 const LONGEST = 100;

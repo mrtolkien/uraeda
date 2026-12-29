@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Text, View } from "react-native";
 import { type FinalReply, wordsChanged } from "../shared/final.ts";
 import { dotColor, inkColor, type Theme, thin, type, wellColor } from "./look.ts";
@@ -17,6 +18,8 @@ export function Diff({
   theme: Theme;
 }) {
   const look = type(theme);
+  // Compared once: the card is drawn again at each press on an answer.
+  const pieces = useMemo(() => wordsChanged(before, after), [before, after]);
   return (
     <View
       style={{
@@ -40,7 +43,7 @@ export function Diff({
         {where}
       </Text>
       <Text selectable style={{ ...look.body, lineHeight: 23, padding: 12 }}>
-        {wordsChanged(before, after).flatMap(({ text, kind }, index, all) =>
+        {pieces.flatMap(({ text, kind }, index, all) =>
           kind === "same"
             ? [shortened(text)]
             : [

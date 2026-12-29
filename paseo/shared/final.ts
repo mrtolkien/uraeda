@@ -112,8 +112,12 @@ const replies = listOf(
     at: z.string(),
     /** When its turn started. */
     from: z.string().optional(),
-    /** The turn did not end with its headline, so no reply of the chat shows it. */
+    /** When its turn ended: none while it runs. */
+    to: z.string().optional(),
+    /** The turn did not end with its headline, so its last words do not become it. */
     loose: z.boolean().optional(),
+    /** Of a loose one: the reply of the chat that it stands under. None when nothing was said. */
+    after: z.string().optional(),
     ...shown,
   }),
 );
@@ -129,7 +133,7 @@ const KEPT = 12;
 export const withReply = (
   list: readonly FinalReply[],
   reply: FinalReply,
-  from: string,
+  from: string | undefined,
 ): FinalReply[] => [...list.filter(({ at }) => !isIn(from, at)), reply].slice(-KEPT);
 
 /** Whether it was given in the turn that started then. */
@@ -156,32 +160,94 @@ export function afterHeadline(headline: string, text: string, whole = true): str
   return !whole && !rest.length && wanted.startsWith(said) ? "" : null;
 }
 
-/** The reply that a text of the chat ends its turn with: two can have one headline, and time tells them apart. */
+/** What two clocks can be apart, and what is stored a moment after it happened. */
+const SLACK = 5000;
+
+/** Whether something of the chat came in the turn of a reply. */
+export const isDuring = ({ from, at, to }: FinalReply, time: number) =>
+  time >= Date.parse(from ?? at) - SLACK && (!to || time <= Date.parse(to) + SLACK);
+
+/**
+ * The reply that a text of the chat ends its turn with. The same words in another turn are not it,
+ * and one that is still written can only be that of the turn that runs.
+ */
 export function finalOf(
   list: readonly FinalReply[],
   text: string,
   { at, whole = true }: { at: number; whole?: boolean },
 ): { final: FinalReply; rest: string } | null {
-  let found: { final: FinalReply; rest: string; away: number } | null = null;
-  for (const final of list) {
-    const rest = afterHeadline(final.headline, text, whole);
-    const away = Math.abs(Date.parse(final.at) - at);
-    if (rest !== null && (!found || away <= found.away)) found = { final, rest, away };
-  }
-  return found && { final: found.final, rest: found.rest };
+  const final = list.findLast(
+    (one) =>
+      !one.loose &&
+      isDuring(one, at) &&
+      at >= Date.parse(one.at) - SLACK &&
+      afterHeadline(one.headline, text, whole || Boolean(one.to)) !== null,
+  );
+  return final ? { final, rest: afterHeadline(final.headline, text, whole) ?? "" } : null;
 }
 
-/** Says of the reply of a turn that ended whether the chat shows it. */
-export const withShown = (
+/** A turn that is over: when it was, and what it said last. */
+export interface Ended {
+  from: string | undefined;
+  to: string;
+  /** The last reply of the chat in it, by its name and its words. None when nothing was said. */
+  last: Said | null;
+  /** That of the turn before, when the end of that one was not noted. Missing when nobody knows. */
+  before?: Said | null;
+}
+export interface Said {
+  name: string;
+  text: string;
+}
+
+/** Whether a turn before this one ended without a note of it: a message that waited started this one. */
+export const isOvertaken = (list: readonly FinalReply[], from: string | undefined) =>
+  from !== undefined && list.some(({ at, to }) => !to && !isIn(from, at));
+
+const endedWith = (one: FinalReply, to: string, last: Said | null | undefined): FinalReply =>
+  last === undefined || (last && afterHeadline(one.headline, last.text) !== null)
+    ? { ...one, to }
+    : { ...one, to, loose: true, ...(last ? { after: last.name } : {}) };
+
+/** Says of the reply of a turn that ended where the chat shows it. */
+export const withEnded = (
   list: readonly FinalReply[],
+  { from, to, last, before }: Ended,
+): readonly FinalReply[] =>
+  list.some((one) => !one.to)
+    ? list.map((one) => {
+        if (one.to) return one;
+        return isIn(from, one.at) ? endedWith(one, to, last) : endedWith(one, from ?? to, before);
+      })
+    : list;
+
+/**
+ * What the row of the call shows. Its reply is drawn at the last words of its turn, or at the end of
+ * the chat, so the row is empty, but for one that is no longer kept, and one that no words show.
+ */
+export function rowShows(
+  list: readonly FinalReply[],
+  headline: string,
+  at: number,
+  /** When the last turn started. */
   from: string | undefined,
-  text: string,
-): FinalReply[] =>
-  list.map((one) =>
-    isIn(from, one.at) && afterHeadline(one.headline, text) === null
-      ? { ...one, loose: true }
-      : one,
-  );
+): boolean {
+  const kept = list.find((one) => isDuring(one, at));
+  if (!kept) return true;
+  // Another one of its turn took its place.
+  if (kept.headline !== headline) return false;
+  return Boolean(kept.loose && !kept.after && !isIn(from, kept.at));
+}
+
+/** The questions of a reply that takes the place of another: one that is asked again keeps its answer. */
+export function askedAgain(asked: readonly Question[], before: readonly Question[]): Question[] {
+  const said = ({ question, options }: Question) =>
+    JSON.stringify([question, options.map(({ answer }) => answer)]);
+  return asked.map((one) => {
+    const same = before.find((other) => said(other) === said(one));
+    return same ? { ...one, id: same.id } : one;
+  });
+}
 
 /** Its questions, as the inbox keeps them: they can be answered there too. */
 export const questionsOf = (
@@ -214,11 +280,11 @@ const LONGEST = 900;
 /** The words of a text that changed: what is gone, what is new, and what stayed around them. */
 export function wordsChanged(before: string, after: string): Piece[] {
   const [a, b] = [before.match(WORDS) ?? [], after.match(WORDS) ?? []];
-  if (!a.length || !b.length || a.length > LONGEST || b.length > LONGEST)
-    return joined([
-      { text: before, kind: "gone" },
-      { text: after, kind: "new" },
-    ]);
+  const both = joined([
+    { text: before, kind: "gone" },
+    { text: after, kind: "new" },
+  ]);
+  if (!a.length || !b.length || a.length > LONGEST || b.length > LONGEST) return both;
   const long = a.map(() => new Uint16Array(b.length + 1));
   long.push(new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--)
@@ -235,24 +301,33 @@ export function wordsChanged(before: string, after: string): Piece[] {
       pieces.push({ text: a[i++]!, kind: "gone" });
     else pieces.push({ text: b[j++]!, kind: "new" });
   }
-  return joined(pieces);
+  const runs = joined(pieces);
+  // Only spaces changed, which no word shows: both texts are.
+  return before === after || runs.some(({ kind }) => kind !== "same") ? runs : both;
 }
+
+/** The space that two texts start with. */
+function sharedSpace(one: string, other: string): string {
+  let at = 0;
+  while (at < one.length && one[at] === other[at] && /\s/.test(one[at]!)) at++;
+  return one.slice(0, at);
+}
+const turned = (text: string) => [...text].reverse().join("");
 
 /** A space that stayed between two changed words belongs to both, so that a phrase reads whole. */
 function joined(pieces: readonly Piece[]): Piece[] {
   const runs: Piece[] = [];
   let [gone, fresh] = ["", ""];
   const flush = () => {
-    // The space around a changed phrase is not a part of what changed.
-    const before = [gone, fresh].every((text) => !text || /^\s/.test(text))
-      ? (/^\s*/.exec(gone || fresh)?.[0] ?? "")
-      : "";
+    // The space around a changed phrase is not a part of what changed, as far as both have it.
+    const before = sharedSpace(gone || fresh, fresh || gone);
     if (before) runs.push({ text: before, kind: "same" });
     gone = gone.slice(before.length);
     fresh = fresh.slice(before.length);
-    const after = /\s*$/.exec(fresh || gone)?.[0] ?? "";
-    if (gone.trimEnd()) runs.push({ text: gone.trimEnd(), kind: "gone" });
-    if (fresh.trimEnd()) runs.push({ text: fresh.trimEnd(), kind: "new" });
+    const after = turned(sharedSpace(turned(gone || fresh), turned(fresh || gone)));
+    const [was, is] = [gone, fresh].map((text) => text.slice(0, text.length - after.length));
+    if (was?.trim()) runs.push({ text: was, kind: "gone" });
+    if (is) runs.push({ text: is, kind: is.trim() ? "new" : "same" });
     if (after) runs.push({ text: after, kind: "same" });
     [gone, fresh] = ["", ""];
   };

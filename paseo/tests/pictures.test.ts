@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { answerPictures, picturesIn, type Row } from "../server/pictures.ts";
+import { REPLIES } from "../shared/final.ts";
 import { listPictures, readChatPicture } from "../shared/pictures.ts";
+import { TURN } from "../shared/turn.ts";
 import { fakePaseo } from "./paseo.ts";
 import { fakeServer } from "./server.ts";
 
@@ -83,7 +85,10 @@ test("only a picture that the chat holds is read, and while it is there", async 
   save("shots/copy.png", "one");
   save("shots/two.png", "two");
   save("secret.png", "secret");
-  const text = "![a](shots/one.png) ![b](shots/gone.png) ![c](shots/copy.png) ![d](shots/two.png)";
+  save("shots/key.txt", "a key");
+  symlinkSync(join(cwd, "shots/key.txt"), join(cwd, "shots/link.png"));
+  const text =
+    "![a](shots/one.png) ![b](shots/gone.png) ![c](shots/copy.png) ![d](shots/two.png) ![e](shots/link.png)";
   const item = { type: "assistant_message", text };
   const fake = fakePaseo({ id: "a", cwd, timeline: [{ item, timestamp: "" }] });
   const { server, ask } = fakeServer(fake.paseo);
@@ -104,8 +109,59 @@ test("only a picture that the chat holds is read, and while it is there", async 
   assert.equal(await ask(readChatPicture, one), read);
   assert.equal(await ask(readChatPicture, { agentId: "a", path: join(cwd, "secret.png") }), null);
   assert.equal(await ask(readChatPicture, { agentId: "b", path: one.path }), null);
+  // Its name is a picture's, and what it leads to is not.
+  assert.equal(await ask(readChatPicture, { agentId: "a", path: "shots/link.png" }), null);
   // Listed again without it, as when a copy of it takes its place: a view still has its path.
   item.text = "![c](shots/copy.png)";
   assert.deepEqual(await list(), [[join(cwd, "shots/copy.png"), "copy.png"]]);
   assert.notEqual(await ask(readChatPicture, one), null);
+});
+
+test("a picture is found by the name that a tool gave it, whatever signs it has", async (context) => {
+  const cwd = mkdtempSync(join(tmpdir(), "pictures-"));
+  context.after(() => rmSync(cwd, { recursive: true }));
+  const names = ["$id.png", "shot {1}.png", "what?.png", "a%20b.png", "100%.png"];
+  for (const name of names) writeFileSync(join(cwd, name), name);
+  const timeline = names.map((name) => ({ item: call("read", name), timestamp: "" })) as never;
+  const { server, ask } = fakeServer(fakePaseo({ id: "a", cwd, timeline }).paseo);
+  answerPictures(server);
+  for (const name of names)
+    assert.equal(
+      await ask(readChatPicture, { agentId: "a", path: name }),
+      `data:image/png;base64,${Buffer.from(name).toString("base64")}`,
+    );
+});
+
+test("the end of the chat has the pictures of a turn that is over, without those of its reply", async (context) => {
+  const cwd = mkdtempSync(join(tmpdir(), "pictures-"));
+  context.after(() => rmSync(cwd, { recursive: true }));
+  for (const name of ["one.png", "two.png", "old.png"]) writeFileSync(join(cwd, name), name);
+  const rows = [
+    call("read", "one.png"),
+    call("read", "two.png"),
+    call("read", "old.png"),
+    said("Done."),
+  ];
+  const reply = (id: string, at: string, path: string) => ({
+    id,
+    at,
+    headline: "Done.",
+    pictures: [{ path }],
+  });
+  const replies = [
+    // An earlier turn showed the file that this one wrote and read again.
+    reply("a", "2026-12-01T08:00:00Z", "old.png"),
+    reply("b", "2026-12-01T10:05:00Z", "two.png"),
+  ];
+  const listIn = async (turn: object) => {
+    const metadata = { [REPLIES]: replies, [TURN]: turn };
+    const timeline = rows.map((item) => ({ item, timestamp: "" })) as never;
+    const { server, ask } = fakeServer(fakePaseo({ id: "a", cwd, metadata, timeline }).paseo);
+    answerPictures(server);
+    const list = await ask(listPictures, { agentId: "a", folded: true });
+    return (list as { name: string }[]).map(({ name }) => name);
+  };
+  const from = "2026-12-01T10:00:00Z";
+  assert.deepEqual(await listIn({ from }), []);
+  assert.deepEqual(await listIn({ from, to: "2026-12-01T10:06:00Z" }), ["one.png", "old.png"]);
 });

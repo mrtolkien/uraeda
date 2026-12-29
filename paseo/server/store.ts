@@ -3,12 +3,14 @@ import { actOf, type Name } from "../shared/acts.ts";
 import { keptComments, withPlaced } from "../shared/comment.ts";
 import { readFeature } from "../shared/feature.ts";
 import {
+  askedAgain,
+  type Ended,
   type FinalReply,
   isIn,
   readReplies,
   REPLIES,
+  withEnded,
   withReply,
-  withShown,
 } from "../shared/final.ts";
 import { readSubagents, type Subagent, SUBAGENTS } from "../shared/flow.ts";
 import {
@@ -110,30 +112,35 @@ export const addReply = (paseo: Paseo, agentId: string, reply: FinalReply, asked
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
     const { metadata } = await sessionOf(paseo, agentId);
-    const from = lastTurn(metadata);
+    const from = readTurn(metadata)?.from;
     const waiting = new Set(openQuestions(metadata).map(({ id }) => id));
     // One that this takes the place of takes its questions along.
     const gone = new Set(
       readReplies(metadata).flatMap(({ id, at }) => (isIn(from, at) ? [id] : [])),
     );
-    const items = readItems(metadata).map((item) =>
-      item.kind === "question" && gone.has(item.reply ?? "") ? { ...item, closed: true } : item,
+    const items = readItems(metadata);
+    const ofGone = (item: Item) => item.kind === "question" && gone.has(item.reply ?? "");
+    const again = askedAgain(
+      asked,
+      items.flatMap((item) => (item.kind === "question" && ofGone(item) ? [item] : [])),
     );
+    const others = items
+      .filter(({ id }) => !again.some((one) => one.id === id))
+      .map((item) => (ofGone(item) ? { ...item, closed: true } : item));
     await ref.setMetadata({
-      [INBOX]: kept([...items, ...asked], waiting),
+      [INBOX]: kept([...others, ...again], waiting),
       [REPLIES]: withReply(readReplies(metadata), { ...reply, from }, from),
     });
   });
 
-/** Says once a turn is over whether its last words are the reply that the tool gave. */
-export const endReply = (paseo: Paseo, agentId: string, text: string) =>
+/** Says once a turn is over where the chat shows the reply that the tool gave. */
+export const endReply = (paseo: Paseo, agentId: string, turn: Ended) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
     const { metadata } = await sessionOf(paseo, agentId);
     const replies = readReplies(metadata);
-    const next = withShown(replies, readTurn(metadata)?.from, text);
-    if (next.some((one, index) => one !== replies[index]))
-      await ref.setMetadata({ [REPLIES]: next });
+    const next = withEnded(replies, turn);
+    if (next !== replies) await ref.setMetadata({ [REPLIES]: [...next] });
   });
 
 export const changeDecisions = (

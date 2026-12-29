@@ -348,14 +348,15 @@ function Body({
 }
 
 /** What the user opened or began to answer, which stays as it is until they shut it, and what they shut. */
-type Opened = ReadonlyMap<string, "card" | "row" | "shut">;
+/** `begun`: an answer was picked or written in it. */
+type Opened = ReadonlyMap<string, "card" | "row" | "shut" | "begun">;
 
 /** What is pressed opens. In the chat, a question is open from the start while it waits. */
 function useOpened(inChat: boolean) {
   const [opened, setOpened] = useState<Opened>(new Map());
   const isOpen = ({ item, waits }: Entry) =>
     opened.has(item.id) ? opened.get(item.id) !== "shut" : inChat && waits;
-  const put = (id: string, as: "card" | "row" | "shut") =>
+  const put = (id: string, as: "card" | "row" | "shut" | "begun") =>
     setOpened((now) => (now.get(id) === as ? now : new Map(now).set(id, as)));
   const turn = (entry: Entry, as: "card" | "row") =>
     put(entry.item.id, isOpen(entry) ? "shut" : as);
@@ -800,7 +801,7 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
   const cards = useRef(new Map<string, View>());
   const room = useRef<View>(null);
   useEnd(agentId, (id) => {
-    const entry = inbox.find(({ item }) => item.id === id);
+    const entry = all.find(({ item }) => item.id === id);
     const there = followsPage && cards.current.has(id) && entry && isOpen(entry);
     if (sheets && !there) return setReading(id);
     put(id, "card");
@@ -816,12 +817,13 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
     setLast({ over, kept: at?.item.id ?? "" });
   }
   const shown = byNeed(
-    inbox.filter(
-      (entry) =>
-        opened.get(entry.item.id) === "card" ||
-        (entry.item.id === last.kept && rankOf(entry) !== "quiet") ||
-        (over && !entry.archived && rankOf(entry) !== "quiet"),
-    ),
+    all.filter((entry) => {
+      const as = opened.get(entry.item.id);
+      // It was opened from the list, or an answer is being written: that one leaves with the message.
+      if (as === "card" || (as === "begun" && entry.waits)) return true;
+      const isNeeded = !entry.archived && rankOf(entry) !== "quiet";
+      return isNeeded && inbox.includes(entry) && (over || entry.item.id === last.kept);
+    }),
   );
   const press = (entry: Entry) =>
     sheets && !isOpen(entry) ? setReading(entry.item.id) : turn(entry, "card");
@@ -852,7 +854,7 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
                   entry={entry}
                   open={isOpen(entry)}
                   turn={() => press(entry)}
-                  begun={() => put(id, "card")}
+                  begun={() => put(id, "begun")}
                   // It stays open as long as it waits here, and leaves with the next message.
                   answered={() => put(id, "row")}
                   read={() => leave(id, () => void markSeen([id]))}
@@ -867,11 +869,11 @@ function Waiting({ over, ...props }: EntriesProps & { over: boolean }) {
         </View>
       ) : null}
       <InView.Provider value={over ? "waiting" : "chat"}>
-        <ChatSheets inbox={inbox} put={(id, as) => over && put(id, as)} {...props} />
+        <ChatSheets inbox={all} put={(id, as) => over && put(id, as)} {...props} />
       </InView.Provider>
       {/* It stays open when the next turn starts, since the user may still be reading. */}
       <Reader
-        entry={inbox.find((entry) => entry.item.id === reading)}
+        entry={all.find((entry) => entry.item.id === reading)}
         close={() => setReading(null)}
         read={(id) => void markSeen([id])}
         archive={(id) => void archive([id], true)}

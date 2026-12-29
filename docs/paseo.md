@@ -252,7 +252,8 @@ find each thing at once:
 6. what it chose for you, and what is missing or not tested
 
 A part that has nothing is not there. You can comment on its paragraphs as on any reply. The last 12
-of a session are kept in this form.
+of a session are kept in this form. A session that another agent started answers that agent, so it
+writes its result in full.
 
 **You see the pictures that an agent reads without a press.** While it works, each one stands where
 it was read. Once the turn is over, Paseo folds its steps into one line, and the pictures stand

@@ -5,7 +5,8 @@ import { homedir } from "node:os";
 import { basename, extname, resolve } from "node:path";
 import { listPictures, readChatPicture } from "../shared/pictures.ts";
 import { LARGEST, PICTURES } from "./report.ts";
-import { readReplies } from "../shared/final.ts";
+import { FINAL_TOOL, finalInput, isIn, readReplies } from "../shared/final.ts";
+import type { Metadata } from "../shared/stored.ts";
 import { readTurn } from "../shared/turn.ts";
 import { sessionOf } from "./session.ts";
 import type { Paseo } from "./store.ts";
@@ -25,6 +26,8 @@ const NAMED = /\]\(\s*<([^>\n]+)>\s*\)|\]\(\s*([^()\s]+)\s*\)|`([^`\n]+)`/g;
 const SHOWN = /[\\/]paseo-attachments[\\/]/;
 const SAID = /(?:send_user_message|ask_user_question)$/;
 
+const FINAL = new RegExp(`${FINAL_TOOL}$`);
+
 const isPicture = (path: string) => Boolean(PICTURES[extname(path).toLowerCase()]);
 
 /** The file that a text names, or null for what is not a picture of this machine. */
@@ -35,6 +38,12 @@ function fileOf(target: string, cwd: string): string | null {
   else path = decoded(path);
   if (!isPicture(path) || /[*?{}$<>]/.test(path)) return null;
   return resolve(cwd, path.replace(/^~(?=\/)/, homedir()));
+}
+/** The files that a tool can mean, which gives a name as it is: `$1.png` and `a%20b.png` are names too. */
+function filesOf(target: string, cwd: string): string[] {
+  const plain = /^[a-z][\w+.-]+:/i.test(target) || !isPicture(target) ? [] : [resolve(cwd, target)];
+  const read = fileOf(target, cwd);
+  return [...new Set([...plain, ...(read ? [read] : [])])];
 }
 const decoded = (path: string) => {
   try {
@@ -63,6 +72,9 @@ export const picturesIn = (rows: readonly Row[], cwd: string): string[] => [
   ),
 ];
 
+const copiesIn = (rows: readonly Row[], cwd: string) =>
+  new Set(foundIn(rows, cwd).flatMap(({ path, shownInstead }) => (shownInstead ? [path] : [])));
+
 /** Each picture that a row names. A copy of Paseo's has the file that it shows in `of`. */
 function foundIn(rows: readonly Row[], cwd: string) {
   const found: { path: string; of?: string; shownInstead?: boolean }[] = [];
@@ -73,7 +85,11 @@ function foundIn(rows: readonly Row[], cwd: string) {
       reads = [];
       for (const { path } of row.images ?? []) found.push({ path });
     }
-    const { type, filePath } = row.detail ?? {};
+    const { type, filePath, input } = row.detail ?? {};
+    if (row.type === "tool_call" && FINAL.test(row.name ?? "")) {
+      const { data = [] } = finalInput.shape.pictures.safeParse(Object(input).pictures);
+      for (const one of data) for (const path of filesOf(one.path, cwd)) found.push({ path });
+    }
     if (filePath && isPicture(filePath) && /^(read|write|edit)$/.test(type ?? "")) {
       const one = { path: resolve(cwd, filePath) };
       found.push(one);
@@ -91,6 +107,15 @@ function foundIn(rows: readonly Row[], cwd: string) {
   return found;
 }
 
+/** The pictures that a text shows. One that it only names is not in sight. */
+const EMBEDDED = /!\[[^\]]*\](\(\s*(?:<[^>\n]+>|[^()\s]+)\s*\))/g;
+const shownIn = (row: Row): Row => ({
+  ...row,
+  ...(row.type === "assistant_message"
+    ? { text: [...(row.text ?? "").matchAll(EMBEDDED)].map(([whole]) => whole).join("\n") }
+    : {}),
+});
+
 /**
  * Of the rows of a turn that is over, the pictures that nobody sees without a press: Paseo folds all
  * that is above its last reply into one line. Those that a final reply shows are `given`.
@@ -103,20 +128,23 @@ export function foldedIn(
   const last = rows.findLastIndex(({ type }) => type === "assistant_message");
   if (last < 0) return [];
   const isSeen = ({ type }: Row, at: number) => type === "user_message" || at === last;
-  const seen = new Set([...picturesIn(rows.filter(isSeen), cwd), ...given]);
+  const seen = new Set([...picturesIn(rows.filter(isSeen).map(shownIn), cwd), ...given]);
   const folded = foundIn(rows, cwd).filter(
     ({ path, of, shownInstead }) => !shownInstead && !seen.has(path) && !(of && seen.has(of)),
   );
   return [...new Set(folded.map(({ path }) => path))];
 }
 
-/** A picture that is there and can be shown, or null. */
-const fileAt = (path: string) =>
-  stat(path).then(
-    (file) =>
-      file.isFile() && file.size <= LARGEST ? { size: file.size, at: file.mtimeMs } : null,
-    () => null,
-  );
+/** A picture that is there and can be shown, or null, also for a link that leads to something else. */
+async function fileAt(path: string) {
+  try {
+    if (!isPicture(await realpath(path))) return null;
+    const file = await stat(path);
+    return file.isFile() && file.size <= LARGEST ? { size: file.size, at: file.mtimeMs } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The same files without links in their folders: an agent can name one either way. */
 const realOf = (paths: readonly string[]) =>
@@ -137,12 +165,26 @@ async function unlike<One extends { path: string; size: number }>(all: One[]) {
   return all.filter((_, at) => marks.indexOf(marks[at]!) === at);
 }
 
+/** What the end of the chat shows of the last turn, once that is over. */
+async function folded(rows: readonly Row[], cwd: string, metadata: Metadata): Promise<string[]> {
+  const { from } = readTurn(metadata) ?? {};
+  // Only the reply of this turn: another one can have shown a file that was written again since.
+  const given = readReplies(metadata)
+    .filter(({ at }) => isIn(from, at))
+    .flatMap(({ pictures = [] }) => pictures)
+    .flatMap(({ path }) => filesOf(path, cwd));
+  return foldedIn(rows, cwd, [...given, ...(await realOf(given))]);
+}
+
 export function answerPictures(server: PluginServerContext) {
   /** What was listed for each session: nothing else of the disk can be asked for. */
   const listed = new Map<string, Set<string>>();
+  /** The reads that a copy of Paseo's shows in their place: their rows need no picture. */
+  const copied = new Map<string, Set<string>>();
 
   const list = async (agentId: string, paseo: Paseo, isFolded = false) => {
     const { cwd, metadata } = await sessionOf(paseo, agentId);
+    if (isFolded && !readTurn(metadata)?.to) return [];
     // A limit of zero is the whole chat.
     const { entries } = await paseo.agents.ref(agentId).timeline.refetch({
       direction: "tail",
@@ -152,14 +194,8 @@ export function answerPictures(server: PluginServerContext) {
     const names = new Map(
       rows.flatMap(({ images = [] }) => images.map(({ path, fileName }) => [path, fileName])),
     );
-    const given = readReplies(metadata)
-      .flatMap(({ pictures = [] }) => pictures)
-      .flatMap(({ path }) => fileOf(path, cwd) ?? []);
-    const paths = isFolded
-      ? readTurn(metadata)?.to
-        ? foldedIn(rows, cwd, [...given, ...(await realOf(given))])
-        : []
-      : [...picturesIn(rows, cwd), ...given];
+    if (!isFolded) copied.set(agentId, copiesIn(rows, cwd));
+    const paths = isFolded ? await folded(rows, cwd, metadata) : picturesIn(rows, cwd);
     const found = await Promise.all(
       [...new Set(paths)].map(async (path) => {
         const file = await fileAt(path);
@@ -181,15 +217,25 @@ export function answerPictures(server: PluginServerContext) {
   const listOnce = (agentId: string, paseo: Paseo) => {
     const now = listing.get(agentId) ?? list(agentId, paseo);
     listing.set(agentId, now);
-    return now.finally(() => listing.delete(agentId));
+    return now.finally(() => {
+      if (listing.get(agentId) === now) listing.delete(agentId);
+    });
   };
 
   server.handle(readChatPicture, async ({ agentId, path: named }, { paseo }) => {
     const session = await sessionOf(paseo, agentId).catch(() => null);
-    const path = session && fileOf(named, session.cwd);
+    const names = session ? filesOf(named, session.cwd) : [];
+    const there = await Promise.all(names.map(fileAt));
+    const files = names.filter((_, at) => there[at]);
+    const allowed = () => files.find((file) => listed.get(agentId)?.has(file));
+    // The whole chat is read for it, so not for one that is known to have nothing to show.
+    const isKnown = () => Boolean(allowed()) || files.every((one) => copied.get(agentId)?.has(one));
+    // A list that was already being made can be from before it came.
+    const wasListing = listing.has(agentId);
+    if (!isKnown()) await listOnce(agentId, paseo);
+    if (!isKnown() && wasListing) await listOnce(agentId, paseo);
+    const path = allowed();
     if (!path) return null;
-    if (!listed.get(agentId)?.has(path)) await listOnce(agentId, paseo);
-    if (!listed.get(agentId)?.has(path) || !(await fileAt(path))) return null;
     const type = PICTURES[extname(path).toLowerCase()]!;
     return `data:${type};base64,${(await readFile(path)).toString("base64")}`;
   });

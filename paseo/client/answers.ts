@@ -27,6 +27,10 @@ export function draftOf(options: Options, text: string): Draft {
   return { option, words: text.slice(lineOf(options, option).length).trim() };
 }
 
+/** What stays of an answer when another one is pressed: not a line of one that was changed by hand. */
+export const wordsBeside = (options: Options, words: string) =>
+  options.some((_, index) => words.startsWith(lineOf(options, index))) ? "" : words;
+
 interface Asked {
   item: { id: string };
   waits: boolean;

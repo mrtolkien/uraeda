@@ -53,23 +53,39 @@ function useWriting(
   body?: RefObject<View | null>,
 ) {
   const id = entry?.item.id ?? "";
-  const pick = entry?.draft ?? NOTHING;
   const { draft, place, takeOut } = useAnswer(agentId, { id, question: asked.question });
   const [changing, setChanging] = useChanging(agentId, id);
+  /** The answer that a change began with: a pick takes its place at once, and "Cancel" brings it back. */
+  const [before, setBefore] = useState<string | null>(null);
   const goOn = useGoOn({ agentId, id, compact });
   const [composer] = useComposers({ agentId });
   // The card can leave the screen while its words are typed: they are stored first.
   useEffect(() => () => flush(agentId), [agentId]);
   const placed = entry?.waits ? entry.placed : null;
+  const written = entry?.draft ?? NOTHING;
+  // It can have changed in the message box, or in another card of the question: that one is newer.
+  const pick =
+    placed !== null && textOf(asked.options, written) !== placed
+      ? draftOf(asked.options, placed)
+      : written;
   const text = textOf(asked.options, pick);
   const { inbox } = useInbox(agentId);
   const waiting = useSendAnswers(agentId);
   const others = inbox.filter(
     ({ item, waits, placed }) => waits && placed !== null && item.id !== id,
   );
+  const say = (next: typeof pick, inBox: boolean) => {
+    on.begun?.();
+    draft(next);
+    const words = textOf(asked.options, next);
+    if (!inBox) return;
+    if (words) place(words);
+    else takeOut();
+  };
   const put = () => {
     hideKeyboard();
     shut();
+    setBefore(null);
     setChanging(false);
     on.answered?.();
     return place(text);
@@ -84,25 +100,29 @@ function useWriting(
     many: others.length + (text ? 1 : 0),
     /** The answer is in the message box at once, and out of it with a second press. The card stays open for words. */
     choose(option: number) {
-      on.begun?.();
-      const next = { ...pick, option: pick.option === option ? null : option };
-      draft(next);
       setChanging(true);
-      const words = textOf(asked.options, next);
-      if (words) place(words);
-      else takeOut();
+      // One that was taken out of the message box can still be marked: a press puts it back.
+      const isOut = placed !== null && pick.option === option;
+      say({ ...pick, option: isOut ? null : option }, true);
     },
-    draft(next: typeof pick) {
-      on.begun?.();
-      draft(next);
-    },
+    /** Words about an answer that is in the message box go there too: its own send would leave them out. */
+    draft: (next: typeof pick) => say(next, placed !== null),
     /** It can have been changed in the message box. */
     edit() {
       if (placed !== null) draft(draftOf(asked.options, placed));
+      setBefore(placed);
       holdTop(body?.current);
       setChanging(true);
     },
-    cancel: placed === null ? null : () => setChanging(false),
+    cancel:
+      before === null
+        ? null
+        : () => {
+            draft(draftOf(asked.options, before));
+            if (placed !== before) place(before);
+            setBefore(null);
+            setChanging(false);
+          },
     keep() {
       if (!text) return;
       put();

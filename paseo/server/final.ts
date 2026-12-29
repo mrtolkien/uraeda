@@ -8,7 +8,7 @@ export const FINAL_INSTRUCTIONS = `Give your last reply of a turn with ${FINAL_T
 - Call it once all the work is done, as your last call. It draws the reply. Then end your turn with the headline alone, word for word, and nothing after it.
 - A question goes in it when it comes up at the end. One that you know earlier is asked at once with the inbox, and is not repeated here. Work that is finished, and an offer of more work, are no questions.
 - Never fold away or soften a risk, a gap, or a choice: they go in missing, and a choice of yours in the list of choices.
-- A short answer needs no tool: write it.`;
+- A short answer needs no tool: write it. So does an answer that an agent or a program reads, or whose form the user gave: write that one in full.`;
 
 export const finalTool = defineAgentTool({
   name: FINAL_TOOL,

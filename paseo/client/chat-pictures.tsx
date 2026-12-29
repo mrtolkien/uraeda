@@ -6,12 +6,14 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { z } from "zod";
 import { type ListedPicture, listPictures, readChatPicture } from "../shared/pictures.ts";
+import { readTurn } from "../shared/turn.ts";
 import { Gallery } from "./gallery.tsx";
 import { Heading } from "./heading.tsx";
 import type { Job } from "./jobs.ts";
 import { type Theme, type } from "./look.ts";
 import { pinsIn } from "./pins.ts";
-import { type Props, useChatFile, useFile, useReader } from "./report.tsx";
+import { type Props, useFile, useReader } from "./report.tsx";
+import { Smooth } from "./smooth.tsx";
 import { Small, Strip } from "./strip.tsx";
 import { type Pictures, Walk } from "./walking.tsx";
 import { findPicture } from "./web-annotate.ts";
@@ -72,7 +74,8 @@ function useListed(agentId: string, folded = false) {
   const list = useRpc(listPictures);
   const until = folded ? TENTH : MINUTE;
   const at = useAgent(agentId, (agent) =>
-    [agent.status, agent.lastActivityAt.slice(0, until)].join(" "),
+    // The pictures of a turn are known once its end is stored, a moment after it stops.
+    [agent.status, agent.lastActivityAt.slice(0, until), readTurn(agent.metadata)?.to].join(" "),
   );
   return useQuery({
     queryKey: ["chat-pictures", agentId, folded, at],
@@ -109,6 +112,7 @@ export function TurnPictures({ agentId, theme, layout }: PluginChatFooterItemPro
         {folded.length > 1 ? `${folded.length} pictures of this turn` : "Picture of this turn"}
       </Text>
       <Strip
+        inChat
         agentId={agentId}
         theme={theme}
         compact={layout.compact}
@@ -141,20 +145,25 @@ export function PictureRow({
   }, []);
   const [at, setAt] = useState<number | null>(null);
   const read = useReader(agentId, true);
-  const uri = useFile(agentId, path, late, true);
+  // The file can be written again under its name: each row reads it once.
+  const version = `${timestamp}`;
+  const uri = useFile(agentId, path, late, true, version);
+  const useUri = (id: string, name: string) => useFile(id, name, true, true, version);
   const look = type(theme);
   const props = { agentId, theme, compact: layout.compact };
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 6 }}>
-      {uri ? <Small uri={uri} place={1} theme={theme} press={() => setAt(0)} /> : null}
-      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
-        {uri ? null : <Icon name="Image" size={14} color={theme.colors.foregroundMuted} />}
-        <Text numberOfLines={uri ? 3 : 1} style={{ ...look.quiet, flexShrink: 1 }}>
-          {`${ACTS[act]} `}
-          <Text style={look.fact}>{path.split(/[\\/]/).at(-1)}</Text>
-        </Text>
+    <Smooth>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 6 }}>
+        {uri ? <Small uri={uri} place={1} theme={theme} press={() => setAt(0)} /> : null}
+        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {uri ? null : <Icon name="Image" size={14} color={theme.colors.foregroundMuted} />}
+          <Text numberOfLines={uri ? 3 : 1} style={{ ...look.quiet, flexShrink: 1 }}>
+            {`${ACTS[act]} `}
+            <Text style={look.fact}>{path.split(/[\\/]/).at(-1)}</Text>
+          </Text>
+        </View>
+        <Gallery {...props} inChat names={[path]} at={at} go={setAt} read={read} useUri={useUri} />
       </View>
-      <Gallery {...props} names={[path]} at={at} go={setAt} read={read} useUri={useChatFile} />
-    </View>
+    </Smooth>
   );
 }
