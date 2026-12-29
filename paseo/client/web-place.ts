@@ -1,4 +1,5 @@
 import { partsShown } from "./comments.ts";
+import { AT_END, ROOM } from "./open-at.ts";
 import { isMoved, isPushed, isRead } from "./place.ts";
 import {
   COMPOSER,
@@ -165,6 +166,60 @@ export function holdCard(
     queueMicrotask(() => {
       if (own.spot) takers.get(name)?.(own.spot);
     });
+  };
+}
+
+/**
+ * Keeps what the user reads in its place while a view above it changes its height: one that starts
+ * over the pane, or at its top, where a chat opens. A chat at its end follows that by itself.
+ */
+export function holdUnder(view: unknown): () => void {
+  const node = page && view ? (view as PageNode) : null;
+  const chat = page && node ? scrollerOf(node, page) : null;
+  if (!page || !node || !chat) return () => {};
+  const from = page;
+  const look = () => {
+    const box = node.getBoundingClientRect();
+    const end = box.bottom - chat.getBoundingClientRect().top;
+    return { height: box.height, end, under: underOf(chat), isSeen: chat.clientHeight > 0 };
+  };
+  let last = look();
+  // A chat can scroll once the view has its new height, and before that is made up for here. What
+  // this file moves makes up for it already.
+  const scrolls = () => {
+    const now = look();
+    const grown = now.height - last.height;
+    // A chat at its end stays there when it gets shorter: that is no scroll away from it.
+    const under = Math.min(now.under, now.under - grown);
+    if (!moves) last = { ...last, end: now.end - grown, under };
+  };
+  const settle = () => {
+    const now = look();
+    const isBack = now.isSeen && !last.isSeen;
+    const moved = now.end - last.end;
+    const isOver = last.end - last.height <= ROOM + AT_END && last.under > AT_END;
+    // A chat that comes back on screen had no size: it is not the view that grew.
+    const grew = now.isSeen && last.isSeen && now.height !== last.height;
+    if (grew && moved && isOver && !isGoing()) moveUp(chat, -moved, from);
+    last = look();
+    if (isBack) watch();
+  };
+  let sizes = new from.ResizeObserver(settle);
+  /**
+   * It has to run once the chat has moved, and before anything is drawn. Observers run in the order
+   * that they were made in, and Paseo makes its own anew each time that the chat comes back.
+   */
+  const watch = () => {
+    sizes.disconnect();
+    sizes = new from.ResizeObserver(settle);
+    sizes.observe(node);
+    for (const child of Array.from(chat.children)) sizes.observe(child);
+  };
+  watch();
+  chat.addEventListener("scroll", scrolls, { passive: true });
+  return () => {
+    sizes.disconnect();
+    chat.removeEventListener("scroll", scrolls);
   };
 }
 

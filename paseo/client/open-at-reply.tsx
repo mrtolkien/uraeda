@@ -4,16 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { AT_END, type Opening, openingOf, replyTop } from "./open-at.ts";
 import { isByHand } from "./web-place.ts";
-import { goes, page, type PageNode, scrollUp } from "./web.ts";
+import { CHAT, goes, page, type PageEvent, type PageNode, rowOf, scrollUp } from "./web.ts";
 
-/** Paseo's own name for the box that a chat scrolls in. */
-const CHAT = '[data-testid="agent-chat-scroll"]';
 /** How long an opened chat has to show the reply: a history of a slow host takes a moment. */
 const WAITS = 3000;
 /** What the user does ends the wait: the chat is theirs. */
 const ACTS = ["keydown", "pointerdown", "wheel", "touchstart"] as const;
 
-const UNKNOWN: Opening = { running: false, unread: null, unnoted: false, last: null };
+const UNKNOWN: Opening = { running: false, unread: null, unnoted: false, last: null, newest: null };
 /** The sessions whose chat the user scrolled up, and did not bring back to its end since. */
 const keptUp = new Set<string>();
 
@@ -50,11 +48,9 @@ function watchOpening(view: unknown, known: Opening, agentId: string): () => voi
   const from = page;
   let shown = false;
   let stop = () => {};
+  /** It goes up to an answer that is not drawn yet. */
+  let seeks = false;
 
-  const rowOf = (reply: string) =>
-    Array.from(chat.querySelectorAll("[data-message-id]")).find(
-      (one) => one.getAttribute("data-message-id") === reply,
-    );
   const under = (row: PageNode) =>
     row.getBoundingClientRect().top - chat.getBoundingClientRect().top;
   const isAway = () => chat.scrollHeight - chat.clientHeight - chat.scrollTop > AT_END;
@@ -63,14 +59,16 @@ function watchOpening(view: unknown, known: Opening, agentId: string): () => voi
     if (!isAway()) keptUp.delete(agentId);
     else if (isByHand()) keptUp.add(agentId);
   };
-  /** True during a move of this watch, whose turn of the wheel is no act of the user's. */
-  let moves = false;
   /** Moves the chat as the user asked for: what holds a card in its place lets it go. */
   const moveUp = (by: number) => {
     goes();
-    moves = true;
     scrollUp(chat, by, from);
-    moves = false;
+  };
+
+  /** The end says more than the middle of nowhere, where a search that finds nothing stops. */
+  const toEnd = () => {
+    seeks = false;
+    moveUp(chat.scrollTop - chat.scrollHeight);
   };
 
   /** Moves the chat once it has the reply, and keeps the first line in place while it settles. */
@@ -78,11 +76,23 @@ function watchOpening(view: unknown, known: Opening, agentId: string): () => voi
     let frame = 0;
     const look = () => {
       // A turn that starts meanwhile is followed to its end.
-      if (known.running) return end();
+      if (known.running) {
+        end();
+        if (seeks) toEnd();
+        return;
+      }
       const reply = wanted();
-      const row = reply ? rowOf(reply) : undefined;
+      const row = reply ? rowOf(chat, reply) : undefined;
       const { height } = chat.getBoundingClientRect();
-      if (!reply || !row || !height) return;
+      if (!reply || !height) return;
+      if (!row) {
+        // Paseo draws and loads what is above as the chat comes near it. That waits until the chat
+        // has its newest reply: the end of an old state is no place to look from.
+        seeks ||= Boolean(known.newest && rowOf(chat, known.newest));
+        if (seeks) moveUp(Math.min(height, chat.scrollTop));
+        return;
+      }
+      seeks = false;
       const top = chat.scrollTop;
       const to = replyTop({ top, height, total: chat.scrollHeight, start: under(row) + top });
       // What is above it may still grow, or Paseo go to the end: it is looked at again.
@@ -94,8 +104,13 @@ function watchOpening(view: unknown, known: Opening, agentId: string): () => voi
     };
     // Before anything is drawn, where the rows are new.
     const rows = new from.MutationObserver(look);
-    const act = () => {
-      if (!moves) end();
+    // The plugin turns the wheel too, to move the chat: that is no act of the user's.
+    const act = ({ isTrusted, target }: PageEvent) => {
+      if (!isTrusted) return;
+      end();
+      // One in the chat, or on its bar beside it, takes the chat from where it is.
+      if (seeks && !chat.parentElement?.contains(target)) toEnd();
+      seeks = false;
     };
     const end = () => {
       cancelAnimationFrame(frame);
@@ -103,7 +118,10 @@ function watchOpening(view: unknown, known: Opening, agentId: string): () => voi
       rows.disconnect();
       for (const name of ACTS) from.removeEventListener(name, act, { capture: true });
     };
-    const late = setTimeout(end, WAITS);
+    const late = setTimeout(() => {
+      end();
+      if (seeks) toEnd();
+    }, WAITS);
     for (const name of ACTS) from.addEventListener(name, act, { capture: true, passive: true });
     rows.observe(chat, { childList: true, subtree: true });
     stop = end;
@@ -120,6 +138,8 @@ function watchOpening(view: unknown, known: Opening, agentId: string): () => voi
     const { unread, unnoted } = known;
     if (unnoted) goTo(() => known.last);
     else if (unread) goTo(() => unread);
+    // It was left during a search.
+    else if (seeks) toEnd();
   };
 
   const sizes = new from.ResizeObserver(() => {

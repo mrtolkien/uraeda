@@ -1,8 +1,9 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { type End, endsOf } from "../shared/asked.ts";
+import { openQuestions } from "../shared/inbox.ts";
 import { readProgress } from "../shared/progress.ts";
 import {
-  lastReply,
+  lastSaid,
   readTurn,
   saidIn,
   withAsk,
@@ -35,6 +36,15 @@ function endsIn(rows: NonNullable<Rows>, turnId: string | null | undefined, isCu
   return ends.map((end, at) => (isCut || at < last ? { ...end, isCut: true } : end));
 }
 
+/** The rows up to the end of this turn: the next one can have spoken already. */
+function upTo(rows: NonNullable<Rows>, turnId: string | null | undefined) {
+  const end = turnId ? rows.findLastIndex((row) => row.turnId === turnId) : -1;
+  return end < 0 ? rows : rows.slice(0, end + 1);
+}
+
+const startIn = (rows: NonNullable<Rows>, turnId: string) =>
+  rows.find((row) => row.turnId === turnId)?.timestamp;
+
 async function workOf(paseo: Paseo, agentId: string, rows: Rows | undefined): Promise<Work> {
   const { metadata, running } = await sessionOf(paseo, agentId);
   const { waits: said } = readProgress(metadata);
@@ -60,9 +70,15 @@ export function recordTurns(server: PluginServerContext) {
       [1, LAST].map((limit) => rowsOf(paseo, agent.id, limit)),
     );
     const work = await workOf(paseo, agent.id, rows);
-    const reply = lastReply(rows ?? []);
     const ends = endsIn(more ?? [], turnId, outcome.kind !== "completed");
-    await endTurn(paseo, agent.id, ends, (last) => withEnd(last, at, work, reply));
+    await endTurn(paseo, agent.id, ends, (last, metadata) => {
+      // The next turn can have started already, and the noted start is then its own.
+      const starts = [last?.from ?? at, turnId ? startIn(more ?? [], turnId) : undefined];
+      const isNew = ({ at: when }: { at: string }) =>
+        starts.some((from) => from !== undefined && saidIn(from, when));
+      const said = lastSaid(upTo(more ?? [], turnId), last, openQuestions(metadata).some(isNew));
+      return withEnd(last, at, work, said);
+    });
   });
   server.addHook("agent.permission.before", async ({ agent, request }, { paseo }) => {
     if (agent.background) return;

@@ -14,6 +14,8 @@ export interface Scene {
   branch?: string;
   prompt: string;
   replies: string[];
+  /** What it says after its reply, each time that a job or another session wakes it. */
+  updates?: string[];
   /** A picture that goes with the prompt, from the project's sample folder. */
   attached?: string;
   /** Pictures that the agent reads before it answers. */
@@ -417,6 +419,11 @@ export const SCENES: Scene[] = [
       },
     ],
     replies: [WIDGET],
+    updates: [
+      "The other session asked for the emulator, and it can have it. Nothing changes for you.",
+      "The slow tests passed too. **All good.**",
+      "The last build monitor has expired, as expected. Nothing is still running.",
+    ],
     commands: ["cargo nextest run -p widget"],
     end: "completed",
     progress: { kind: "fix", title: "Widget cuts long names", now: "Two lines, twice as fast" },

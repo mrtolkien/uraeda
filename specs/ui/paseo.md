@@ -235,6 +235,14 @@ the last reply.
   read opens with the first line of that reply at the top of its chat. A reply that fits the pane, a
   read session, a turn that runs, and a chat left scrolled up open as before. It is no setting, and
   it marks nothing as read.
+- **A small reply never hides the answer.** "Another agent wakes up the session with some pointless
+  info and the original session replies with 'all good'", and "I have to scroll back up, sometimes
+  up 3/4 messages above, to find the actual 'last message'". A reply is small when something other
+  than the human woke the session, it has under 500 characters and less than half of those of the
+  answer, and it asks nothing. The chat then opens at the answer, and small replies in a row all
+  belong to it. One quiet line over the answer counts them and gives the words of the newest in
+  full, since a short "the release failed" matters, and a press goes to them. They stay where they
+  are in the chat. Any other reply is the new answer (`paseo/shared/turn.ts`).
 - **A last reply is read in seconds.** "Good formatting, visual hierarchy, graphics, buttons", with
   "the same amount of information. If anything, I would want a bit more. I just want to be able to
   digest it almost instantly". It is the agent's own text: a headline, then blocks between the words

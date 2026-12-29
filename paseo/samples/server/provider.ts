@@ -334,6 +334,28 @@ async function promptSession(input: Prompted, state: ExampleState): Promise<void
   }
   if (scene && scene.end !== "completed") fillInbox(scene, call);
   endTurn(state, session, { sessionId, turnId, end: scene?.end ?? "completed", reply });
+  for (const [at, update] of (scene?.updates ?? []).entries()) {
+    // The plugin has noted the end of the turn before by then.
+    await wait(1500);
+    wake(state, session, { sessionId, turnId: `${turnId}-woken-${at}`, reply: update });
+  }
+}
+
+/** A job of its own, or another session, wakes the session: no message of the user starts that turn. */
+function wake(
+  state: ExampleState,
+  session: ExampleSession,
+  { sessionId, turnId, reply }: { sessionId: string; turnId: string; reply: string },
+) {
+  if (session.activeTurnId) return;
+  session.activeTurnId = turnId;
+  state.emit({ type: "session.turn", sessionId, turnId, state: "started" });
+  state.emit({
+    type: "timeline.item",
+    sessionId,
+    item: { type: "assistant_message", id: `said-${turnId}`, text: reply },
+  });
+  endTurn(state, session, { sessionId, turnId, end: "completed", reply });
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

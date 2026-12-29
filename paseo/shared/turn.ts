@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fenceAfter, partsIn } from "./reply.ts";
 import type { Metadata } from "./stored.ts";
 
 /**
@@ -16,8 +17,24 @@ const turnSchema = z.object({
   waits: z.boolean().optional(),
   /** How many commands it had left running for the human, such as a preview: none of them is the job. */
   left: z.number().optional(),
-  /** Paseo's name of the reply that it ended with, which an unread chat opens at. */
+  /**
+   * Paseo's name of the last real answer, which an unread chat opens at. While a turn runs, it is
+   * that of the turns before.
+   */
   reply: z.string().optional(),
+  /** How many characters the answer has. */
+  length: z.number().optional(),
+  /** The small replies after the answer: see `isSmall`. */
+  since: z
+    .object({
+      count: z.number(),
+      /** Paseo's names of the first and the last one. */
+      first: z.string(),
+      last: z.string(),
+      /** The words of the last one. */
+      text: z.string(),
+    })
+    .optional(),
 });
 export type Turn = z.output<typeof turnSchema>;
 
@@ -29,20 +46,91 @@ export function withEnd(
   last: Turn | null,
   at: string,
   work: Work = { running: 0 },
-  reply: string | null = null,
+  said?: Said | null,
 ): Turn {
   const from = startOf(last, at);
-  return { from, to: at, ...waitOf(work, from, last?.left ?? 0), ...(reply ? { reply } : {}) };
+  return { from, to: at, ...waitOf(work, from, last?.left ?? 0), ...answerOf(last, said) };
 }
 
-/** The name of the reply that a chat ends with. None when nothing was said since the last message to it. */
-export function lastReply(
-  entries: readonly { item: { type: string; messageId?: string } }[],
-): string | null {
-  const last = entries.findLast(
-    ({ item }) => item.type === "assistant_message" || item.type === "user_message",
-  );
-  return last?.item.type === "assistant_message" ? (last.item.messageId ?? null) : null;
+/** The reply that a chat ends with. */
+export interface Said {
+  id: string;
+  text: string;
+  /** The human wrote since the last answer, so this one is for them. */
+  asked: boolean;
+  /** It leaves the human a question, in its words or beside them. */
+  asks: boolean;
+}
+
+type Row = { item: { type: string; text?: string; messageId?: string } };
+
+/**
+ * The reply that these rows end with. Null when nothing was said since the last message to the
+ * session, and undefined when they tell neither: Paseo itself writes why a turn failed, with no name.
+ */
+export function lastSaid(
+  rows: readonly Row[],
+  last: Turn | null,
+  asksBeside = false,
+): Said | null | undefined {
+  const said = rows.findLast(
+    ({ item }) =>
+      item.type === "user_message" ||
+      (item.type === "assistant_message" && item.messageId && item.text?.trim()),
+  )?.item;
+  if (!said) return undefined;
+  if (said.type === "user_message" || !said.messageId) return null;
+  const text = said.text ?? "";
+  // An answer that is no longer among the rows came before all of them.
+  const isAnswer = ({ item }: Row) =>
+    item.messageId !== undefined && item.messageId === last?.reply;
+  const answer = rows.findLastIndex(isAnswer);
+  const asked = rows.slice(answer + 1).some(({ item }) => item.type === "user_message");
+  return { id: said.messageId, text, asked, asks: asksBeside || asksIn(text) };
+}
+
+/** A question outside of code and of quotes, or a block that asks one. */
+const QUESTION = /？(?![」』”"])|\?(?:[)*_\s]|$)/;
+function asksIn(text: string): boolean {
+  if (partsIn(text).some(({ part }) => part.is === "ask")) return true;
+  let open = "";
+  return text.split("\n").some((line) => {
+    const inCode = open !== "";
+    open = fenceAfter(line, open);
+    return !inCode && !open && QUESTION.test(line.replace(/`[^`]*`/g, ""));
+  });
+}
+
+/** As short as “All good”, also beside an answer that is not long itself. */
+const SMALL = 500;
+const PART = 1 / 2;
+const lengthOf = (text: string) => text.trim().length;
+
+/**
+ * A job, a subagent, or another session woke this one, and it had little to say. Such a reply never
+ * takes the place of the answer that the human came for.
+ */
+const isSmall = ({ text, asked, asks }: Said, answer: number) =>
+  !asked && !asks && lengthOf(text) < Math.min(SMALL, answer * PART);
+
+type Answer = Pick<Turn, "reply" | "length" | "since">;
+const answerIn = (last: Turn | null): Answer => ({
+  ...(last?.reply ? { reply: last.reply } : {}),
+  ...(last?.length ? { length: last.length } : {}),
+  ...(last?.since ? { since: last.since } : {}),
+});
+
+/** What the human finds as the answer after a turn, and what was said after it. */
+function answerOf(last: Turn | null, said: Said | null | undefined): Answer {
+  if (said === null) return {};
+  if (!said) return answerIn(last);
+  const { reply, length = 0, since } = last ?? {};
+  // The turn ended without a word.
+  if (said.id === reply || said.id === since?.last) return answerIn(last);
+  if (!reply || !isSmall(said, length)) return { reply: said.id, length: lengthOf(said.text) };
+  const { count, first } = since ?? { count: 0, first: said.id };
+  const text = said.text.trim();
+  return { reply, length, since: { count: count + 1, first, last: said.id, text } };
 }
 
 const startOf = (last: Turn | null, at: string) => (last && !last.to ? last.from : at);
@@ -69,11 +157,12 @@ function waitOf({ running, said, asked }: Work, from: string, left: number) {
   return { waits: true, ...(others ? { left: others } : {}) };
 }
 
-/** A new turn. It keeps what the last one left, which its own end compares with. */
+/** A new turn. It keeps the answer, and what the last one left, which its own end compares with. */
 export const withStart = (last: Turn | null, from: string): Turn => ({
   from,
   ...(last?.waits ? { waits: true } : {}),
   ...(last?.left ? { left: last.left } : {}),
+  ...answerIn(last),
 });
 
 /** The turn waits for a permission, or no longer does. */

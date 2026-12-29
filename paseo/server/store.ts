@@ -102,12 +102,12 @@ export const endTurn = (
   paseo: Paseo,
   agentId: string,
   ends: readonly End[],
-  next: (last: Turn | null) => Turn,
+  next: (last: Turn | null, metadata: Metadata) => Turn,
 ) =>
   inTurn(agentId, async () => {
     const ref = paseo.agents.ref(agentId);
     const { metadata } = await sessionOf(paseo, agentId);
-    const noted = { ...withEnds(metadata, ends), [TURN]: next(readTurn(metadata)) };
+    const noted = { ...withEnds(metadata, ends), [TURN]: next(readTurn(metadata), metadata) };
     await ref.setMetadata(noted as never);
   });
 

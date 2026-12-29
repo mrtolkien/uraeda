@@ -13,7 +13,7 @@ type Reading = Pick<
 >;
 
 /**
- * The name of the finished reply that the user did not read. Null for a session that is read, or at
+ * The name of the answer to read, when a reply came that the user did not read. Null for a session that is read, or at
  * work. Paseo forgets its own mark as the chat comes up, and the sidebar notes its check a moment
  * later: either one says that the user was here.
  */
@@ -28,12 +28,14 @@ export function unreadReply(agent: Reading): string | null {
 /** What a chat that comes on screen is opened by. */
 export interface Opening {
   running: boolean;
-  /** The finished reply that the user did not read. */
+  /** The answer to read, when a reply came that the user did not read. */
   unread: string | null;
   /** The turn is over for Paseo, and its end is not noted yet, which takes a moment. */
   unnoted: boolean;
-  /** The reply that the noted turn ended with. */
+  /** The answer that the noted turn left. */
   last: string | null;
+  /** What was said last, at the end of the chat: the answer itself, or a small reply after it. */
+  newest: string | null;
 }
 
 export function openingOf(agent: Reading): Opening {
@@ -43,7 +45,8 @@ export function openingOf(agent: Reading): Opening {
     running: agent.status === "running",
     unread: unreadReply(agent),
     unnoted: agent.status === "idle" && finished && turn !== null && !turn.to,
-    last: turn?.reply ?? null,
+    last: (turn?.to && turn.reply) || null,
+    newest: (turn?.to && (turn.since?.last ?? turn.reply)) || null,
   };
 }
 

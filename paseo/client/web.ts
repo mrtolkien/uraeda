@@ -322,6 +322,14 @@ export function scrollerOf(node: PageNode, { getComputedStyle }: Page): PageNode
   return box;
 }
 
+/** Paseo's own name for the box that a chat scrolls in. */
+export const CHAT = '[data-testid="agent-chat-scroll"]';
+/** A message of a chat, by Paseo's name of it, while the chat has it drawn. */
+export const rowOf = (chat: PageNode, message: string) =>
+  Array.from(chat.querySelectorAll("[data-message-id]")).find(
+    (one) => one.getAttribute("data-message-id") === message,
+  );
+
 /**
  * Moves the chat, and makes it stay there. It follows its own end until the user turns the wheel
  * upward, so it is told that they did.

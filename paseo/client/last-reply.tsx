@@ -7,16 +7,18 @@ import { Heading } from "./heading.tsx";
 import { steady, type Theme } from "./look.ts";
 import { PutAway } from "./messages.tsx";
 import { Reply, type replySchema } from "./reply.tsx";
+import { Since } from "./since.tsx";
 
 /** How many of the choices are in sight: the others fold. */
 const SHOWN = 3;
 
-/** A reply of the chat. Under the last one of a turn stands what the agent chose in it without asking. */
+/** A reply of the chat, under the small ones that came after it. Under the last one of a turn stands what the agent chose in it without asking. */
 export function LastReply(props: PluginTimelineItemProps<z.output<typeof replySchema>>) {
   const { item, agentId, layout } = props;
   const { id, text } = item.data;
   return (
     <>
+      <Since id={id} agentId={agentId} theme={steady(props.theme)} />
       <Reply {...props} />
       <Chosen
         reply={nameOf(id, text)}
