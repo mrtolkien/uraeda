@@ -1,8 +1,8 @@
+import { unmarked } from "../shared/answers.ts";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { unmarked } from "./blocks.ts";
 import { Button } from "./controls.tsx";
 import type { Draft } from "./drafts.ts";
 import { LIFT } from "./glass.ts";

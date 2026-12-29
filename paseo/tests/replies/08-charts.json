@@ -1,0 +1,86 @@
+{
+  "blocks": [
+    {
+      "faults": [],
+      "line": 1,
+      "part": {
+        "is": "chart",
+        "of": {
+          "rows": [
+            {
+              "marked": false,
+              "name": "May",
+              "values": [
+                {
+                  "number": 12.0,
+                  "said": "12",
+                  "unit": ""
+                },
+                {
+                  "number": 30.0,
+                  "said": "30",
+                  "unit": ""
+                }
+              ]
+            },
+            {
+              "marked": false,
+              "name": "June",
+              "values": [
+                {
+                  "number": 25.0,
+                  "said": "25",
+                  "unit": ""
+                },
+                null
+              ]
+            },
+            {
+              "marked": false,
+              "name": "July",
+              "values": [
+                {
+                  "number": 41.0,
+                  "said": "41",
+                  "unit": ""
+                },
+                {
+                  "number": 38.0,
+                  "said": "38",
+                  "unit": ""
+                }
+              ]
+            }
+          ],
+          "series": [
+            "Sail",
+            "Motor"
+          ],
+          "title": "Boats in the harbour",
+          "unit": ""
+        }
+      }
+    },
+    {
+      "faults": [
+        "The chart “Mixed” has numbers in GB and in MB: give all in one."
+      ],
+      "line": 8,
+      "part": {
+        "is": "words",
+        "of": "**Mixed**\n\n| Mac | 4 GB |\n| --- | --- |\n| Phone | 800 MB |"
+      }
+    },
+    {
+      "faults": [
+        "The chart “One” needs two lines `name | number` or more."
+      ],
+      "line": 13,
+      "part": {
+        "is": "words",
+        "of": "**One**\n\n| Mac | 4 GB |\n| --- | --- |"
+      }
+    }
+  ],
+  "headline": "Charts"
+}

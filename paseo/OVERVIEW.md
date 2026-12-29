@@ -8,9 +8,9 @@ says what each session needs, and an overview of where a feature stands.
 
 Each agent gets five tools, with a few lines on when to use them. With them it says what the session
 is for and where it stands, sends a message, asks a question without stopping its turn, closes one,
-and records a choice that it made for you. They write only what these views show, and run without a
-permission prompt. The plugin also records the subagents of a session, and draws the replies in
-place of Paseo's own.
+and records a choice that it made for you. It is also told how to write its last reply, so that the
+chat can draw it. They write only what these views show, and run without a permission prompt. The
+plugin also records the subagents of a session, and draws the replies in place of Paseo's own.
 
 ## Setup
 
@@ -47,7 +47,12 @@ that does not call the tools shows its title and its state alone.
   message box with the words it is about, and leaves with your next message.
 - The inbox holds messages and questions, with a notification for each. A message stays new until
   you mark it as read.
-- Answers wait in the message box too, so you can answer several questions and send them at once.
+- A last reply is drawn where the agent wrote it: questions with their answers and pictures,
+  commands with a button, numbers as bars, words that changed, and what is missing or not tested.
+- Press an answer, and it waits in the message box. Press it again to take it out. "Send 2 answers"
+  sends them all in one message.
+- The pictures that an agent read stand small at the end of the chat once its turn is over, not
+  behind Paseo's folded line.
 - "Decided for you" lists the choices that the agent made without asking, with why, and what else
   was possible. Comment on one as on a paragraph. It sends no notification.
 - Paseo asks you again before it archives a workspace with a question that you did not answer, or a

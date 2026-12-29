@@ -2,10 +2,11 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Image, PixelRatio, useWindowDimensions, View } from "react-native";
 import { IconButton } from "./controls.tsx";
+import { walkOver } from "./over.ts";
 import { sizeOf } from "./picture.ts";
 import type { Props } from "./report.tsx";
 import { Sheet } from "./sheet.tsx";
-import { Walk } from "./walking.tsx";
+import { type Pictures, Walk } from "./walking.tsx";
 import { annotates } from "./web-annotate.ts";
 
 interface Several extends Props {
@@ -21,12 +22,22 @@ interface Several extends Props {
   marked?(name: string): number;
   /** What to do with one that cannot be shown here, in place of saying so. */
   otherwise?(name: string): void;
+  /** They stand in the chat, which can take them away while one is open. */
+  inChat?: boolean;
 }
 type Shown = Several & { at: number };
 
 /** Pictures of the overview, one of them large: ready for notes, where they can be written. */
-export function Gallery({ at, ...props }: Several) {
-  const { names, go } = props;
+export function Gallery({ at, inChat = false, ...props }: Several) {
+  const { agentId, names, go } = props;
+  const goes = annotates && inChat && at !== null;
+  useEffect(() => {
+    if (!goes) return;
+    walkOver(agentId, walkOf(props, at));
+    go(null);
+    // Once for each press.
+  }, [goes]);
+  if (goes) return null;
   if (annotates) return at === null ? null : <Marked {...props} at={at} />;
   return (
     <Sheet
@@ -54,18 +65,27 @@ function useFailed({ names, at, go, otherwise }: Shown, uri: string | null | und
   return failed;
 }
 
+const walkOf = (
+  {
+    names,
+    read,
+    marked,
+  }: Pick<Several, "names" | "read"> & { marked?: Several["marked"] | undefined },
+  at: number,
+): Pictures => {
+  const had = [...names];
+  return {
+    at,
+    many: had.length,
+    read: (place) => read(had[place]!),
+    marked: (place) => marked?.(had[place]!) ?? 0,
+  };
+};
+
 /** One picture over the page, with its notes, and the arrows to the others. */
 function Marked({ agentId, theme, compact, names, at, go, read, marked, otherwise }: Shown) {
   // The line can get more pictures meanwhile: these are the ones it had.
-  const [pictures] = useState(() => {
-    const had = [...names];
-    return {
-      at,
-      many: had.length,
-      read: (place: number) => read(had[place]!),
-      marked: (place: number) => marked?.(had[place]!) ?? 0,
-    };
-  });
+  const [pictures] = useState(() => walkOf({ names, read, marked }, at));
   return (
     <Walk
       agentId={agentId}

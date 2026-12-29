@@ -1,0 +1,59 @@
+{
+  "headline": "The page is written",
+  "blocks": [
+    {
+      "line": 2,
+      "part": {
+        "is": "run",
+        "of": {
+          "says": "Write the page",
+          "command": "cat > a.md <<'EOF'\n:::tip\nHello\n:::\nEOF"
+        }
+      }
+    },
+    {
+      "line": 12,
+      "part": {
+        "is": "run",
+        "of": {
+          "says": "Write another",
+          "command": "cat > b.md <<'EOF'\n```sh\njust try\n```\nEOF"
+        }
+      }
+    },
+    {
+      "line": 20,
+      "part": {
+        "is": "run",
+        "of": {
+          "says": "Test it",
+          "command": "just test"
+        }
+      }
+    },
+    {
+      "line": 28,
+      "part": {
+        "is": "ask",
+        "of": {
+          "question": "Ship it?",
+          "fact": "",
+          "answers": [
+            {
+              "words": "Now",
+              "then": "Today.",
+              "shown": null
+            },
+            {
+              "words": "Later",
+              "then": "On Monday.",
+              "shown": null
+            }
+          ],
+          "pick": null,
+          "why": ""
+        }
+      }
+    }
+  ]
+}

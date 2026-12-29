@@ -1,10 +1,10 @@
+import { unmarked } from "../shared/answers.ts";
 import type { PluginSidebarViewProps, WorkspaceRef } from "@getpaseo/plugin/client";
 import { useAgents, usePaseo } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Kind, Progress } from "../shared/progress.ts";
-import { unmarked } from "./blocks.ts";
 import { Button } from "./controls.tsx";
 import { Dot } from "./dot.tsx";
 import { LIFT } from "./glass.ts";

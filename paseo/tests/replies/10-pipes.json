@@ -1,0 +1,39 @@
+{
+  "blocks": [
+    {
+      "faults": [],
+      "line": 1,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": null,
+              "then": "As in a shell",
+              "words": "`a | b`"
+            },
+            {
+              "shown": null,
+              "then": "Escaped",
+              "words": "a | b"
+            },
+            {
+              "shown": {
+                "path": "shots/dash.png",
+                "state": null,
+                "title": "The dash"
+              },
+              "then": "",
+              "words": "The dash"
+            }
+          ],
+          "fact": "",
+          "pick": null,
+          "question": "Which **mark** goes between two names?",
+          "why": ""
+        }
+      }
+    }
+  ],
+  "headline": "Pipes"
+}

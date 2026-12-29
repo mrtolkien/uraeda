@@ -1,0 +1,30 @@
+{
+  "blocks": [
+    {
+      "faults": [],
+      "line": 1,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": null,
+              "then": "The suite",
+              "words": "Moyo"
+            },
+            {
+              "shown": null,
+              "then": "The app for agents",
+              "words": "Moyo Code"
+            }
+          ],
+          "fact": "",
+          "pick": 1,
+          "question": "Which app first?",
+          "why": "it is used every day"
+        }
+      }
+    }
+  ],
+  "headline": "One question"
+}

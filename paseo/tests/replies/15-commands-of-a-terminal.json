@@ -1,0 +1,27 @@
+{
+  "blocks": [
+    {
+      "faults": [],
+      "line": 1,
+      "part": {
+        "is": "run",
+        "of": {
+          "command": "cargo test \\\n    --all\necho done",
+          "says": "Test all"
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 7,
+      "part": {
+        "is": "run",
+        "of": {
+          "command": "cat <<'END'\n$ is the sign of a dollar\nEND",
+          "says": "Write it down"
+        }
+      }
+    }
+  ],
+  "headline": "Copies of a terminal"
+}

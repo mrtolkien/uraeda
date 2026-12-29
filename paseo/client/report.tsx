@@ -118,7 +118,8 @@ export function useFile(agentId: string, name: string, on = true, chat = false, 
     // The one before stays until the new one of the same name is read.
     placeholderData: (last, before) => (before?.queryKey[3] === name ? last : undefined),
     queryFn: () => read(name),
-    staleTime: Infinity,
+    // One that was not there can be by the next look.
+    staleTime: ({ state }) => (state.data === null ? 0 : Infinity),
     enabled: on,
   }).data;
 }

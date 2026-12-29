@@ -24,7 +24,7 @@ export function ChatSheets({
 }: ChatProps & {
   inbox: readonly Entry[];
   /** Keeps the card of a question at the end of the chat, as its own field does. */
-  put(id: string, as: "card" | "row"): void;
+  put(id: string, as: "begun" | "row"): void;
 }) {
   const { field, shut } = useOpenField(props.agentId);
   // A sheet that closes is still on screen for a moment, so the last question stays.
@@ -45,7 +45,7 @@ export function ChatSheets({
           entry={entry}
           open={isOpen}
           close={shut}
-          begun={() => put(entry.item.id, "card")}
+          begun={() => put(entry.item.id, "begun")}
           answered={() => put(entry.item.id, "row")}
           {...props}
         />

@@ -194,13 +194,16 @@ the last reply.
 ## Where things belong
 
 - **What the human adds is part of the message box.** "It should be clear those comments are 'part'
-  of the composer." They leave with the normal send, with no button of their own, and stand there
-  with the words they are about.
+  of the composer." They leave with the normal send, and stand there with the words they are about.
 - **An answer is one of them.** "Answering questions should behave like commenting a line, or
   commenting an image: it should be put in the composer!" An answer that left at once made
   "answering multiple questions" start a turn each. It stands in the message box under its question,
   the chat goes to the next question, and all the answers leave together. Until they do, the
   question is calm, and the session still needs the human.
+- **A press on an answer only picks it.** The pick waits in the message box, a second press takes it
+  out, and "Send 2 answers" under the questions "sends them together and starts the next turn". It
+  is the same on every question, and the button is the message box's own send: a comment that waits
+  there goes along. Paseo's app on a phone lets no plugin send, so there the button is Paseo's.
 - **What the agent chose alone is commented on, not switched.** A list of those choices was proposed
   with a button to change one: "Instead of "change it" it should behave like our comment system imo.
   I can just click one and enter text, and it goes in the composer. I like the idea though." Why and
@@ -232,6 +235,22 @@ the last reply.
   read opens with the first line of that reply at the top of its chat. A reply that fits the pane, a
   read session, a turn that runs, and a chat left scrolled up open as before. It is no setting, and
   it marks nothing as read.
+- **A last reply is read in seconds.** "Good formatting, visual hierarchy, graphics, buttons", with
+  "the same amount of information. If anything, I would want a bit more. I just want to be able to
+  digest it almost instantly". It is the agent's own text: a headline, then blocks between the words
+  for questions, pictures, commands, numbers, changed words, and what is missing, each drawn where
+  it stands (`paseo/shared/reply.ts`). Nothing that the agent wrote disappears: what cannot be drawn
+  is shown as words. A question has the colour of what needs the human until it is answered, and its
+  buttons are off while its turn runs. The choices made for them stand under the reply, three in
+  sight and the others folded.
+- **Both apps read one text.** `paseo/tests/replies/` has the texts of Moyo Code with what is read
+  in each, and the plugin's reader gives the same.
+- **A question says how far its answer reaches**, such as "For the widget only", when it could be
+  taken for a rule.
+- **A picture is seen without a press.** "I shouldn't have to click a small line to see images btw.
+  Should have small thumbnails at least." One that the agent read is small in its row. Once Paseo
+  folds the turn into "Read 3 files", they stand at the end of the chat, but for those that the last
+  reply shows itself.
 - **The views know no project.** "Should be pretty agnostic to the project": the names of platforms,
   steps, and parts are the agent's words, never a list in the plugin.
 

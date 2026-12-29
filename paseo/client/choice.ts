@@ -67,9 +67,19 @@ export const openField = () => field;
 
 /** The comment that takes the message box with it as soon as it is in there. */
 let toSend: { agentId: string; id: string } | null = null;
+/** A press that nothing answered by then is over: it must not send what is typed later. */
+const PATIENCE = 5000;
 export function sendWith(agentId: string, id: string) {
-  toSend = { agentId, id };
+  const asked = { agentId, id };
+  toSend = asked;
+  listeners.forEach((listener) => listener());
+  setTimeout(() => {
+    if (toSend === asked) toSend = null;
+  }, PATIENCE);
 }
+/** What was asked to send, new at each press: the comment can be in the message box already. */
+export const useToSend = (agentId: string) =>
+  useSyncExternalStore(listen, () => (toSend?.agentId === agentId ? toSend : null));
 /** True once, for the session whose message box has that comment now. */
 export function takeSend(agentId: string, inBox: (id: string) => boolean): boolean {
   if (toSend?.agentId !== agentId || !inBox(toSend.id)) return false;

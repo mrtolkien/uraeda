@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { type Comment, isAnswer, newId, waiting, writtenFor } from "../shared/comment.ts";
-import { inOneLine } from "./answers.ts";
+import { inOneLine } from "../shared/answers.ts";
 import { plainLines } from "./blocks.ts";
 import { sendWith } from "./choice.ts";
 import { nounOf, useComments } from "./comments.ts";

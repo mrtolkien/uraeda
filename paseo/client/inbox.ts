@@ -3,7 +3,7 @@ import { useCallback, useMemo } from "react";
 import { doAct } from "../shared/acts.ts";
 import { answerTo, keptComments, waiting } from "../shared/comment.ts";
 import { type Draft, INBOX, keptRead, type Question, readItems } from "../shared/inbox.ts";
-import { NOTHING } from "./answers.ts";
+import { NOTHING } from "../shared/answers.ts";
 import { change, WRITTEN } from "./kept.ts";
 import { useKept } from "./use-kept.ts";
 

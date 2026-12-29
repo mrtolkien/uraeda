@@ -1,0 +1,30 @@
+{
+  "blocks": [
+    {
+      "faults": [],
+      "line": 1,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": null,
+              "then": "It is short",
+              "words": "The first"
+            },
+            {
+              "shown": null,
+              "then": "It is long",
+              "words": "The second"
+            }
+          ],
+          "fact": "",
+          "pick": 1,
+          "question": "Which one?",
+          "why": "because it says more"
+        }
+      }
+    }
+  ],
+  "headline": "Lines that go on"
+}

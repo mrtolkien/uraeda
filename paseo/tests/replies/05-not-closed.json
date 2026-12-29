@@ -1,0 +1,40 @@
+{
+  "blocks": [
+    {
+      "faults": [
+        "`:::missing` has no line `:::` that closes it."
+      ],
+      "line": 1,
+      "part": {
+        "is": "missing",
+        "of": [
+          "No phone was tried"
+        ]
+      }
+    },
+    {
+      "faults": [
+        "`:::run Try it` has no line `:::` that closes it."
+      ],
+      "line": 6,
+      "part": {
+        "is": "run",
+        "of": {
+          "command": "just try",
+          "says": "Try it"
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 8,
+      "part": {
+        "is": "missing",
+        "of": [
+          "The Windows app"
+        ]
+      }
+    }
+  ],
+  "headline": "Something is not closed"
+}

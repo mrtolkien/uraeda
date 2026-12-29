@@ -33,7 +33,7 @@ const SHOWN = 4;
 const APART = 16;
 
 /** The newest first. */
-function useDecisions(agentId: string): Decision[] {
+export function useDecisions(agentId: string): Decision[] {
   const stored = useAgent(agentId, (agent) => agent.metadata[DECISIONS]);
   return useMemo(() => readDecisions({ [DECISIONS]: stored }).toReversed(), [stored]);
 }
@@ -48,7 +48,7 @@ interface Props {
  * What was chosen, why, and what else was possible, all of it in sight: a press is for a comment, as
  * on a paragraph of a reply.
  */
-function DecisionCard({
+export function DecisionCard({
   decision,
   head,
   ...props

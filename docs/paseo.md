@@ -228,15 +228,54 @@ Press its title to fold it. When the turn ends while you read or answer it, it s
 your screen, with your words and your cursor.
 
 **Your answers wait in the message box, as comments do**, so you can answer several questions and
-send them at once. "Answer", or Enter in its field, puts one there and brings you to the next
-question. They leave with your next message, which can have words and comments of its own. "Send",
-or Cmd+Enter in the field, sends it all at once. Until then, the pencil under the question changes
-the answer, and the cross in the message box takes it out. The session stays orange, with "Answered,
-not sent" once no question is left.
+send them at once. Press an answer to put it there, and press it again to take it out. For your own
+words, "Answer", or Enter in the field, does the same and brings you to the next question. "Send 2
+answers", or Cmd+Enter in the field, sends them all in one message, with your words and comments
+that wait there. In Paseo's own app on a phone, its send button does that. Until then, the pencil
+under the question changes the answer, and the cross in the message box takes it out. The session
+stays orange, with "Answered, not sent" once no question is left.
 
 <img src="images/paseo/answers.webp" alt="Two answers in the message box, each under its question, and the next question above them" width="420">
 
 <img src="images/paseo/question.webp" alt="A question with its context, and its answers with what speaks for and against each" width="420">
+
+## The last reply
+
+When a turn ends with more than a few sentences, asks something, or shows something, the agent
+writes its last message as Markdown with blocks between the words, and the chat draws each block
+where it stands:
+
+| Block     | What you see                                                                               |
+| --------- | ------------------------------------------------------------------------------------------ |
+| `ask`     | a question with its answers to press, side by side with their pictures when they have some |
+| `show`    | pictures, large when there are one or two, such as before and after                        |
+| `run`     | a command, and a button that runs it in a terminal beside the chat                         |
+| `measure` | numbers before and after, as bars, or as words when they cannot be compared                |
+| `chart`   | several numbers as bars on one scale, or a table when each name has several                |
+| `changed` | the words that changed in a text, with what is gone struck through                         |
+| `missing` | what is not there or not tested                                                            |
+
+```text
+# The widget shows whole names
+
+:::ask Should the app take the new font too?
+- Widget only | The app stays as you know it.
+- Both | The lists of the app get one task less on a screen.
+Pick: Widget only, because nobody asked for the app.
+:::
+```
+
+Its first line says where it stands, and under it stands what the agent chose for you. You can
+comment on each block as on any paragraph. What cannot be drawn is there as the agent wrote it, so
+nothing is lost.
+
+A question waits for you once its turn is over: until then its buttons are off. It is in the inbox
+too, and one that the agent asks again in the same words waits once, with the answer that you picked
+already. An old reply reads its pictures again after a restart, so it can show a newer file of the
+same name.
+
+Moyo Code reads the same blocks. A session that has its instructions gets no second ones from the
+plugin, and neither does a session that another agent started, whose reply no person reads.
 
 ## Decided for you
 
@@ -317,8 +356,9 @@ In Paseo's app on a phone, a theme is its colours alone. In a browser on the pho
 
 ## What agents are told
 
-The plugin gives five tools to every agent that Paseo starts, with a few lines on when to use them.
-They write only what you see in these views, and run without asking you:
+The plugin tells every agent that Paseo starts how to write [its last reply](#the-last-reply), and
+gives it five tools, with a few lines on when to use them. They write only what you see in these
+views, and run without asking you:
 
 | Tool                     | What it does                                                     |
 | ------------------------ | ---------------------------------------------------------------- |

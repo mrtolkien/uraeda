@@ -235,6 +235,7 @@ export function Button({
   first = false,
   tall,
   off,
+  wraps = false,
   onPress,
 }: {
   label: string;
@@ -247,6 +248,8 @@ export function Button({
   first?: boolean;
   tall?: boolean;
   off?: boolean;
+  /** Its words are an agent's: they take a second line where they have no room. */
+  wraps?: boolean;
   onPress(): void;
 }) {
   const { colors } = theme;
@@ -268,7 +271,9 @@ export function Button({
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        height: tall ? 40 : 28,
+        ...(wraps
+          ? { flexShrink: 1, minHeight: tall ? 40 : 28, paddingVertical: 4 }
+          : { height: tall ? 40 : 28 }),
         paddingHorizontal: 12,
         borderRadius: 7,
         borderWidth: strong ? 0 : 1,
@@ -278,7 +283,14 @@ export function Button({
       })}
     >
       {icon ? <Icon name={icon} size={15} color={ink} /> : null}
-      <Text style={{ color: ink, fontSize: size(theme).small + 1, fontWeight: "500" }}>
+      <Text
+        style={{
+          ...(wraps ? { flexShrink: 1 } : {}),
+          color: ink,
+          fontSize: size(theme).small + 1,
+          fontWeight: "500",
+        }}
+      >
         {label}
       </Text>
       {hint ? (

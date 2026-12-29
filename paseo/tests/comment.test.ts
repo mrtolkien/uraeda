@@ -4,6 +4,7 @@ import {
   answerTo,
   attached,
   type Comment,
+  isInBox,
   keptComments,
   readMessage,
   waiting,
@@ -151,4 +152,14 @@ test("a comment taken out of the message box keeps its words for its part", () =
 test("a comment that cannot be read leaves the others", () => {
   const list = keptComments.read({ "uraeda.comments": [{ id: 4 }, comment("a")] });
   assert.deepEqual(textsOf(list), ["Words a"]);
+});
+
+test("a message is sent once its box has each answer as it was picked last, and no other", () => {
+  const [a, b] = [comment("a"), comment("b")];
+  const chip = (one: Comment) => ({ id: one.id, text: attached(one) });
+  const list = [a, b, comment("gone", { sentAt: at })];
+  assert.equal(isInBox([chip(a), chip(b)], list), true);
+  assert.equal(isInBox([chip(a)], list), false);
+  assert.equal(isInBox([chip(a), chip({ ...b, text: "Before" })], list), false);
+  assert.equal(isInBox([chip(a), chip(b), chip(comment("taken out"))], list), false);
 });

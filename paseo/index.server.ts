@@ -1,7 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { answerActs } from "./server/acts.ts";
 import { allowOwnTools } from "./server/allow.ts";
-import { guardArchive } from "./server/archive.ts";
+import { guardArchive, PARENT } from "./server/archive.ts";
 import { markFeatures } from "./server/feature.ts";
 import { answerFiles } from "./server/files.ts";
 import {
@@ -23,6 +23,7 @@ import { answerRuns } from "./server/run-view.ts";
 import { COMMAND, followScripts } from "./server/script.ts";
 import { holdPaseo, type Paseo } from "./server/store.ts";
 import { showComments } from "./server/sent.ts";
+import { replyInstructions } from "./server/reply.ts";
 import { recordSubagents } from "./server/subagents.ts";
 import { recordTurns } from "./server/turn.ts";
 import { answerWalls } from "./server/wallpaper.ts";
@@ -63,8 +64,14 @@ export default function contribute(server: PluginServerContext) {
       scripts.command,
       appendSystemPrompt ? localNotes(request.cwd) : [],
     ]);
+    const before = request.appendSystemPrompt ?? [];
     const own = [PROGRESS_INSTRUCTIONS, INBOX_INSTRUCTIONS, DECISION_INSTRUCTIONS];
-    const instructions = [...(tools ? own : []), ...notes];
+    const instructions = [
+      // An agent reads the last words of one that it started, and draws nothing.
+      ...(request.labels[PARENT] ? [] : replyInstructions(before)),
+      ...(tools ? own : []),
+      ...notes,
+    ];
     return {
       ...request,
       ...(tools
@@ -73,9 +80,7 @@ export default function contribute(server: PluginServerContext) {
             tools: [...request.tools, progressTool, messageTool, askTool, closeTool, decideTool],
           }
         : {}),
-      ...(appendSystemPrompt
-        ? { appendSystemPrompt: [...(request.appendSystemPrompt ?? []), ...instructions] }
-        : {}),
+      ...(appendSystemPrompt ? { appendSystemPrompt: [...before, ...instructions] } : {}),
     };
   });
   return () => {

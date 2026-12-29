@@ -10,6 +10,7 @@ import {
   attached,
   type Comment,
   comments as source,
+  isInBox,
   isQueued,
   isWritten,
   keepSent,
@@ -18,7 +19,7 @@ import {
   writtenFor,
 } from "../shared/comment.ts";
 import { plain, plainLines } from "./blocks.ts";
-import { sendWith, takeSend } from "./choice.ts";
+import { sendWith, takeSend, useToSend } from "./choice.ts";
 import { nounOf, useComments } from "./comments.ts";
 import {
   Button,
@@ -30,7 +31,7 @@ import {
 } from "./controls.tsx";
 import { finderOf } from "./find-card.ts";
 import { Heading } from "./heading.tsx";
-import { flush } from "./kept.ts";
+import { changesOf, flush } from "./kept.ts";
 import { comeBack, isSend, isUnsure, leave, leaveAlone, leftHere, wasQueued } from "./leaving.ts";
 import { accentInk, type Theme, thin, type, wellColor } from "./look.ts";
 import { Quotes } from "./quotes.tsx";
@@ -47,7 +48,7 @@ const AROUND = 64;
 type Composer = ReturnType<typeof useComposers>[number];
 
 /** The workspaces that the message names have chips too, which are not this file's. */
-const ownIn = (composer: Composer | undefined) =>
+export const ownIn = (composer: Composer | undefined) =>
   (composer?.attachments ?? []).flatMap(({ sourceId, item }) =>
     sourceId === source.id ? [item] : [],
   );
@@ -70,6 +71,13 @@ function lettersFor(list: readonly Comment[], room: number): number {
 const CLEARED = 300;
 /** A phone's app tells no plugin of a press on a cross: a message that arrives says it was a send. */
 const ARRIVED = 4000;
+/**
+ * Paseo shares the message box between the devices of a session. A chip that changes on one is taken
+ * out and put in again, so on the other it is gone for a moment, as after a send.
+ */
+const COMES_BACK = 700;
+/** How long a chip that another device changed takes to come. */
+const ELSEWHERE = 1000;
 /** When a message that has to wait is in Paseo's queue. */
 const QUEUED = 1000;
 /** What a phone's screen leaves beside the line of chips. */
@@ -162,6 +170,16 @@ function fill(
   }
 }
 
+/**
+ * The words that have changed since their chip was made. When another device did it, its message box
+ * brings them by itself, and two that write them would take turns.
+ */
+const changedIn = (chips: ReadonlyMap<string, { text?: string }>, waiting: readonly Comment[]) =>
+  waiting
+    .map((one) => ({ now: attached(one), was: chips.get(one.id)?.text }))
+    .flatMap(({ now, was }) => (was === undefined || was === now ? [] : [now]))
+    .join();
+
 const shortened = ({ passage, text }: Comment) => ({ passage: passage.slice(0, PASSAGE), text });
 
 /** Takes away the chips of comments that wait no more, but for those whose message came back. */
@@ -169,33 +187,81 @@ function cameBack(
   composer: Composer,
   chips: ReadonlyMap<string, unknown>,
   comments: readonly Comment[],
-): string[] {
-  const back: string[] = [];
+): Comment[] {
+  const back: Comment[] = [];
   for (const id of chips.keys()) {
     const comment = comments.find((one) => one.id === id);
     if (comment && !comment.sentAt && !isWritten(comment)) continue;
-    if (comment && leftHere(id)) back.push(id);
+    if (comment && leftHere(id)) back.push(comment);
     else composer.removeAttachment({ sourceId: source.id, itemId: id });
   }
   return back;
 }
 
-/** Sends the message once a comment that ⌘↵ ended is in it, with its last words. */
-function goAlong(
-  composer: Composer,
-  chips: ReadonlyMap<string, { text?: string | null }>,
-  waiting: Comment[],
-  agentId: string,
-) {
-  const inBox = (id: string) => {
-    const comment = waiting.find((one) => one.id === id);
-    return comment !== undefined && chips.get(id)?.text === attached(comment);
-  };
+/** Sends the message once a comment that ⌘↵ ended is in it, and each other one with its last words. */
+function goAlong(composer: Composer, waiting: Comment[], agentId: string) {
+  const own = ownIn(composer);
+  const inBox = (id: string) => own.some((one) => one.id === id) && isInBox(own, waiting);
   if (!takeSend(agentId, inBox)) return;
   composer
     .focus()
     .then(() => pressSend())
     .catch((error) => console.error("The message was not sent", error));
+}
+
+/** What was drawn last, for an act that comes later. */
+function useLast<T>(now: T) {
+  const last = useRef(now);
+  useEffect(() => {
+    last.current = now;
+  });
+  return last;
+}
+
+/** How long something is as it is, by its name: a view that is drawn again does not start over. */
+function useSince() {
+  const last = useRef({ name: "", at: 0 });
+  return (name: string) => {
+    if (last.current.name !== name) last.current = { name, at: Date.now() };
+    return Date.now() - last.current.at;
+  };
+}
+
+/**
+ * Some comments left with a message. With words, a row under it shows them, and what this returns
+ * says that the message is in the chat. Alone, the reply before them does.
+ */
+function noteSent(
+  gone: readonly Comment[],
+  on: { alone: boolean; isQueued(): Promise<boolean>; keep(row: string): Promise<unknown> },
+) {
+  const ids = gone.map(({ id }) => id);
+  const noteQueued = async () => {
+    if (await on.isQueued()) wasQueued(ids);
+  };
+  if (on.alone) {
+    leaveAlone(ids);
+    setTimeout(() => void noteQueued(), QUEUED);
+    return null;
+  }
+  const show = (row: string) =>
+    void noteQueued()
+      .then(() => on.keep(row))
+      .catch(notShown);
+  return leave(ids, show, ARRIVED);
+}
+
+/** A press on "Send" when the message box has the answer already: nothing else would change in it. */
+function useAskedSend(
+  composer: Composer | undefined,
+  comments: readonly Comment[],
+  agentId: string,
+) {
+  const asked = useToSend(agentId);
+  useEffect(() => {
+    if (asked && composer) goAlong(composer, waitingOf(comments), agentId);
+    // Once for each press: a change of the message box looks by itself.
+  }, [asked]);
 }
 
 /**
@@ -220,15 +286,12 @@ export function CommentChips({
   const promptedBefore = useRef(prompted);
   const had = useRef<ReadonlySet<string>>(new Set());
   const arrival = useRef<{ before: string | null; add(): void } | null>(null);
-  const last = useRef({ composer, comments });
+  const last = useLast({ composer, comments });
   /** What was typed while the chips were all there: a send clears both, one after the other or at once. */
   const words = useRef("");
-  useEffect(() => {
-    last.current = { composer, comments };
-  });
-
   const crossed = useChipPresses(last, openPopover);
   const leaving = useKeyboardLeaving();
+  const since = useSince();
 
   useEffect(() => {
     if (arrival.current && arrival.current.before !== prompted) arrival.current.add();
@@ -257,35 +320,31 @@ export function CommentChips({
         for (const id of ids) crossed.current.delete(id);
         if (!queued && !isSend(look)) return act("cross", ids);
         const at = new Date().toISOString();
-        const noteQueued = async () => {
-          if (await queueHas(paseo, agentId, gone)) wasQueued(ids);
-        };
-        if (!words.current) {
-          leaveAlone(ids);
-          setTimeout(() => void noteQueued(), QUEUED);
-          return left(gone, at, true);
-        }
-        const list = gone.map(shortened);
-        const show = (row: string) => {
-          arrival.current = null;
-          noteQueued()
-            .then(() => keep({ agentId, id: row, ids, comments: list }))
-            .catch(notShown);
-        };
-        const add = leave(ids, show, ARRIVED);
-        arrival.current = { before: promptedBefore.current, add };
-        if (arrived) add();
-        left(gone, at);
+        const add = noteSent(gone, {
+          alone: !words.current,
+          isQueued: () => queueHas(paseo, agentId, gone),
+          keep: (row) => {
+            arrival.current = null;
+            return keep({ agentId, id: row, ids, comments: gone.map(shortened) });
+          },
+        });
+        if (add) arrival.current = { before: promptedBefore.current, add };
+        if (arrived) add?.();
+        left(gone, at, !words.current);
       };
       const unsure = isUnsure(look);
-      if (!typed && !unsure) return settle();
+      const back = COMES_BACK - since(ids.join());
+      if (!typed && !unsure && (arrived || look.crossed || back <= 0)) return settle();
       let over = false;
       const later = async () => {
         // A message that waits behind a turn arrives with it: until then it is in Paseo's queue.
         const queued = unsure && (await queueHas(paseo, agentId, gone));
         if (!over) settle(queued);
       };
-      const timer = setTimeout(() => void later(), unsure ? ARRIVED : CLEARED);
+      const timer = setTimeout(
+        () => void later(),
+        unsure ? ARRIVED : look.crossed ? CLEARED : back,
+      );
       return () => {
         over = true;
         clearTimeout(timer);
@@ -296,15 +355,21 @@ export function CommentChips({
     words.current = composer.prompt.trim();
     const back = cameBack(composer, chips, comments);
     if (back.length) {
-      comeBack(back, (row) => keep({ agentId, id: row, ids: [], comments: [] }).catch(notShown));
-      left(
-        comments.filter(({ id }) => back.includes(id)),
-        null,
-      );
+      const ids = back.map(({ id }) => id);
+      comeBack(ids, (row) => keep({ agentId, id: row, ids: [], comments: [] }).catch(notShown));
+      left(back, null);
     }
-    fill(composer, waiting, { agentId, hostId, screen });
-    goAlong(composer, chips, waiting, agentId);
+    const put = () => {
+      fill(composer, waiting, { agentId, hostId, screen });
+      goAlong(composer, waiting, agentId);
+    };
+    const changed = changedIn(chips, waiting);
+    const others = ELSEWHERE - since(changed);
+    if (!changed || changesOf(agentId) || others <= 0) return put();
+    const timer = setTimeout(put, others);
+    return () => clearTimeout(timer);
   }, [agentId, comments, composer, hostId, keep, leaving, paseo, prompted, screen, act, left]);
+  useAskedSend(composer, comments, agentId);
   if (!followsPage || !waitingOf(comments).length) return null;
   return <Quotes agentId={agentId} theme={theme} compact={layout.compact} />;
 }

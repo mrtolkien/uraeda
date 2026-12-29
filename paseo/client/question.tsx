@@ -1,10 +1,9 @@
 import { useComposers } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
-import { type RefObject, useContext, useEffect, useRef, useState } from "react";
+import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
+import { type ReactNode, type RefObject, useContext, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Question as Asked } from "../shared/inbox.ts";
-import { draftOf, letter, nextToAnswer, NOTHING, textOf } from "./answers.ts";
-import { unmarked } from "./blocks.ts";
+import { draftOf, letter, nextToAnswer, NOTHING, textOf, unmarked } from "../shared/answers.ts";
 import { sendWith } from "./choice.ts";
 import { atChat, InView } from "./comments.ts";
 import { Button, commentKeys, Growing, hideKeyboard } from "./controls.tsx";
@@ -26,8 +25,12 @@ import {
   wellColor,
 } from "./look.ts";
 import { Marks } from "./marks.tsx";
+import { isAddress } from "./named.ts";
+import { isDrawn } from "./opens.tsx";
+import { useSendAnswers } from "./pick.tsx";
 import { Note, Paragraphs } from "./reply.tsx";
 import { Sheet, useSheets } from "./sheet.tsx";
+import { Look } from "./shots.tsx";
 import { Smooth } from "./smooth.tsx";
 import { followsPage, holdTop } from "./web.ts";
 
@@ -52,18 +55,39 @@ function useWriting(
   body?: RefObject<View | null>,
 ) {
   const id = entry?.item.id ?? "";
-  const pick = entry?.draft ?? NOTHING;
   const { draft, place, takeOut } = useAnswer(agentId, { id, question: asked.question });
   const [changing, setChanging] = useChanging(agentId, id);
+  /** The answer that a change began with: a pick takes its place at once, and "Cancel" brings it back. */
+  const [before, setBefore] = useState<string | null>(null);
   const goOn = useGoOn({ agentId, id, compact });
   const [composer] = useComposers({ agentId });
   // The card can leave the screen while its words are typed: they are stored first.
   useEffect(() => () => flush(agentId), [agentId]);
   const placed = entry?.waits ? entry.placed : null;
+  const written = entry?.draft ?? NOTHING;
+  // It can have changed in the message box, or in another card of the question: that one is newer.
+  const pick =
+    placed !== null && textOf(asked.options, written) !== placed
+      ? draftOf(asked.options, placed)
+      : written;
   const text = textOf(asked.options, pick);
+  const { inbox } = useInbox(agentId);
+  const waiting = useSendAnswers(agentId);
+  const others = inbox.filter(
+    ({ item, waits, placed }) => waits && placed !== null && item.id !== id,
+  );
+  const say = (next: typeof pick, inBox: boolean) => {
+    on.begun?.();
+    draft(next);
+    const words = textOf(asked.options, next);
+    if (!inBox) return;
+    if (words) place(words);
+    else takeOut();
+  };
   const put = () => {
     hideKeyboard();
     shut();
+    setBefore(null);
     setChanging(false);
     on.answered?.();
     return place(text);
@@ -74,24 +98,41 @@ function useWriting(
     placed,
     changing,
     takeOut,
-    draft(next: typeof pick) {
-      on.begun?.();
-      draft(next);
+    /** How many answers leave with a press on "Send". */
+    many: others.length + (text ? 1 : 0),
+    /** The answer is in the message box at once, and out of it with a second press. The card stays open for words. */
+    choose(option: number) {
+      setChanging(true);
+      // One that was taken out of the message box can still be marked: a press puts it back.
+      const isOut = placed !== null && pick.option === option;
+      say({ ...pick, option: isOut ? null : option }, true);
     },
+    /** Words about an answer that is in the message box go there too: its own send would leave them out. */
+    draft: (next: typeof pick) => say(next, placed !== null),
     /** It can have been changed in the message box. */
     edit() {
       if (placed !== null) draft(draftOf(asked.options, placed));
+      setBefore(placed);
       holdTop(body?.current);
       setChanging(true);
     },
-    cancel: placed === null ? null : () => setChanging(false),
+    cancel:
+      before === null
+        ? null
+        : () => {
+            draft(draftOf(asked.options, before));
+            if (placed !== before) place(before);
+            setBefore(null);
+            setChanging(false);
+          },
     keep() {
       if (!text) return;
       put();
       goOn();
     },
     send() {
-      if (!text) return;
+      // Nothing is picked here: those that wait in the message box leave.
+      if (!text) return others.length ? waiting.send() : undefined;
       sendWith(agentId, put());
       // The message box takes the answer once it is on screen, and then goes: see `CommentChips`.
       composer?.focus().catch((error) => console.error("The answer was not sent", error));
@@ -132,7 +173,7 @@ function AnswerField({
   autoFocus?: boolean;
   open?(): void;
 }) {
-  const { pick, text, draft, keep, send, cancel } = answer;
+  const { pick, text, draft, keep, send, many, cancel } = answer;
   const isPicked = pick.option !== null && asked.options[pick.option] !== undefined;
   return (
     <AnswerBox
@@ -144,6 +185,7 @@ function AnswerField({
       change={(next) => draft({ ...pick, words: next })}
       keep={keep}
       send={send}
+      many={many}
       cancel={cancel}
       {...more}
     />
@@ -177,7 +219,7 @@ export function ChatAnswer(props: QuestionProps & { open: boolean; close(): void
 
 function Asking({ theme, answer, open, ...props }: Answering & { open(): void }) {
   const { asked, entry, agentId, compact } = props;
-  const { pick, placed, draft } = answer;
+  const { pick, placed, choose } = answer;
   const sheets = useSheets(compact);
   const look = type(theme);
   const waits = entry?.waits ?? false;
@@ -194,16 +236,26 @@ function Asking({ theme, answer, open, ...props }: Answering & { open(): void })
     );
   return (
     <View style={{ gap: 22 }}>
-      <View style={{ gap: 4 }}>
-        <Heading icon="Scale" title="Why it matters" theme={theme} />
-        <Text selectable style={look.body}>
-          <Marks text={asked.why} theme={theme} />
-        </Text>
-      </View>
-      <View style={{ gap: 4 }}>
-        <Heading icon="BookOpen" title="Context" theme={theme} />
-        <Paragraphs text={asked.context} ready theme={theme} agentId={agentId} compact={compact} />
-      </View>
+      {asked.why ? (
+        <View style={{ gap: 4 }}>
+          <Heading icon="Scale" title="Why it matters" theme={theme} />
+          <Text selectable style={look.body}>
+            <Marks text={asked.why} theme={theme} />
+          </Text>
+        </View>
+      ) : null}
+      {asked.context ? (
+        <View style={{ gap: 4 }}>
+          <Heading icon="BookOpen" title="Context" theme={theme} />
+          <Paragraphs
+            text={asked.context}
+            ready
+            theme={theme}
+            agentId={agentId}
+            compact={compact}
+          />
+        </View>
+      ) : null}
       <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
         <Heading icon="Split" title={waits ? "Your options" : "The options"} theme={theme} />
         {asked.options.map((option, index) => (
@@ -214,8 +266,23 @@ function Asking({ theme, answer, open, ...props }: Answering & { open(): void })
             on={pick.option === index}
             off={!waits}
             theme={theme}
-            press={() => draft({ ...pick, option: pick.option === index ? null : index })}
-          />
+            press={() => choose(index)}
+          >
+            {option.picture && !isDrawn(option.picture) ? (
+              <Markdown>
+                {isAddress(option.picture)
+                  ? `[${option.picture}](${option.picture})`
+                  : `\`${option.picture}\``}
+              </Markdown>
+            ) : option.picture ? (
+              <Look
+                shot={{ path: option.picture, title: unmarked(option.answer) }}
+                version={entry?.item.id ?? ""}
+                room={200}
+                {...{ agentId, theme, compact }}
+              />
+            ) : null}
+          </Option>
         ))}
       </View>
       {waits ? (
@@ -269,6 +336,7 @@ function AnswerBox({
   change,
   keep,
   send,
+  many,
   cancel,
   open,
 }: {
@@ -282,6 +350,8 @@ function AnswerBox({
   change(words: string): void;
   keep(): void;
   send(): void;
+  /** How many answers go with it. */
+  many: number;
   /** Leaves the answer that is in the message box as it is. */
   cancel: (() => void) | null;
   open?(): void;
@@ -339,7 +409,13 @@ function AnswerBox({
       >
         {cancel ? <Button label="Cancel" theme={theme} tall={compact} onPress={cancel} /> : null}
         {followsPage ? (
-          <Button label="Send" theme={theme} tall={compact} off={off} onPress={send} />
+          <Button
+            label={many > 1 ? `Send ${many} answers` : "Send"}
+            theme={theme}
+            tall={compact}
+            off={!many}
+            onPress={send}
+          />
         ) : null}
         <Button
           strong
@@ -361,6 +437,7 @@ function Option({
   off,
   theme,
   press,
+  children,
 }: {
   name: string;
   option: Asked["options"][number];
@@ -368,6 +445,8 @@ function Option({
   off: boolean;
   theme: Theme;
   press(): void;
+  /** What it looks like. */
+  children?: ReactNode;
 }) {
   const { colors } = theme;
   const look = type(theme);
@@ -415,12 +494,15 @@ function Option({
           <Text style={{ ...look.h3, flexShrink: 1 }}>
             <Marks text={option.answer} theme={theme} />
           </Text>
-          {option.recommended ? <Recommended theme={theme} /> : null}
+          {option.recommended === undefined ? null : <Recommended theme={theme} />}
         </View>
       </View>
-      <Text style={look.body}>
-        <Marks text={option.effect} theme={theme} />
-      </Text>
+      {option.effect ? (
+        <Text style={look.body}>
+          <Marks text={option.effect} theme={theme} />
+        </Text>
+      ) : null}
+      {children}
       <View style={{ gap: 3 }}>
         {facts.map((fact) => (
           <View key={fact.text} style={{ flexDirection: "row", gap: 8 }}>

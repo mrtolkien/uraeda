@@ -118,6 +118,13 @@ export const isWritten = ({ open }: Comment) => open !== undefined;
 /** Those that leave with the next message. */
 export const waiting = (list: List) => list.filter((one) => !one.sentAt && !isWritten(one));
 
+/** Whether the message box has all that waits with its last words, and nothing else: it can be sent. */
+export const isInBox = (box: readonly { id: string; text?: string | null }[], list: List) => {
+  const own = waiting(list);
+  const texts = new Map(box.map(({ id, text }) => [id, text]));
+  return texts.size === own.length && own.every((one) => texts.get(one.id) === attached(one));
+};
+
 /** What a half-written one changes, as long as it was not sent. */
 const changedBy = (list: List, { changes }: Comment) =>
   changes ? waiting(list).find(({ id }) => id === changes) : undefined;

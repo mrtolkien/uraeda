@@ -1,0 +1,40 @@
+{
+  "headline": "The page names the right shell",
+  "blocks": [
+    {
+      "line": 2,
+      "part": {
+        "is": "changed",
+        "of": {
+          "place": "README.md",
+          "before": "```sh\nnpm install\n```",
+          "after": "```bash\nnpm install\n```"
+        }
+      }
+    },
+    {
+      "line": 9,
+      "part": {
+        "is": "ask",
+        "of": {
+          "question": "Ship it?",
+          "fact": "",
+          "answers": [
+            {
+              "words": "Now",
+              "then": "Today.",
+              "shown": null
+            },
+            {
+              "words": "Later",
+              "then": "On Monday.",
+              "shown": null
+            }
+          ],
+          "pick": null,
+          "why": ""
+        }
+      }
+    }
+  ]
+}

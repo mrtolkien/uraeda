@@ -1,0 +1,59 @@
+{
+  "blocks": [
+    {
+      "faults": [
+        "`:::show` names nothing: each line is `path | title`."
+      ],
+      "line": 1,
+      "part": {
+        "is": "words",
+        "of": ""
+      }
+    },
+    {
+      "faults": [
+        "`:::missing` is empty: leave it out."
+      ],
+      "line": 4,
+      "part": {
+        "is": "words",
+        "of": ""
+      }
+    },
+    {
+      "faults": [
+        "The question “Only a question?” has no answers: each is a line `- The answer | what then happens`."
+      ],
+      "line": 7,
+      "part": {
+        "is": "words",
+        "of": "Only a question?"
+      }
+    },
+    {
+      "faults": [
+        "`:::changed The rule` shows no change: a line of the old text begins with `-`, one of the new text with `+`, and one of both with a space."
+      ],
+      "line": 10,
+      "part": {
+        "is": "words",
+        "of": "The rule\nsame words"
+      }
+    },
+    {
+      "faults": [],
+      "line": 14,
+      "part": {
+        "is": "show",
+        "of": [
+          {
+            "path": "shots/one.png",
+            "state": null,
+            "title": "One picture"
+          }
+        ]
+      }
+    }
+  ],
+  "headline": "Empty ones"
+}

@@ -1,5 +1,7 @@
-import type { Draft, Question } from "../shared/inbox.ts";
-import { unmarked } from "./blocks.ts";
+import type { Draft, Question } from "./inbox.ts";
+
+/** An agent's short line, where Markdown is not drawn. */
+export const unmarked = (line: string) => line.replace(/`|\*\*/g, "");
 
 export const NOTHING: Draft = { option: null, words: "" };
 
@@ -26,6 +28,10 @@ export function draftOf(options: Options, text: string): Draft {
   if (option < 0) return { option: null, words: text };
   return { option, words: text.slice(lineOf(options, option).length).trim() };
 }
+
+/** What stays of an answer when another one is pressed: not a line of one that was changed by hand. */
+export const wordsBeside = (options: Options, words: string) =>
+  options.some((_, index) => words.startsWith(lineOf(options, index))) ? "" : words;
 
 interface Asked {
   item: { id: string };

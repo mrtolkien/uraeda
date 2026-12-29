@@ -347,7 +347,80 @@ const TOLD = {
   ],
 };
 
+const WIDGET = `# The widget shows whole names, and opens twice as fast
+Pull request 53 is ready. Two questions decide what goes in it.
+
+:::ask Which size should the widget have when you add it?
+- Small | “Call the plumber about the kitchen tap” takes two lines, beside your weather. | tries/widget-now.png
+- Wide | Each name stays on one line, and the widget takes the whole row. | tries/widget-wide.png
+Pick: Small, because yours is small today.
+:::
+
+:::ask Should the app take the new font too?
+The widget now has the font of the phone. The app still has its own.
+- Widget only | The app stays as you know it.
+- Both | The lists of the app get about one task less on a screen.
+- Neither | The widget goes back to the app's font, and names are cut again.
+Pick: Widget only, since nobody asked for the app.
+:::
+
+:::show
+tries/widget-before.png | Before
+tries/widget-now.png | Now
+:::
+
+:::run Show its last changes
+git log --oneline -3
+:::
+
+:::measure On an iPhone 12, cold start
+The widget opens | 412 ms | 188 ms
+Its size in the app | 1.9 MB | 2.1 MB
+Names cut, of 212 | 12–18 | 4
+:::
+
+:::chart How long it takes to open, by the tasks that it reads
+212 tasks, as before | 412 ms
+50 tasks | 246 ms
+10 tasks | 197 ms
+3 tasks, now | **188 ms**
+:::
+
+- **The names were never too long.** The row had a fixed height, set for a font that the phone no longer has.
+- **It opens faster because it reads less.** It loaded all 212 tasks to show three.
+- A task that you tick in the widget leaves it after a second, and not at once: the phone redraws no sooner.
+
+:::changed specs/decisions/widget.md
+-A row of the widget is one line high, and a longer name is cut.
++A row of the widget is one or two lines high, and a name is cut after the second.
+:::
+
+:::missing
+- Not tried on an Android tablet: I have none here, and its widget is twice as wide.
+- Names in Arabic are cut on the wrong side. It was so before.
+:::`;
+
 export const SCENES: Scene[] = [
+  {
+    project: "todo-app",
+    branch: "fix/widget-size",
+    pull: { number: 53 },
+    prompt: "The widget cuts my long names, and it is slow",
+    reads: ["tries/widget-before.png", "tries/widget-now.png", "tries/widget-wide.png"],
+    decisions: [
+      {
+        // Said in the turn, which can start a moment after this.
+        hoursAgo: -0.0003,
+        decision: "Read three tasks for the widget, not the whole list.",
+        why: "It is what made it slow, and the widget never shows more.",
+        instead: ["Keep the list in memory"],
+      },
+    ],
+    replies: [WIDGET],
+    commands: ["cargo nextest run -p widget"],
+    end: "completed",
+    progress: { kind: "fix", title: "Widget cuts long names", now: "Two lines, twice as fast" },
+  },
   {
     project: "todo-app",
     prompt: "Make a minor release",

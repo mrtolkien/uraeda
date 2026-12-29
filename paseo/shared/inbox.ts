@@ -85,13 +85,33 @@ export const decisionInput = z.object({
 });
 
 const base = { id: z.string(), at: z.string() };
+/** What is stored has no limits: a question of a reply is text, which no tool checked. */
+const storedQuestion = z.object({
+  question: z.string(),
+  why: z.string(),
+  context: z.string(),
+  options: z.array(
+    z.object({
+      answer: z.string(),
+      effect: z.string(),
+      pros: z.array(z.string()),
+      cons: z.array(z.string()),
+      /** On the one that the agent would pick: why, or nothing when it did not say. */
+      recommended: z.string().optional(),
+      /** What it looks like, by its path. */
+      picture: z.string().optional(),
+    }),
+  ),
+});
 const itemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("message"), ...base, ...messageInput.shape }),
   z.object({
     kind: z.literal("question"),
     ...base,
-    ...askInput.shape,
+    ...storedQuestion.shape,
     closed: z.boolean().optional(),
+    /** It was asked again in the same words: the newer one waits in its place. */
+    again: z.boolean().optional(),
   }),
 ]);
 export type Item = z.output<typeof itemSchema>;
@@ -153,8 +173,14 @@ export function withDraft(read: Read, id: string, draft: Draft | null): Read {
 
 /** The answer left with a message, or came back with one that failed: the question then waits again. */
 export function withAnswer(read: Read, id: string, answer: string | null, at: string): Read {
-  const { [id]: _, ...others } = read.answers;
-  if (answer === null) return { ...read, answers: others };
+  const { [id]: last, ...others } = read.answers;
+  if (answer === null) {
+    // It was the answer to the same question of a later reply too: see `withEnds`.
+    const left = Object.entries(others).filter(
+      ([, one]) => one.at !== last?.at || one.answer !== last.answer,
+    );
+    return { ...read, answers: Object.fromEntries(left) };
+  }
   return {
     ...withDraft(withSeen(read, [id]), id, null),
     answers: { ...others, [id]: { answer, at } },
@@ -194,7 +220,14 @@ export function kept(list: readonly Item[], waiting: ReadonlySet<string>): Item[
 export const DECISIONS = "uraeda.decisions";
 
 const { replaces: _, ...said } = decisionInput.shape;
-const decisions = listOf(z.object({ ...base, ...said }));
+const decisions = listOf(
+  z.object({
+    ...base,
+    ...said,
+    /** The reply that its turn ended with, which shows it. */
+    reply: z.string().optional(),
+  }),
+);
 export type Decision = z.output<typeof decisions>[number];
 export const readDecisions = (metadata: Metadata): Decision[] =>
   decisions.safeParse(metadata[DECISIONS]).data ?? [];

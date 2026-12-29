@@ -1,0 +1,81 @@
+{
+  "headline": "Both looks are there",
+  "blocks": [
+    {
+      "line": 2,
+      "part": {
+        "is": "show",
+        "of": [
+          {
+            "path": "/a.png",
+            "state": null,
+            "title": "Before"
+          },
+          {
+            "path": "/b.png",
+            "state": null,
+            "title": "After"
+          },
+          {
+            "path": "/c.png",
+            "state": null,
+            "title": "Light"
+          },
+          {
+            "path": "/d.png",
+            "state": null,
+            "title": "Dark"
+          }
+        ]
+      }
+    },
+    {
+      "line": 7,
+      "part": {
+        "is": "words",
+        "of": "| Before | After |\n| --- | --- |\n| ![Before](/a.png) | ![After](/b.png) |"
+      }
+    },
+    {
+      "line": 13,
+      "part": {
+        "is": "ask",
+        "of": {
+          "question": "Which look?",
+          "fact": "",
+          "answers": [
+            {
+              "words": "Dense",
+              "then": "Works at night, and it keeps the contrast of the text.",
+              "shown": {
+                "path": "/a.png",
+                "state": null,
+                "title": "Dense"
+              }
+            },
+            {
+              "words": "Airy",
+              "then": "Twice as high",
+              "shown": {
+                "path": "/b.png",
+                "state": null,
+                "title": "Airy"
+              }
+            },
+            {
+              "words": "Try it",
+              "then": "On the test server",
+              "shown": {
+                "path": "http://localhost:6006/?path=/story/button--primary",
+                "state": null,
+                "title": "Try it"
+              }
+            }
+          ],
+          "pick": null,
+          "why": ""
+        }
+      }
+    }
+  ]
+}

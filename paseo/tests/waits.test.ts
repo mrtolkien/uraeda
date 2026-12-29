@@ -45,7 +45,7 @@ function played(heartbeats = 0) {
       await run("agent.turn.before", { agent });
       setCommands("a", ...running);
       if (says) await say(says);
-      await run("agent.turn.after", { agent });
+      await run("agent.turn.after", { agent, outcome: { kind: "completed" } });
       return state(running.length);
     },
   };

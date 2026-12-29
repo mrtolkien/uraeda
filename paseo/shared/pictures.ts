@@ -11,10 +11,14 @@ const picture = z.object({
 });
 export type ListedPicture = z.infer<typeof picture>;
 
+/** What the chat, the overview, and a report can show of a session's folder. */
+export const IS_PICTURE = /\.(?:png|jpe?g|gif|webp)$/i;
+
 /** The pictures of a chat, the first one first. */
 export const listPictures = defineRpc({
   name: "pictures.list",
-  input: z.object({ agentId: z.string() }),
+  /** With `folded`, those of the last turn alone that Paseo has behind the line of a fold. */
+  input: z.object({ agentId: z.string(), folded: z.boolean().optional() }),
   output: z.array(picture),
 });
 

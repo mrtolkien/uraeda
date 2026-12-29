@@ -1,0 +1,46 @@
+{
+  "headline": "Both looks are there",
+  "blocks": [
+    {
+      "line": 2,
+      "part": {
+        "is": "show",
+        "of": [
+          {
+            "path": "/a.png",
+            "state": null,
+            "title": "Before"
+          },
+          {
+            "path": "/b.png",
+            "state": null,
+            "title": "After, taken on the old phone"
+          }
+        ],
+        "says": "Both on the test server"
+      }
+    },
+    {
+      "line": 6,
+      "part": {
+        "is": "measure",
+        "of": [
+          {
+            "name": "First open",
+            "before": {
+              "said": "480 ms",
+              "number": 480,
+              "unit": "ms"
+            },
+            "after": {
+              "said": "90 ms",
+              "number": 90,
+              "unit": "ms"
+            }
+          }
+        ],
+        "says": "On an iPhone 12, cold start"
+      }
+    }
+  ]
+}

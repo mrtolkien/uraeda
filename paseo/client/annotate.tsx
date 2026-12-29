@@ -5,6 +5,8 @@ import { PressedPicture } from "./chat-pictures.tsx";
 import { bring, chats, type Job, jobOf, keepUnsent, revealWith, takeUnsent } from "./jobs.ts";
 import type { Theme } from "./look.ts";
 import { Editor } from "./notes-view.tsx";
+import { useOver, walkOver } from "./over.ts";
+import { Walk } from "./walking.tsx";
 import {
   annotates,
   dockIn,
@@ -91,6 +93,7 @@ export function startAnnotating(client: PluginClientContext) {
 export function Annotator({ agentId, theme, layout }: PluginComposerPillItemProps) {
   const home = useRef<View>(null);
   const over = useOpen((now) => (now.over?.agentId === agentId ? now.over : null));
+  const walked = useOver(agentId);
   useEffect(() => {
     chats.set(agentId, home.current);
     return () => void chats.delete(agentId);
@@ -106,6 +109,16 @@ export function Annotator({ agentId, theme, layout }: PluginComposerPillItemProp
           theme={theme}
           compact={layout.compact}
           leave={() => change({ over: null })}
+        />
+      ) : null}
+      {walked ? (
+        <Walk
+          key={walked.id}
+          agentId={agentId}
+          pictures={walked.pictures}
+          theme={theme}
+          compact={layout.compact}
+          leave={() => walkOver(agentId, null)}
         />
       ) : null}
       <TabPictures theme={theme} />

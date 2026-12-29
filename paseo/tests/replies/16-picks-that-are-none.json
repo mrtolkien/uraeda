@@ -1,0 +1,82 @@
+{
+  "blocks": [
+    {
+      "faults": [
+        "The line “Pick: No preference, both work” names none of the answers of “Shall it sync?”: begin it with the words of one."
+      ],
+      "line": 1,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": null,
+              "then": "On each change",
+              "words": "Yes"
+            },
+            {
+              "shown": null,
+              "then": "By hand",
+              "words": "No"
+            }
+          ],
+          "fact": "Pick: No preference, both work",
+          "pick": null,
+          "question": "Shall it sync?",
+          "why": ""
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 7,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": null,
+              "then": "On each change",
+              "words": "Yes"
+            },
+            {
+              "shown": null,
+              "then": "By hand",
+              "words": "No"
+            }
+          ],
+          "fact": "",
+          "pick": 1,
+          "question": "Shall it sync?",
+          "why": "because it is seldom"
+        }
+      }
+    },
+    {
+      "faults": [],
+      "line": 13,
+      "part": {
+        "is": "ask",
+        "of": {
+          "answers": [
+            {
+              "shown": null,
+              "then": "It is free",
+              "words": "Use the ` key"
+            },
+            {
+              "shown": null,
+              "then": "It is taken",
+              "words": "`k`"
+            }
+          ],
+          "fact": "",
+          "pick": 0,
+          "question": "Which key?",
+          "why": "(nothing else has it)"
+        }
+      }
+    }
+  ],
+  "headline": "Picks"
+}
