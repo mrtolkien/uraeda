@@ -281,8 +281,7 @@ too, and one that the agent asks again in the same words waits once, with the an
 already. An old reply reads its pictures again after a restart, so it can show a newer file of the
 same name.
 
-Moyo Code reads the same blocks. A session that has its instructions gets no second ones from the
-plugin, and neither does a session that another agent started, whose reply no person reads.
+A session that another agent started gets no instructions for this, since no person reads its reply.
 
 ## Decided for you
 

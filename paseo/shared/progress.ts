@@ -141,7 +141,7 @@ export const progressInput = z.object({
     .max(10)
     .optional()
     .describe(
-      "What this session counts on once your turn ends: other sessions by their id, or a few words for something else that ends by itself, such as CI of #345. Set it whenever your reply says that something goes on elsewhere, or that you go on by yourself after it. The user reads your reply first, and Moyo Code then keeps the session under Working. Never for something that waits for the user. A call without it says that you no longer count on it",
+      "What this session counts on once your turn ends: other sessions by their id, or a few words for something else that ends by itself, such as CI of #345. Set it whenever your reply says that something goes on elsewhere, or that you go on by yourself after it. The user reads your reply first. Never for something that waits for the user. A call without it says that you no longer count on it",
     ),
 });
 
