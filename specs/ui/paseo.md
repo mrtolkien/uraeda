@@ -242,7 +242,9 @@ the last reply.
   answer, and it asks nothing. The chat then opens at the answer, and small replies in a row all
   belong to it. One quiet line over the answer counts them and gives the words of the newest in
   full, since a short "the release failed" matters, and a press goes to them. They stay where they
-  are in the chat. Any other reply is the new answer (`paseo/shared/turn.ts`).
+  are in the chat. Any other reply is the new answer (`paseo/shared/turn.ts`). Agents are told the
+  same (`paseo/server/reply.ts`): one or two sentences when nothing changes for the human, else the
+  whole answer again.
 - **A last reply is read in seconds.** "Good formatting, visual hierarchy, graphics, buttons", with
   "the same amount of information. If anything, I would want a bit more. I just want to be able to
   digest it almost instantly". It is the agent's own text: a headline, then blocks between the words

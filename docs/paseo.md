@@ -113,7 +113,9 @@ computer or in a browser.
 **An “all good” does not hide the answer.** When a build, a subagent, or another session wakes a
 session after its answer and the reply is short and asks nothing, the chat still opens at the
 answer. Over it stands “3 small updates since”, with the words of the newest one, and a press goes
-to them. Paseo's app on a phone or a tablet has neither: its chats open at their end.
+to them. Paseo's app on a phone or a tablet has neither: its chats open at their end. Agents are
+told to end such a turn with a sentence or two when nothing changes for you, and else to write the
+whole answer again.
 
 "Archive" is behind the row's "…". It is Paseo's own archive, which stops the session's terminals
 and frees its worktree. It takes every session of the workspace.
