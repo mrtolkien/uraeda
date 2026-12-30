@@ -54,6 +54,9 @@ says that it waits, and is asked about it when it did not. Its word holds while 
 ends with the next thing it says, or once it answered the human. Without a word it is ready: a look
 too many costs less than a session that is hidden.
 
+It can also name the other sessions that it counts on (`wait_for`), beside a reply that the human
+still has to read. Moyo Code reads that; the plugin's own sidebar shows such a session as ready.
+
 On a theme that is not the plugin's, the state colours are Catppuccin's.
 
 ## The themes are glass over a wallpaper

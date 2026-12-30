@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { changeProgress } from "../server/store.ts";
 import { FEATURE } from "../shared/feature.ts";
 import { readSubagents, SUBAGENTS } from "../shared/flow.ts";
-import { mergeParts, PROGRESS, readProgress, withSaid } from "../shared/progress.ts";
+import { mergeParts, PROGRESS, progressInput, readProgress, withSaid } from "../shared/progress.ts";
 import { TURN } from "../shared/turn.ts";
 import { fakePaseo } from "./paseo.ts";
 
@@ -29,6 +29,15 @@ test("a session waits for its own job until it says something else", () => {
   assert.equal(waiting.waits, minute(1));
   assert.equal(readProgress({ [PROGRESS]: waiting }).waits, minute(1));
   assert.equal("waits" in withSaid(waiting, { now: "Look at it" }, minute(2)).progress, false);
+});
+
+test("a session counts on others until it says something else", () => {
+  const input = progressInput.parse({ now: "Read it", wait_for: [" b1 ", "CI of #345"] });
+  const counting = withSaid({}, input, minute(1)).progress;
+  const read = readProgress({ [PROGRESS]: counting });
+  assert.deepEqual(read.waitFor, { at: minute(1), of: ["b1", "CI of #345"] });
+  assert.equal("wait_for" in counting, false);
+  assert.equal("waitFor" in withSaid(counting, { now: "Look at it" }, minute(2)).progress, false);
 });
 
 test("a step missing from the list goes after the current one", () => {

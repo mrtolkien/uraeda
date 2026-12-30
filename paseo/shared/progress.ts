@@ -135,6 +135,14 @@ export const progressInput = z.object({
     .describe(
       "true when your turn ends only to wait for a job of yours that wakes you again: a build, tests, a CI run, a subagent. The user then sees you as working, and is not called. Never for a server or a preview that stays up for them, and never when they have something to read, try, or decide. A call without it says that you no longer wait",
     ),
+  wait_for: z
+    .array(z.string().trim().min(1).max(SHORT))
+    .min(1)
+    .max(10)
+    .optional()
+    .describe(
+      "What this session counts on once your turn ends: other sessions by their id, or a few words for something else that ends by itself, such as CI of #345. Set it whenever your reply says that something goes on elsewhere, or that you go on by yourself after it. The user reads your reply first, and Moyo Code then keeps the session under Working. Never for something that waits for the user. A call without it says that you no longer count on it",
+    ),
 });
 
 const partSchema = partInput.extend({
@@ -155,6 +163,8 @@ export type Artifact = z.output<typeof artifactSchema>;
 const progressSchema = progressInput.extend({
   /** When it said that it waits for its own job, written by the plugin. */
   waits: z.string().optional(),
+  /** What it counts on elsewhere, and when it said so, written by the plugin. Moyo Code reads it. */
+  waitFor: z.object({ at: z.string(), of: z.array(z.string()) }).optional(),
   parts: listOf(partSchema).optional(),
   artifacts: listOf(artifactSchema).optional(),
   notes: listOf(noteInput).optional(),
@@ -173,7 +183,10 @@ export const readProgress = (metadata: Metadata): Progress =>
 type Input = z.output<typeof progressInput>;
 
 /** The current stage is always one of the list, whatever the agent wrote: the overview goes by it. */
-function withStage(before: Progress, input: Omit<Input, "parts" | "artifacts" | "waits">) {
+function withStage(
+  before: Progress,
+  input: Omit<Input, "parts" | "artifacts" | "waits" | "wait_for">,
+) {
   const { stage } = input;
   const stages = input.stages ?? before.stages ?? [];
   if (!stage || !stages.length || stages.includes(stage)) return { input };
@@ -186,7 +199,7 @@ function withStage(before: Progress, input: Omit<Input, "parts" | "artifacts" | 
 /** The progress with what the agent just said, and the stage that its list lacked. */
 export function withSaid(
   before: Progress,
-  { parts, artifacts, waits, ...said }: Input,
+  { parts, artifacts, waits, wait_for, ...said }: Input,
   at: string,
 ): { progress: Progress; added?: string } {
   const { input, added } = withStage(before, said);
@@ -198,11 +211,12 @@ export function withSaid(
   const made = artifacts?.map((one) => ({ ...one, ...(stage ? { stage } : {}) })) ?? [];
   const again = new Set(made.map(({ target }) => target));
   const others = (before.artifacts ?? []).filter(({ target }) => !again.has(target));
-  // It never outlives the next word: a session that is ready would be hidden.
-  const { waits: _, ...kept } = before;
+  // Neither outlives the next word: a session that is ready would be hidden.
+  const { waits: _, waitFor: __, ...kept } = before;
   const progress = {
     ...kept,
     ...(waits ? { waits: at } : {}),
+    ...(wait_for ? { waitFor: { at, of: wait_for } } : {}),
     ...(moved ? { tasks: [], done: 0 } : {}),
     ...input,
     ...(parts ? { parts: mergeParts(before.parts ?? [], parts, at) } : {}),
