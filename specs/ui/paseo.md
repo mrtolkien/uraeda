@@ -222,6 +222,8 @@ the last reply.
   clicks": a picture of the chat, the message box, a report, or a tab has no button to find first,
   and with nothing written it closes as easily as a view. All the notes stand on the right, "I liked
   seeing all comments". A picture is "never zoom over 100% by default".
+- **A mouse moves an open picture.** "Scrollwheel should zoom, middle click hold should pan": the
+  wheel needs no key, and the left button stays the notes'.
 - **The keys are the message box's.** "Enter should comment, CMD + Enter should send. Shift + Enter
   for line jumps like the normal composer." After Enter in the comment of a paragraph, "the focus
   should go to the next paragraph, not the composer".

@@ -12,7 +12,7 @@ import {
   wordsWith,
   wordsWithout,
 } from "./pins.ts";
-import { COMPOSER, FOLDED, type PageNode, page } from "./web.ts";
+import { COMPOSER, FOLDED, type PageEvent, type PageNode, page } from "./web.ts";
 import { boxIn, focusBox, pasteOf, select, wordsOf, write } from "./web-box.ts";
 import { onlyComments, pressSend } from "./web-dock.ts";
 
@@ -436,34 +436,78 @@ export function scrollTo(frame: unknown, view: unknown, picture: Size, on: Point
   node.scrollTop += box.top + (on.y / picture.height) * box.height - to.y;
 }
 
-/** The wheel with ⌘ or Ctrl, which is also what two fingers on a trackpad send, and any scroll. */
+/** The middle button of a mouse: its number, and its part of the buttons that are held. */
+const MIDDLE = 1;
+const MIDDLE_HELD = 4;
+
+/**
+ * The wheel zooms, as two fingers on a trackpad do, and the middle button drags the picture. With
+ * Shift, or sideways, the wheel scrolls it.
+ */
 export function watchFrame(
   frame: unknown,
-  { zoom, scroll }: { zoom(by: number, at: Point): void; scroll(to: Point): void },
+  {
+    zoom,
+    drag,
+    scroll,
+  }: {
+    zoom(by: number, at: Point): void;
+    /** Where the middle button holds the picture, or null once nothing holds it. */
+    drag(at: Point | null): void;
+    scroll(to: Point): void;
+  },
 ) {
   if (!web || !frame) return () => {};
   const node = frame as PageNode & { scrollLeft: number };
-  const wheel = (event: unknown) => {
-    const { ctrlKey, metaKey, deltaY, clientX, clientY, preventDefault } = event as {
-      ctrlKey: boolean;
-      metaKey: boolean;
-      deltaY: number;
-      clientX: number;
-      clientY: number;
-      preventDefault(): void;
-    };
-    if (!ctrlKey && !metaKey) return;
-    preventDefault.call(event);
-    zoom(Math.min(1.25, Math.max(0.8, Math.exp(-0.01 * deltaY))), { x: clientX, y: clientY });
+  let held = false;
+  const release = () => {
+    if (held) drag(null);
+    held = false;
   };
-  const scrolled = () => scroll({ x: node.scrollLeft, y: node.scrollTop });
-  node.addEventListener("wheel", wheel, { passive: false });
-  node.addEventListener("scroll", scrolled);
+  const heard: Record<string, (event: PageEvent) => void> = {
+    wheel(event) {
+      const { deltaX, deltaY, clientX, clientY } = event;
+      // Always: a browser that scrolled once goes on to the end of the gesture, under the zoom.
+      event.preventDefault();
+      // A wheel turns a little under the finger that presses it.
+      if (held) return;
+      // A pinch comes with Ctrl, and zooms with Shift too.
+      if ((event.shiftKey && !event.ctrlKey) || !deltaY) {
+        // The point that a zoom held is no longer under the pointer.
+        drag(null);
+        node.scrollLeft += deltaX;
+        node.scrollTop += deltaY;
+        return;
+      }
+      zoom(Math.min(1.25, Math.max(0.8, Math.exp(-0.01 * deltaY))), { x: clientX, y: clientY });
+    },
+    pointerdown(event) {
+      if (!isMiddle(event)) return;
+      held = true;
+      holdPointer(node, event);
+      drag({ x: event.clientX, y: event.clientY });
+    },
+    pointermove(event) {
+      if (!held) return;
+      // Another button that is still held keeps the pointer, and says nothing when this one goes.
+      if (event.buttons & MIDDLE_HELD) drag({ x: event.clientX, y: event.clientY });
+      else release();
+    },
+    lostpointercapture: release,
+    // The browser has uses of its own for this button: it scrolls by itself, or pastes, which
+    // Chromium does on `mouseup` and Firefox on `auxclick`.
+    mousedown: (event) => void (isMiddle(event) && event.preventDefault()),
+    mouseup: (event) => void (isMiddle(event) && event.preventDefault()),
+    auxclick: (event) => void (isMiddle(event) && event.preventDefault()),
+    scroll: () => scroll({ x: node.scrollLeft, y: node.scrollTop }),
+  };
+  for (const [name, listener] of Object.entries(heard))
+    node.addEventListener(name, listener, { passive: false });
   return () => {
-    node.removeEventListener("wheel", wheel);
-    node.removeEventListener("scroll", scrolled);
+    for (const [name, listener] of Object.entries(heard)) node.removeEventListener(name, listener);
   };
 }
+const isMiddle = (event: PageEvent) => (event as PageEvent & { button: number }).button === MIDDLE;
 
 /** A press goes on when the pointer leaves the picture, and never scrolls the page. */
 export function holdPointer(view: unknown, event: unknown) {

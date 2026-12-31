@@ -66,9 +66,19 @@ export function useStage(picture: Picture, pad: number, top: boolean) {
     now.current = Math.min(Math.max(now.current * by, fit), most);
     setOwn({ scale: now.current > fit ? now.current : null });
   };
-  const latest = useRef(zoom);
+  /** The point of the picture that the middle button holds: it stays under the pointer. */
+  const grabbed = useRef<Point | null>(null);
+  const [grabs, setGrabs] = useState(false);
+  const drag = (to: Point | null) => {
+    last.current = null;
+    if (to && grabbed.current) scrollTo(frame.current, shot.current, picture, grabbed.current, to);
+    else grabbed.current = to && pointAt(shot.current, to, picture);
+    // A picture shown whole has nowhere to go.
+    setGrabs(to !== null && scale > fit);
+  };
+  const latest = useRef({ zoom, drag });
   useLayoutEffect(() => {
-    latest.current = zoom;
+    latest.current = { zoom, drag };
     now.current = scale;
     if (held.current)
       scrollTo(frame.current, shot.current, picture, held.current.on, held.current.to);
@@ -76,11 +86,15 @@ export function useStage(picture: Picture, pad: number, top: boolean) {
   });
   useEffect(
     () =>
-      watchFrame(frame.current, { zoom: (by, at) => latest.current(by, at), scroll: setScroll }),
+      watchFrame(frame.current, {
+        zoom: (by, at) => latest.current.zoom(by, at),
+        drag: (to) => latest.current.drag(to),
+        scroll: setScroll,
+      }),
     [],
   );
   const whole = () => setOwn({ scale: null });
-  return { frame, shot, room, setRoom, scroll, gap, fit, most, scale, zoom, whole };
+  return { frame, shot, room, setRoom, scroll, gap, fit, most, scale, zoom, whole, grabs };
 }
 export type StageState = ReturnType<typeof useStage>;
 
@@ -216,7 +230,7 @@ export function Stage({
   edge: string;
   children: React.ReactNode;
 }) {
-  const { frame, shot, room, scale, gap } = stage;
+  const { frame, shot, room, scale, gap, grabs } = stage;
   const { drag, over } = notes;
   const radius = radiusOn(picture, scale);
   const [width, height] = [picture.width * scale, picture.height * scale];
@@ -232,7 +246,10 @@ export function Stage({
         style={{
           flex: 1,
           minHeight: 0,
-          ...onWeb({ overflow: scale > stage.fit ? "auto" : "hidden" }),
+          ...onWeb({
+            overflow: scale > stage.fit ? "auto" : "hidden",
+            cursor: grabs ? "grabbing" : "auto",
+          }),
         }}
       >
         <View
@@ -255,7 +272,7 @@ export function Stage({
               outlineWidth: 1,
               outlineStyle: "solid",
               outlineColor: edge,
-              ...onWeb({ cursor: over === null ? "crosshair" : "pointer" }),
+              ...onWeb({ cursor: grabs ? "grabbing" : over === null ? "crosshair" : "pointer" }),
             }}
           >
             <View pointerEvents="none" style={{ width: "100%", height: "100%" }}>

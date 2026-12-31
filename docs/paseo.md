@@ -183,7 +183,9 @@ when you open the picture again, until the app starts again. A tab needs Uraeda'
 opened since the app started: without either, it shows Paseo's own view.
 
 A picture opens whole, and never over 100%, where each of its pixels is one of the screen. To see it
-larger, press the magnifier, or pinch, or turn the wheel with ⌘.
+larger, turn the wheel, pinch, or press the magnifier: the wheel zooms where the pointer is. Hold
+the middle button to move the picture. On a trackpad, two fingers zoom too, and move the picture
+with Shift.
 
 Under your words, the agent gets each note with its x and y in pixels, two corners for a box, and
 the size of the picture:
