@@ -68,7 +68,7 @@ sentence first, with the day or what it waits for, and started if the human stil
 2. **Make its worktree**: a branch of that name, from the default branch as it is on the remote, or
    locally without one, checked out in its own worktree. A session host that makes worktrees makes
    it, and runs the session there. Otherwise, from the main checkout:
-   `git worktree add -b <name> .worktrees/<name> origin/<default>`, with `.worktrees/` kept out of
+   `git worktree add -b <name> worktrees/<name> origin/<default>`, with `worktrees/` kept out of
    `git status` through `.git/info/exclude`, never a tracked file. When `core.hooksPath` is a
    relative path, commit in the worktree with it made absolute from the main checkout, so the same
    hooks run. Set the worktree up as the project asks before running anything in it. Never switch
@@ -91,7 +91,7 @@ A started branch whose `proposal.md` is uncommitted, because its session stopped
 
 **Starting a change** is the same, under its own names: the folder
 `specs/changes/YYYY-MM-DD-<slug>/`, the branch `change/YYYY-MM-DD-<slug>`, the worktree
-`.worktrees/YYYY-MM-DD-<slug>/`, then the [change](change.md). The proposal may be a note of the
+`worktrees/YYYY-MM-DD-<slug>/`, then the [change](change.md). The proposal may be a note of the
 inbox: its text is the proposal, and the human moves or deletes the note. A change made a feature
 moves in place: see [Upgrading](change.md#upgrading).
 
